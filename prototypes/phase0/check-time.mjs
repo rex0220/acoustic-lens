@@ -1,8 +1,10 @@
-import { STRING, PIPE, compile, extend, spectrum, displacement, energy, at } from './model.mjs';
-import { sound } from './sound.mjs';
-const S = o => compile({ ...STRING, ...o }), P = o => compile({ ...PIPE, ...o }), time = f => { const t = performance.now(); f(); return (performance.now() - t).toFixed(1); };
-for (let r = 0; r < 2; r++) for (const [n, mk] of [['標準の弦 4秒', () => [S({})]], ['うなり 4秒', () => [S({ length: .325 }), S({ length: .325, tension: 81.753 })]], ['弦2本 47Hz 10秒', () => [S({ length: 1.5, tension: 20, decay: 10 }), S({ length: 1.5, tension: 21, decay: 10 })]], ['弦2本 95Hz 10秒', () => [S({ length: 1.5, tension: 80, decay: 10 }), S({ length: 1.5, tension: 81, decay: 10 })]], ['弦2本 975Hz 10秒', () => [S({ length: .2, tension: 150, decay: 10 }), S({ length: .2, tension: 149, decay: 10 })]], ['開管1.5m 10秒', () => [P({ length: 1.5, decay: 10 })]]]) {
-  let b; const c = time(() => { b = mk(); }), e = time(() => b.forEach(q => extend(q, q.last + 2 * q.N))), T = b[0].last * b[0].dt;
-  if (r) console.log(n.padEnd(18), `準備 ${c} 鳴り終わりまで ${e} 倍音 ${time(() => spectrum(b, T))} 形 ${time(() => displacement(b[0], b[0].last))} エネルギー ${time(() => energy(b[0], b[0].last))} 1秒の音 ${time(() => sound(b, 0, 48000))} ms / 列の大きさ ${(b.reduce((s, q) => s + q.x.length * 8, 0) / 1e6).toFixed(1)}MB M=${b[0].M}`);
-}
-{ const a = S({}), c = S({}); extend(a, a.last + 2 * a.N); for (let q = 0; q < c.last + 2 * c.N; q += 27) extend(c, q); extend(c, c.last + 2 * c.N); console.log('27刻みずつ進めてもビットまで同じ', a.x.every((v, i) => v === c.x[i])); }
+// 時間と大きさ。初めて移るとき(何も用意していないとき)と、2 回目から
+import { STRING, PIPE, compile, loop, displacement, energy, harmonics, shares } from './model.mjs';
+import { sound, endSeconds } from './sound.mjs';
+const S = o => compile({ ...STRING, ...o }), P = o => compile({ ...PIPE, ...o }), time = f => { const t = performance.now(); f(); return performance.now() - t; }, ms = v => v.toFixed(1).padStart(6);
+const all = (bs, T) => bs.forEach(b => { const t = Math.round(T / b.dt), u = loop(b, t); displacement(b, t, u); energy(b, t, u); shares(b, t); });
+const forms = [[1.5, 20], [1.5, 80], [.65, 80.65], [.2, 150]], list = [['標準の弦', () => [S({})]], ['うなり', () => [S({ length: .325 }), S({ length: .325, tension: 81.753 })]], ['開管 1.5m 0.2秒', () => [P({ length: 1.5, decay: .2 })]]];
+for (const [L1, T1] of forms) for (const [L2, T2] of forms) for (const [d1, d2] of [[1, 1], [10, 10], [1, 10], [10, 1], [1, null], [null, 1]]) list.push([`弦2本 ${L1}m ${T1}N ${d1}秒 + ${L2}m ${T2}N ${d2}秒`, () => [S({ length: L1, tension: T1, decay: d1 }), S({ length: L2, tension: T2, decay: d2 })]]);
+const rows = list.map(([n, mk]) => { let b; const first = time(() => { b = mk(); all(b, endSeconds(b)); harmonics(b, b[0].last); }), T = endSeconds(b), again = time(() => { all(b, T * .77); harmonics(b, Math.round(b[0].last * .77)); }), one = Math.min(1, T); sound(b, 0, 4800); const snd = time(() => sound(b, 4800, Math.round(48000 * one))) / one; let block = 0; for (let i = 0; i < 40; i++) block = Math.max(block, time(() => sound(b, 60000 * (T > 2) + i * 128, 128))); return { n, first, again, snd, block, mb: b.reduce((s, q) => s + q.table.reduce((a, h) => a + h.length * 8, 0), 0) / 1e6 }; });
+const top = (k, c) => rows.slice().sort((a, b) => b[k] - a[k]).slice(0, c), line = r => `初めて ${ms(r.first)} 2回目 ${ms(r.again)} 音1秒ぶん ${ms(r.snd)} 128個の最大 ${ms(r.block)} ms 控え ${r.mb.toFixed(1)}MB  ${r.n}`;
+console.log('単独'); rows.slice(0, 3).forEach(r => console.log(line(r))); console.log(`弦 2 本 ${rows.length - 3} 通り。初めて移る時間の大きい順`); top('first', 3).forEach(r => console.log(line(r))); console.log('音を作る時間の大きい順'); top('snd', 3).forEach(r => console.log(line(r))); console.log('128 個ぶん(2.67 ms)の大きい順'); top('block', 2).forEach(r => console.log(line(r)));

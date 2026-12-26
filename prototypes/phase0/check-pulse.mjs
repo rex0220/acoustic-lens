@@ -1,11 +1,14 @@
-// 1 往復ごとの大きさ、2 つの波の足し算の決まり、管の動きの確かめ
-import { STRING, PIPE, compile, state, displacement, energy, AIR, cents } from './model.mjs';
-for (const left of ['open', 'closed']) {
-  const b = compile({ ...PIPE, left }), N = b.N, p = (t) => { const s = state(b, t), v = s.right.map((r, i) => r + s.left[i]); const m = v.reduce((a, x) => Math.abs(x) > Math.abs(a) ? x : a, 0) * AIR.gamma * AIR.p; return m.toFixed(0).padStart(5); };
-  console.log(left, 'たたいてから 1/4 往復ごとの音圧の頭(Pa)', [1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => p(k * N / 2)).join(' '), ' 端の補正なしの比', cents(compile({ ...PIPE }).f1 / compile({ ...PIPE, left: 'closed' }).f1).toFixed(2));
-  // 粒の動きの差分が、2 つの波から求めた速さと合うか(粒は 1 刻みずつ、別に足す)
-  let e = 0, m = 0; for (let t = 300; t < 900; t++) { const a = displacement(b, t), z = displacement(b, t + 1), s = state(b, t); for (let i = 4; i < N - 30; i += 9) { const v = (z.plus[i] + z.minus[i] - a.plus[i] - a.minus[i]) / b.dt, w = b.c * (s.right[i - 1] - s.left[i] - 2 * a.mean); e = Math.max(e, Math.abs(v - w)); m = Math.max(m, Math.abs(w)); } }
-  console.log('  粒の速さの違い/最大', (e / m).toExponential(1), '最大の速さ', m.toFixed(3), 'm/s', '通り抜ける流れ', (2 * b.c * displacement(b, 300).mean).toExponential(1), 'm/s');
+// 管: たたいた波の返り方、開いた端の音圧、粒の動き、補正
+import { PIPE, compile, state, loop, displacement, AIR, cents } from './model.mjs';
+const P = o => compile({ ...PIPE, ...o }), K = AIR.gamma * AIR.p, HARD = { length: 1.5, celsius: -10, radius: .02, correction: true, decay: .2 };
+for (const [n, o] of [['開管', {}], ['閉管', { left: 'closed' }]]) { const b = P(o), head = t => { const s = state(b, t), v = s.right.map((r, i) => r + s.left[i]); return (v.reduce((a, x) => Math.abs(x) > Math.abs(a) ? x : a, 0) * K).toFixed(0).padStart(4); }; console.log(n, '1/4 往復ごとの音圧の頭(Pa)', [1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => head(k * b.N / 2)).join(' ')); }
+// 波が着く前に、右の端から出ていく波があるか(ならしで前へにじむ分)。入れた波の頭を 1 とする
+for (const [n, o] of [['標準の開管', {}], ['いちばん減る開管', HARD]]) { const b = P(o); let a = 0, front = b.N - 1; for (let t = 0; t < b.N; t++) a = Math.max(a, Math.abs(loop(b, t)[b.N]) * K / (b.d.pressure)); console.log(n, '波の先が着く前に、右の端から返る波/頭', (100 * a).toFixed(2) + '%  波の頭が着く時の高さ', (100 * Math.max(...loop(b, b.N + Math.round(b.P / 2))) * K / b.d.pressure).toFixed(0) + '%'); }
+// 粒の動き + 通り抜けた分 = 粒の速さを時間で足したもの(刻みの前後の平均で足す)
+for (const [n, o] of [['減らない開管', { decay: null }], ['減らない閉管', { decay: null, left: 'closed' }], ['標準の開管', {}], ['標準の閉管', { left: 'closed' }], ['いちばん減る開管', HARD], ['いちばん減る閉管', { ...HARD, left: 'closed' }]]) {
+  const b = P(o), { N } = b, vel = t => { const { right: r, left: l } = state(b, t), v = new Float64Array(N + 1); for (let i = 1; i < N; i++) v[i] = b.c * (r[i] - l[i] + r[i - 1] - l[i - 1]) / 2; return v; };
+  const I = new Float64Array(N + 1); let p = vel(0), w = 0, amp = 0, d, still = 0; for (let t = 1; t <= b.P + 4 * b.L; t++) { const v = vel(t); d = displacement(b, t); for (let i = 1; i < N; i++) I[i] += (v[i] + p[i]) / 2 * b.dt; p = v; for (let i = 3; i <= N - 3; i++) { const y = d.plus[i] + d.minus[i]; amp = Math.max(amp, Math.abs(y)); w = Math.max(w, Math.abs(I[i] - y - d.through.shift)); } if (t <= b.P) still = Math.max(still, Math.abs(d.plus[N] + d.minus[N] + d.through.shift)); }
+  const e = displacement(b, b.P + 3); console.log(n.padEnd(9), '速さを足したものとの差/振れ', (100 * w / amp).toFixed(2) + '%', '振れ', (amp * 1e6).toFixed(1) + 'µm', '左の端の位置', ((e.plus[0] + e.minus[0]) * 1e6).toFixed(2) + 'µm', '4往復で通り抜けた分', (d.through.shift * 1e6).toFixed(0) + 'µm', 'たたく間の右の端の動き', (still * 1e6).toFixed(2) + 'µm');
 }
-for (const r of [.005, .01, .02]) console.log(`補正あり r=${r * 1e3}mm 開`, compile({ ...PIPE, correction: true, radius: r }).f1.toFixed(1), '閉', compile({ ...PIPE, correction: true, radius: r, left: 'closed' }).f1.toFixed(1), cents(compile({ ...PIPE, correction: true, radius: r }).f1 / compile({ ...PIPE, correction: true, radius: r, left: 'closed' }).f1).toFixed(0));
-const b = compile(STRING); console.log('弦の残りのエネルギー(往復 0,1,2,10,100)', [0, 1, 2, 10, 100].map(k => (100 * energy(b, 2 * b.N * k) / energy(b, 0)).toFixed(1) + '%').join(' '));
+{ const b = P({}); console.log('標準の開管 通り抜ける流れ(鳴り始め)', displacement(b, b.P).through.speed.toExponential(2), 'm/s、鳴り終わりまでに', (displacement(b, b.last).through.shift * 1e3).toFixed(2), 'mm'); }
+for (const r of [.005, .01, .02]) { const o = P({ correction: true, radius: r }), c = P({ correction: true, radius: r, left: 'closed' }); console.log(`補正あり r=${r * 1e3}mm 開 ${o.f1.toFixed(1)} 閉 ${c.f1.toFixed(1)} 差 ${cents(o.f1 / c.f1).toFixed(2)} セント`); }
