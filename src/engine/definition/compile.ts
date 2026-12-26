@@ -1,0 +1,108 @@
+// 検査の済んだ定義を、計算に使う値にする（設計書 3.3）。SI 単位への換算は、ここだけで行う。
+import { AIR_GAS_CONSTANT, AIR_HEAT_RATIO, AIR_STIFFNESS, CELL_MULTIPLE, END_CORRECTION, MAX_CELLS, MIN_CELLS, TARGET_RATE } from '../constants';
+import { smoothingWeights } from '../loss';
+import { fromGramsPerMeter, fromMilliseconds, fromMillimeters, fromPercent, toKelvin } from '../units';
+import { parseDefinition } from './parse';
+import type { Diagnostic, InstrumentDefinition, PipeDefinition, StringDefinition } from './types';
+
+/** 共鳴体 1 つ。波は、行きの波 N 個と、裏返した帰りの波 N 個をつないだ「輪」で持つ（AD-03）。値は、弦では傾き、管では `音圧 / γp₀`（AD-04） */
+export interface Body {
+  readonly type: 'string' | 'pipe';
+  /** 計算する長さ（m）。管では、開口端補正を足した長さ */
+  readonly length: number;
+  /** 波の速さ（m/s） */
+  readonly waveSpeed: number;
+  /** 基音（Hz）。波の計算には使わない */
+  readonly fundamental: number;
+  /** マスの数 N */
+  readonly cells: number;
+  /** 1 刻みの時間（秒）。波が 1 マス進む時間 */
+  readonly tickSeconds: number;
+  /** 1 往復した波に掛かる正負（R）。両端での返り方の積で、閉管だけ −1 */
+  readonly turnSign: 1 | -1;
+  /** 1 往復の間のならし方（V）と、残る割合の対数（ln g）。「減らない」では、どちらも 0 */
+  readonly smoothing: number;
+  readonly logGain: number;
+  /** 時刻 0 の輪（2N 個）。管では、まだ波が無いので全部 0 */
+  readonly start: readonly number[];
+  /** 管の左の端から、1 刻みに 1 つずつ入れる波（P 個）。弦では空 */
+  readonly tap: readonly number[];
+}
+
+/** 鳴らせる形にした定義。中の値は、どれも書き換えられない（DEF-05） */
+export interface Instrument {
+  readonly name: string;
+  readonly bodies: readonly Body[];
+}
+
+export type ParseResult =
+  | { readonly ok: true; readonly instrument: Instrument }
+  | { readonly ok: false; readonly diagnostics: readonly Diagnostic[] };
+
+/** `JSON.parse` した値を検査し、鳴らせる形にする。見つかる誤りは、まとめて返す（DEF-04）。 */
+export function parseInstrument(json: unknown): ParseResult {
+  const result = parseDefinition(json);
+  return result.ok ? { ok: true, instrument: compileInstrument(result.definition) } : result;
+}
+
+export const compileInstrument = ({ name, bodies }: InstrumentDefinition): Instrument =>
+  Object.freeze({ name, bodies: Object.freeze(bodies.map((body) => (body.type === 'string' ? compileString(body) : compilePipe(body)))) });
+
+function compileString(definition: StringDefinition): Body {
+  const { length } = definition;
+  const waveSpeed = Math.sqrt(definition.tension / fromGramsPerMeter(definition.density));
+  const frame = frameOf(definition, length, waveSpeed, 1);
+  return finish({ type: 'string', ...frame, start: pluckedRing(frame.cells, length, fromPercent(definition.pluck.at), fromMillimeters(definition.pluck.height)), tap: [] });
+}
+
+function compilePipe(definition: PipeDefinition): Body {
+  const closed = definition.left === 'closed';
+  const waveSpeed = Math.sqrt(AIR_HEAT_RATIO * AIR_GAS_CONSTANT * toKelvin(definition.temperature));
+  const correction = definition.endCorrection ? END_CORRECTION * fromMillimeters(definition.radius) * (closed ? 1 : 2) : 0;
+  const frame = frameOf(definition, definition.length + correction, waveSpeed, closed ? -1 : 1);
+  const ticks = Math.round(fromMilliseconds(definition.tap.duration) / frame.tickSeconds);
+  return finish({ type: 'pipe', ...frame, start: Array.from({ length: 2 * frame.cells }, () => 0), tap: tapWave(ticks, definition.tap.pressure / AIR_STIFFNESS) });
+}
+
+/** 長さの分け方と、損失の係数（PHY-06、AD-02・AD-07） */
+function frameOf({ decay, damping }: Pick<StringDefinition, 'decay' | 'damping'>, length: number, waveSpeed: number, turnSign: 1 | -1) {
+  const crossing = length / waveSpeed; // 端から端まで進む時間 τ
+  const cells = Math.min(MAX_CELLS, Math.max(MIN_CELLS, CELL_MULTIPLE * Math.round((crossing * TARGET_RATE) / CELL_MULTIPLE)));
+  const roundTrip = 2 * crossing;
+  const rate = decay === null ? 0 : Math.log(1000) / decay; // 基音の減る速さ σ₁（1/s）。指定した秒数で 60 dB 小さくなる
+  const smoothing = (2 * rate * damping * roundTrip * cells ** 2) / Math.PI ** 2;
+  const phase = Math.PI / (turnSign === 1 ? cells : 2 * cells); // 基音の、1 マスあたりの位相 w₁
+  return {
+    length,
+    waveSpeed,
+    fundamental: 1 / (turnSign === 1 ? roundTrip : 2 * roundTrip),
+    cells,
+    tickSeconds: crossing / cells,
+    turnSign,
+    smoothing,
+    logGain: smoothing * (1 - Math.cos(phase)) - rate * roundTrip,
+  };
+}
+
+/** 弾く位置を頂点とする三角形に引っぱった弦の輪（PHY-04）。傾きをマスごとに平均し、行きと帰りに半分ずつ分ける */
+function pluckedRing(cells: number, length: number, at: number, height: number): number[] {
+  const before = height / (length * at);
+  const after = -height / (length * (1 - at));
+  const forward = Array.from({ length: cells }, (_, i) => {
+    const share = Math.min(1, Math.max(0, at * cells - i)); // マスのうち、頂点より左にある割合
+    return (share * before + (1 - share) * after) / 2;
+  });
+  return [...forward, ...[...forward].reverse()];
+}
+
+/** たたく波（PHY-05）。`½(1 − cos)` の形で、頭の高さが height */
+const tapWave = (ticks: number, height: number): number[] =>
+  Array.from({ length: ticks }, (_, i) => (height / 2) * (1 - Math.cos((2 * Math.PI * (i + 0.5)) / ticks)));
+
+/** 輪の計算（ring.ts）が成り立つ条件を確かめ、書き換えられなくする。DEF-07 の範囲の中では、いつも成り立つ（設計書 付録 A.4） */
+function finish(body: Body): Body {
+  if (!(body.logGain <= 0)) throw new Error('1 往復で波が大きくなる係数です。');
+  if (smoothingWeights(body.smoothing).length - 1 > 2 * body.cells) throw new Error('1 往復のならし方が、輪の長さを超えています。');
+  if (body.tap.length > body.cells) throw new Error('たたく波が、端から端までより長くなっています。');
+  return Object.freeze({ ...body, start: Object.freeze(body.start), tap: Object.freeze(body.tap) });
+}
