@@ -30,16 +30,25 @@ export interface State {
 }
 export type StateResult = { readonly ok: true; readonly state: State } | { readonly ok: false; readonly reason: 'not-finite' };
 
+/** 鳴らす計算のうち、共鳴体 1 つぶん。エンジンの中だけで使う */
+export interface Voice {
+  readonly body: Body;
+  readonly ring: Ring;
+}
 /** 状態の中身のうち、共鳴体 1 つぶん。エンジンの中だけで使う */
 export interface Snapshot {
   readonly body: Body;
   /** その共鳴体の刻みで数えた時刻 */
   readonly tick: number;
   readonly ring: Float64Array;
+  /** 倍音を測る輪。たたき終わりより前なら、たたき終わりの輪（PHY-10） */
+  readonly struck: Float64Array;
 }
 
-const voicesOf = new WeakMap<Run, readonly { readonly body: Body; readonly ring: Ring }[]>();
-const snapshotsOf = new WeakMap<State, readonly Snapshot[]>();
+const voices = new WeakMap<Run, readonly Voice[]>();
+export const voicesIn = (run: Run): readonly Voice[] => voices.get(run)!;
+const snapshots = new WeakMap<State, readonly Snapshot[]>();
+export const snapshotsIn = (state: State): readonly Snapshot[] => snapshots.get(state)!;
 
 export function createRun({ bodies }: Instrument): Run {
   const first = bodies[0]!;
@@ -50,7 +59,7 @@ export function createRun({ bodies }: Instrument): Run {
     tapEnd: first.tap.length,
     bodies: Object.freeze(bodies.map(({ fundamental, waveSpeed, length }) => Object.freeze({ fundamental, waveSpeed, length }))),
   });
-  voicesOf.set(run, bodies.map((body) => ({ body, ring: createRing(body) })));
+  voices.set(run, bodies.map((body) => ({ body, ring: createRing(body) })));
   return run;
 }
 
@@ -58,20 +67,21 @@ export function createRun({ bodies }: Instrument): Run {
 export function stateAt(run: Run, tick: number): StateResult {
   if (!Number.isInteger(tick) || tick < 0 || tick > run.end) throw new RangeError(`時刻は 0〜${run.end} の整数にしてください: ${tick}`);
   const seconds = tick * run.tickSeconds;
-  const snapshots = voicesOf.get(run)!.map(({ body, ring }, index): Snapshot => {
+  const found = voicesIn(run).map(({ body, ring }, index): Snapshot => {
     // 2 本目の弦は、その時刻にいちばん近い、自分の刻みの状態を使う（AD-12）
     const own = index === 0 ? tick : Math.round(seconds / body.tickSeconds);
-    return { body, tick: own, ring: ring.valuesAt(own) };
+    const values = ring.valuesAt(own);
+    return { body, tick: own, ring: values, struck: own < body.tap.length ? ring.valuesAt(body.tap.length) : values };
   });
-  if (!snapshots.every(({ ring }) => ring.every(Number.isFinite))) return { ok: false, reason: 'not-finite' };
+  if (!found.every(({ ring, struck }) => ring.every(Number.isFinite) && struck.every(Number.isFinite))) return { ok: false, reason: 'not-finite' };
   const state: State = Object.freeze({ tick, seconds });
-  snapshotsOf.set(state, snapshots);
+  snapshots.set(state, found);
   return { ok: true, state };
 }
 
 /** 状態の中身。`index` は共鳴体の番号（0 か 1） */
 export function snapshotOf(state: State, index: number): Snapshot {
-  const snapshot = snapshotsOf.get(state)?.[index];
+  const snapshot = snapshotsIn(state)[index];
   if (!snapshot) throw new RangeError(`共鳴体の番号が違います: ${index}`);
   return snapshot;
 }

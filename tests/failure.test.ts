@@ -21,6 +21,12 @@ describe('計算できないとき（ENG-07）', () => {
     }
   });
 
+  it('管の時刻 0 では、まだ波が無くても、たたき終わりの波（倍音に使う）が計算できなければ、理由を返す', () => {
+    const body = bodyOf(pipe());
+    expect(stateAt(broken(body, {}), 0).ok).toBe(true);
+    expect(stateAt(broken(body, { logGain: Number.NaN }), 0)).toEqual({ ok: false, reason: 'not-finite' });
+  });
+
   it('弦が 2 本のとき、片方だけが計算できなくても、理由を返す', () => {
     const body = bodyOf(string());
     const run = createRun({ name: 'x', bodies: [body, { ...body, logGain: Number.NaN }] });

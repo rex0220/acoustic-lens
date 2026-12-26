@@ -7,3 +7,5 @@ export { FORMAT, VERSION } from './definition/parse';
 export { createRun, type Run, type RunBody, type State, stateAt, type StateResult } from './run';
 export { type HarmonicShape, harmonicShapeOf, type Pressure, pressureOf, type Shape, shapeOf } from './shape';
 export { type Energy, energyOf } from './energy';
+export { type BodyHarmonics, type Harmonics, harmonicsOf } from './harmonics';
+export { renderSound, SAMPLE_RATE } from './sound';

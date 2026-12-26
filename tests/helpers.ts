@@ -2,6 +2,7 @@
 import { type Body, compileInstrument, parseInstrument } from '../src/engine/definition/compile';
 import type { InstrumentDefinition } from '../src/engine/definition/types';
 import { energyOf } from '../src/engine/energy';
+import { harmonicsOf } from '../src/engine/harmonics';
 import { createRun, type Run, type State, stateAt } from '../src/engine/run';
 import { harmonicShapeOf, pressureOf, shapeOf } from '../src/engine/shape';
 
@@ -52,7 +53,8 @@ export function stateOf(run: Run, tick: number): State {
 /** 共鳴体 1 つの読み出しの全部。時刻と、通り抜けた距離は除く */
 export function readingsOf(state: State, index = 0): unknown {
   const { through, ...shape } = shapeOf(state, index);
-  return { shape, speed: through?.speed, pressure: pressureOf(state, index), energy: energyOf(state, index), harmonic: [1, 2, 3, 4, 5].map((n) => harmonicShapeOf(state, index, n)) };
+  const { bodies, centroid } = harmonicsOf(state);
+  return { shape, speed: through?.speed, pressure: pressureOf(state, index), energy: energyOf(state, index), harmonic: [1, 2, 3, 4, 5].map((n) => harmonicShapeOf(state, index, n)), bodies, centroid };
 }
 export const peakOf = (values: ArrayLike<number>): number => Array.from(values).reduce((top, value) => Math.max(top, Math.abs(value)), 0);
 export const sumOf = (values: ArrayLike<number>): number => Array.from(values).reduce((sum, value) => sum + value, 0);
