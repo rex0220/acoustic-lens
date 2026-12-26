@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Body } from '../src/engine/definition/compile';
 import { smoothingWeights } from '../src/engine/loss';
 import { createRing } from '../src/engine/ring';
-import { bodyOf, HARDEST, type Json, pipe, string, uncheckedBodyOf } from './helpers';
+import { bodyOf, HARDEST, type Json, peakOf, pipe, range, string, uncheckedBodyOf } from './helpers';
 import { naiveRing } from './naive';
 
 const sizeOf = (body: Body): number => 2 * body.cells;
 /** 違う所の番号。`Object.is` で比べるので、0 の符号も見る */
 const differences = (a: Float64Array, b: Float64Array): number[] => [...a.keys()].filter((i) => !Object.is(a[i], b[i]));
-const range = (from: number, count: number, step = 1): number[] => Array.from({ length: count }, (_, i) => from + i * step);
-const peakOf = (values: Float64Array): number => Math.max(...values.map(Math.abs));
 /** 範囲の外の、とても広い重みで許す差。重みが広いほど、切った裾の合計も増える */
 const WIDE = 1e-10;
 /**

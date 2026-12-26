@@ -1,5 +1,5 @@
 // 検査の済んだ定義を、計算に使う値にする（設計書 3.3）。SI 単位への換算は、ここだけで行う。
-import { AIR_GAS_CONSTANT, AIR_HEAT_RATIO, AIR_STIFFNESS, CELL_MULTIPLE, END_CORRECTION, MAX_CELLS, MIN_CELLS, TARGET_RATE } from '../constants';
+import { AIR_GAS_CONSTANT, AIR_HEAT_RATIO, AIR_STIFFNESS, CELL_MULTIPLE, END_CORRECTION, ENDLESS_SECONDS, MAX_CELLS, MIN_CELLS, TARGET_RATE } from '../constants';
 import { smoothingWeights } from '../loss';
 import { fromGramsPerMeter, fromMilliseconds, fromMillimeters, fromPercent, toKelvin } from '../units';
 import { parseDefinition } from './parse';
@@ -10,6 +10,8 @@ export interface Body {
   readonly type: 'string' | 'pipe';
   /** 計算する長さ（m）。管では、開口端補正を足した長さ */
   readonly length: number;
+  /** 実際の左の端より外へ伸ばした分（m）。補正を入れた開管のほかは 0 */
+  readonly leftExtension: number;
   /** 波の速さ（m/s） */
   readonly waveSpeed: number;
   /** 基音（Hz）。波の計算には使わない */
@@ -18,6 +20,10 @@ export interface Body {
   readonly cells: number;
   /** 1 刻みの時間（秒）。波が 1 マス進む時間 */
   readonly tickSeconds: number;
+  /** 鳴り終わりまでの時間（秒）。「減らない」では 10 秒 */
+  readonly duration: number;
+  /** 輪の値の 2 乗 × 1 マスの長さを、エネルギー（J）にする係数（N）。弦では張力、管では `断面積 × γp₀` */
+  readonly stiffness: number;
   /** 1 往復した波に掛かる正負（R）。両端での返り方の積で、閉管だけ −1 */
   readonly turnSign: 1 | -1;
   /** 1 往復の間のならし方（V）と、残る割合の対数（ln g）。「減らない」では、どちらも 0 */
@@ -52,16 +58,32 @@ function compileString(definition: StringDefinition): Body {
   const { length } = definition;
   const waveSpeed = Math.sqrt(definition.tension / fromGramsPerMeter(definition.density));
   const frame = frameOf(definition, length, waveSpeed, 1);
-  return finish({ type: 'string', ...frame, start: pluckedRing(frame.cells, length, fromPercent(definition.pluck.at), fromMillimeters(definition.pluck.height)), tap: [] });
+  return finish({
+    type: 'string',
+    ...frame,
+    leftExtension: 0,
+    stiffness: definition.tension,
+    start: pluckedRing(frame.cells, length, fromPercent(definition.pluck.at), fromMillimeters(definition.pluck.height)),
+    tap: [],
+  });
 }
 
 function compilePipe(definition: PipeDefinition): Body {
   const closed = definition.left === 'closed';
   const waveSpeed = Math.sqrt(AIR_HEAT_RATIO * AIR_GAS_CONSTANT * toKelvin(definition.temperature));
-  const correction = definition.endCorrection ? END_CORRECTION * fromMillimeters(definition.radius) * (closed ? 1 : 2) : 0;
-  const frame = frameOf(definition, definition.length + correction, waveSpeed, closed ? -1 : 1);
+  const radius = fromMillimeters(definition.radius);
+  const extension = definition.endCorrection ? END_CORRECTION * radius : 0; // 開いた端 1 つぶん
+  const leftExtension = closed ? 0 : extension;
+  const frame = frameOf(definition, leftExtension + definition.length + extension, waveSpeed, closed ? -1 : 1);
   const ticks = Math.round(fromMilliseconds(definition.tap.duration) / frame.tickSeconds);
-  return finish({ type: 'pipe', ...frame, start: Array.from({ length: 2 * frame.cells }, () => 0), tap: tapWave(ticks, definition.tap.pressure / AIR_STIFFNESS) });
+  return finish({
+    type: 'pipe',
+    ...frame,
+    leftExtension,
+    stiffness: Math.PI * radius ** 2 * AIR_STIFFNESS,
+    start: Array.from({ length: 2 * frame.cells }, () => 0),
+    tap: tapWave(ticks, definition.tap.pressure / AIR_STIFFNESS),
+  });
 }
 
 /** 長さの分け方と、損失の係数（PHY-06、AD-02・AD-07） */
@@ -78,6 +100,7 @@ function frameOf({ decay, damping }: Pick<StringDefinition, 'decay' | 'damping'>
     fundamental: 1 / (turnSign === 1 ? roundTrip : 2 * roundTrip),
     cells,
     tickSeconds: crossing / cells,
+    duration: decay ?? ENDLESS_SECONDS,
     turnSign,
     smoothing,
     logGain: smoothing * (1 - Math.cos(phase)) - rate * roundTrip,

@@ -23,3 +23,6 @@ export const TARGET_RATE = 96_000;
 export const CELL_MULTIPLE = 8;
 export const MIN_CELLS = 96;
 export const MAX_CELLS = 512;
+
+/** 「減らない」ときの、鳴り終わりの時刻（秒）（DEF-07） */
+export const ENDLESS_SECONDS = 10;

@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseInstrument } from '../src/engine';
 import type { Body } from '../src/engine/definition/compile';
 import { smoothingWeights } from '../src/engine/loss';
-import { bodyOf, CORNERS, HARDEST, instrument, type Json, pipe, string, uncheckedBodyOf } from './helpers';
+import { bodyOf, CORNERS, HARDEST, instrument, type Json, pipe, string, sumOf, uncheckedBodyOf } from './helpers';
 
-const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
 const roundTripOf = (body: Body): number => 2 * body.cells * body.tickSeconds;
 /** 周波数 hz の成分が減る速さ（1/s） */
 const rateAt = (body: Body, hz: number): number => (body.smoothing * (1 - Math.cos(2 * Math.PI * hz * body.tickSeconds)) - body.logGain) / roundTripOf(body);
@@ -129,6 +128,6 @@ describe('鳴り始め（PHY-04・PHY-05）', () => {
     const pressures = open.tap.map((value) => value * 1.4 * 101_325);
     pressures.forEach((value, i) => expect(Math.abs(value - pressures[pressures.length - 1 - i]!)).toBeLessThan(1e-12));
     expect(Math.max(...pressures)).toBeCloseTo(100, 9); // P は 49 で奇数なので、真ん中が頭に当たる
-    expect(sum(pressures)).toBeCloseTo((100 * open.tap.length) / 2, 9);
+    expect(sumOf(pressures)).toBeCloseTo((100 * open.tap.length) / 2, 9);
   });
 });

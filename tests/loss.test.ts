@@ -17,6 +17,10 @@ describe('損失の重み（PHY-06、AD-06）', () => {
     expect([...smoothingWeights(0)]).toEqual([1]);
   });
 
+  it('有限でない v では、NaN を返す（ENG-07）', () => {
+    for (const v of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) expect([...smoothingWeights(v)]).toEqual([Number.NaN]);
+  });
+
   it('とても小さい v でも、桁あふれしない。隣の重みは約 v/2 で、切る裾より小さければ無くなる', () => {
     expect([...smoothingWeights(1e-20)]).toEqual([1]);
     expect(smoothingWeights(2.1e-12)).toHaveLength(2);

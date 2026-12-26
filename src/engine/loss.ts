@@ -11,6 +11,7 @@ const SEED = 1e-280;
  * v が 0 なら `[1]`（ならさない）。隣の重み（約 v/2）が、切る裾より小さいときも同じ。
  */
 export function smoothingWeights(v: number): Float64Array {
+  if (!Number.isFinite(v)) return Float64Array.of(Number.NaN); // 計算できないことを、値で伝える（ENG-07）
   if (v / 2 <= TAIL) return Float64Array.of(1);
   // 広がりは √v マスほど。その 12 倍より外は、足しても値が変わらない
   const last = Math.ceil(12 * Math.sqrt(Math.max(v, 1)) + 24);

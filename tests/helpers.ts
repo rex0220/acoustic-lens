@@ -1,6 +1,9 @@
 // テストで使う定義。どれも JSON のとおりの、書き換えてよい新しい値を返す。
 import { type Body, compileInstrument, parseInstrument } from '../src/engine/definition/compile';
 import type { InstrumentDefinition } from '../src/engine/definition/types';
+import { energyOf } from '../src/engine/energy';
+import { createRun, type Run, type State, stateAt } from '../src/engine/run';
+import { harmonicShapeOf, pressureOf, shapeOf } from '../src/engine/shape';
 
 export type Json = Record<string, unknown>;
 
@@ -34,3 +37,23 @@ export const CORNERS: readonly Json[] = [
   ...combine({ length: [0.2, 1.5], tension: [20, 150], decay: [1, 10, null], pluck: [5, 50].map((at) => ({ at, height: 3 })) }).map(string),
   ...combine({ length: [0.2, 1.5], temperature: [-10, 40], radius: [5, 20], endCorrection: [true, false], left: ['open', 'closed'], decay: [0.2, 10, null] }).map(pipe),
 ];
+
+/** 定義を鳴らす計算 */
+export function runOf(...bodies: readonly Json[]): Run {
+  const result = parseInstrument(instrument(bodies));
+  if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
+  return createRun(result.instrument);
+}
+export function stateOf(run: Run, tick: number): State {
+  const result = stateAt(run, tick);
+  if (!result.ok) throw new Error(result.reason);
+  return result.state;
+}
+/** 共鳴体 1 つの読み出しの全部。時刻と、通り抜けた距離は除く */
+export function readingsOf(state: State, index = 0): unknown {
+  const { through, ...shape } = shapeOf(state, index);
+  return { shape, speed: through?.speed, pressure: pressureOf(state, index), energy: energyOf(state, index), harmonic: [1, 2, 3, 4, 5].map((n) => harmonicShapeOf(state, index, n)) };
+}
+export const peakOf = (values: ArrayLike<number>): number => Array.from(values).reduce((top, value) => Math.max(top, Math.abs(value)), 0);
+export const sumOf = (values: ArrayLike<number>): number => Array.from(values).reduce((sum, value) => sum + value, 0);
+export const range = (from: number, count: number, step = 1): number[] => Array.from({ length: count }, (_, i) => from + i * step);
