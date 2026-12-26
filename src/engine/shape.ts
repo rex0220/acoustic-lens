@@ -75,8 +75,9 @@ function throughOf({ cells, length, waveSpeed, logGain, tap }: Body, tick: numbe
   const loss = -logGain / size; // 流れが 1 刻みに減る割合の対数
   let moved = 0;
   tap.slice(0, tick).forEach((value, i) => {
-    const age = tick - i - 0.5; // 波は、1 刻みの間に少しずつ入る
-    moved += value * (loss === 0 ? age : -Math.expm1(-loss * age) / loss);
+    // 流れは、波が入る 1 刻みの間に 0 から増え（その間に進むのは半分）、入り終わってから減っていく
+    const age = tick - i - 1;
+    moved += value * (0.5 + (loss === 0 ? age : -Math.expm1(-loss * age) / loss));
   });
   return { distance: ((2 * length) / cells / size) * moved, speed: 2 * waveSpeed * meanOf(ring) };
 }

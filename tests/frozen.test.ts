@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pipe, readingsOf, runOf, stateOf, string } from './helpers';
+import { createRun } from '../src/engine';
+import { bodyOf, pipe, readingsOf, runOf, stateOf, string } from './helpers';
 
 /** 中の数を、見つけたものから全部書き換える。凍結したものは書き換えられず、例外になるので飛ばす */
 function overwrite(value: unknown): number {
@@ -29,6 +30,24 @@ describe('返した値を書き換えても、次の読み出しは変わらな�
       expect(first).not.toEqual(kept);
       expect(readingsOf(state)).toEqual(kept);
       expect(readingsOf(stateOf(run, tick))).toEqual(kept);
+    }
+  });
+
+  it('自分で作った `Instrument` を渡し、後から書き換えても、作り済みの状態も、これから作る状態も変わらない', () => {
+    for (const json of [string(), pipe()]) {
+      const body = bodyOf(json);
+      const loose = { ...body, start: [...body.start], tap: [...body.tap] };
+      const bodies = [loose];
+      const [run, unread] = [createRun({ name: 'x', bodies }), createRun({ name: 'x', bodies })];
+      const [state, kept] = [stateOf(run, 100), readingsOf(stateOf(runOf(json), 100))];
+      Object.assign(loose, { stiffness: loose.stiffness * 2, length: 9, waveSpeed: 9, fundamental: 9, logGain: -1, smoothing: 9, cells: 96, tickSeconds: 9 });
+      loose.start.fill(9);
+      loose.tap.fill(9);
+      bodies.length = 0;
+      expect(readingsOf(state)).toEqual(kept);
+      expect(readingsOf(stateOf(run, 100))).toEqual(kept);
+      // まだ何も読み出していない計算も、作ったときの値のまま
+      for (const later of [run, unread]) expect(readingsOf(stateOf(later, 777))).toEqual(readingsOf(stateOf(runOf(json), 777)));
     }
   });
 

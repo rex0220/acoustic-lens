@@ -44,6 +44,7 @@ describe('Run と State（設計書 3.6・3.7、STP-05・STP-08）', () => {
     for (const tick of [0, run.end]) expect(stateAt(run, tick).ok).toBe(true);
     const state = stateOf(run, 3);
     expect([state.tick, state.seconds]).toEqual([3, 3 * run.tickSeconds]);
+    expect([stateOf(run, -0).tick, stateOf(run, -0).seconds]).toEqual([0, 0]); // −0 も、0 と同じ値になる（ENG-02）
     for (const index of [-1, 1, 0.5]) for (const read of [shapeOf, pressureOf, energyOf]) expect(() => read(state, index)).toThrow(RangeError);
     for (const n of [0, 1.5, -1, 216]) expect(() => harmonicShapeOf(state, 0, n)).toThrow(RangeError);
     for (const n of range(1, 12)) expect(harmonicShapeOf(state, 0, n)).not.toBeNull();

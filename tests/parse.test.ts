@@ -217,4 +217,15 @@ describe('項目の型と範囲（DEF-07）', () => {
     expect(text).toContain('0.199999999999999999');
     expect(faults(read(text))).toEqual([]);
   });
+
+  it('誤りがとても多くても、例外にせず、全部を知らせる（DEF-04）', () => {
+    const many = 150_000;
+    const extra = Object.fromEntries(Array.from({ length: many }, (_, i) => [`x${i}`, 1]));
+    expect(faults(instrument(Array(many).fill(null)))).toHaveLength(many);
+    expect(faults(instrument([string(extra)]))).toHaveLength(many);
+    expect(faults(instrument([string({ pluck: { at: 23, height: 3, ...extra } })]))).toHaveLength(many);
+    for (const changes of [extra, { ...extra, bodies: 1 }, { ...extra, bodies: [] }]) expect(faults(instrument([string()], changes)).length).toBeGreaterThanOrEqual(many);
+    expect(faults(without(instrument([string()], extra), 'bodies'))).toHaveLength(many + 1);
+    expect(faults(instrument(Array(many).fill(string())))).toEqual(['unsupported bodies']);
+  });
 });

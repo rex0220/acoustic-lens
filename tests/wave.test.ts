@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { harmonicShapeOf, type Pressure, pressureOf, type Run, shapeOf } from '../src/engine';
-import { HARDEST, type Json, peakOf, pipe, range, readingsOf, runOf, stateOf, string, sumOf } from './helpers';
+import { HARDEST, type Json, peakOf, pipe, range, repeatingOf, runOf, stateOf, string, sumOf } from './helpers';
 
 const pressureAt = (run: Run, tick: number): Pressure => pressureOf(stateOf(run, tick), 0)!;
 const topIndex = (values: Float64Array): number => values.reduce((top, value, i) => (Math.abs(value) > Math.abs(values[top]!) ? i : top), 0);
@@ -11,7 +11,7 @@ describe('「減らない」波は、全部の値がビットまで元に戻る�
     const run = runOf({ ...json, decay: null });
     for (const shift of [0, 1, 37, run.roundTrip / 2, run.roundTrip - 1]) {
       const [before, after] = [stateOf(run, run.tapEnd + shift), stateOf(run, run.tapEnd + shift + turns * run.roundTrip)];
-      expect(readingsOf(after)).toEqual(readingsOf(before)); // vitest の toEqual は、数を Object.is で比べる
+      expect(repeatingOf(after)).toEqual(repeatingOf(before)); // vitest の toEqual は、数を Object.is で比べる
     }
   });
 

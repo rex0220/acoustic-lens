@@ -83,6 +83,10 @@ const pathOf = (where: string, key: string): string => {
 const at = (where: string, fault: Fault): Diagnostic => ({ where, ...fault });
 const MISSING: Fault = { kind: 'missing', message: '項目がありません。' };
 const NOT_FIELDS: Fault = { kind: 'type', message: 'オブジェクトにしてください。' };
+/** 知らせを足す。`push(...)` は、数が多いと、引数の数の上限を超えて例外になる */
+function append(list: Diagnostic[], more: readonly Diagnostic[]): void {
+  for (const diagnostic of more) list.push(diagnostic);
+}
 const unknownKeys = (fields: Fields, where: string, known: readonly string[]): Diagnostic[] =>
   Object.keys(fields)
     .filter((key) => !known.includes(key))
@@ -109,8 +113,8 @@ function checkItems(fields: Fields, where: string, items: Items): Checked {
     } else if (!isFields(value)) faults.push(at(place, NOT_FIELDS));
     else {
       const inner = checkItems(value, place, item);
-      faults.push(...inner.faults);
-      unknown.push(...inner.unknown);
+      append(faults, inner.faults);
+      append(unknown, inner.unknown);
       values[key] = inner.values;
     }
   }
@@ -150,12 +154,12 @@ const PLAYABLE = ['string', 'string+string', 'pipe'];
 
 /** `JSON.parse` した値を検査する。見つかる誤りは、まとめて返す（DEF-04・DEF-06・DEF-07）。返す定義は写しで、渡した値を後で書き換えても変わらない */
 export function parseDefinition(input: unknown): DefinitionResult {
-  const failed = (...diagnostics: readonly Diagnostic[]): DefinitionResult => ({ ok: false, diagnostics });
+  const failed = (diagnostics: readonly Diagnostic[]): DefinitionResult => ({ ok: false, diagnostics });
 
   // 形式か版が違えば、ほかの項目の意味も分からないので、ここでやめる
-  if (!isFields(input)) return failed(at('', NOT_FIELDS));
-  if (input.format !== FORMAT) return failed(at('format', { kind: 'format', message: `形式は "${FORMAT}" にしてください。` }));
-  if (input.version !== VERSION) return failed(at('version', { kind: 'version', message: `読める版は ${VERSION} だけです。` }));
+  if (!isFields(input)) return failed([at('', NOT_FIELDS)]);
+  if (input.format !== FORMAT) return failed([at('format', { kind: 'format', message: `形式は "${FORMAT}" にしてください。` })]);
+  if (input.version !== VERSION) return failed([at('version', { kind: 'version', message: `読める版は ${VERSION} だけです。` })]);
 
   const nameFault = Object.hasOwn(input, 'name') ? checkName(input.name) : MISSING;
   const found: Diagnostic[] = [
@@ -163,17 +167,17 @@ export function parseDefinition(input: unknown): DefinitionResult {
     ...unknownKeys(input, '', ['format', 'version', 'name', 'bodies']),
   ];
   const { bodies } = input;
-  if (!Object.hasOwn(input, 'bodies')) return failed(...found, at('bodies', MISSING));
-  if (!Array.isArray(bodies)) return failed(...found, at('bodies', { kind: 'type', message: '配列にしてください。' }));
-  if (bodies.length === 0) return failed(...found, at('bodies', { kind: 'range', message: '共鳴体を 1 つ以上書いてください。' }));
+  if (!Object.hasOwn(input, 'bodies')) return failed([...found, at('bodies', MISSING)]);
+  if (!Array.isArray(bodies)) return failed([...found, at('bodies', { kind: 'type', message: '配列にしてください。' })]);
+  if (bodies.length === 0) return failed([...found, at('bodies', { kind: 'range', message: '共鳴体を 1 つ以上書いてください。' })]);
 
   const checked = bodies.map((body: unknown, index) => checkBody(body, `bodies[${index}]`));
-  for (const each of checked) found.push(...each.found);
+  for (const each of checked) append(found, each.found);
   const types = checked.map(({ type }) => type);
   if (!types.includes(undefined) && !PLAYABLE.includes(types.join('+')))
     found.push(at('bodies', { kind: 'unsupported', message: '鳴らせる組み合わせは、弦 1 本、弦 2 本、管 1 本だけです。' }));
 
-  if (found.length > 0) return failed(...found);
+  if (found.length > 0) return failed(found);
   // 誤りが無ければ、すべての項目がそろっている
   return { ok: true, definition: { format: FORMAT, version: VERSION, name: input.name, bodies: checked.map(({ values }) => values) } as unknown as InstrumentDefinition };
 }

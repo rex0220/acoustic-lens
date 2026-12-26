@@ -5,7 +5,7 @@ import { compileInstrument } from '../src/engine/definition/compile';
 import type { InstrumentDefinition } from '../src/engine/definition/types';
 import { type SampleId, SAMPLES } from '../src/samples';
 import { type Json, peakOf, range, stateOf } from './helpers';
-import { heardSizes, levelsOf, measure } from './listen';
+import { heardSizes, levelsOf, pitchOf, turnsOf } from './listen';
 
 /** 増減する仮の値。固定した値も入るので、範囲の検査を通さずに、計算に使う形にする */
 const STRING_VALUES = ['tension', 'density', 'decay', 'damping', 'pluck.height'];
@@ -31,8 +31,6 @@ function variants(id: SampleId, paths: readonly string[], change: (bodies: reado
 
 const levelsAtStart = (run: Run): readonly number[] => harmonicsOf(stateOf(run, 0)).bodies[0]!.levels;
 const loudestEven = (levels: readonly number[]): number => Math.max(...EVEN.map((n) => levels[n - 1]!));
-/** 聴く音から測った基音（Hz）。`compile` の値は、どのあたりを探すかにだけ使う */
-const pitchOf = (run: Run): number => run.bodies[0]!.fundamental * 2 ** (measure(run, [1])[0]!.cents / 1200);
 const centsBetween = (a: number, b: number): number => 1200 * Math.log2(a / b);
 
 describe('増減の作り方', () => {
@@ -104,34 +102,23 @@ describe('弾く位置（TST-03）', () => {
   });
 });
 
-/** 20 ミリ秒ごとの音の大きさ（2 乗の平均）を、10 ミリ秒おきに測り、静かになる所と、大きくなる所を探す */
+/** 見込みのうなり 2.8 回ぶんの音の、静かになる所と大きくなる所。余計な山や谷があれば、数が合わない */
 function beatsOf(run: Run, expected: number) {
-  const [hop, width] = [SAMPLE_RATE / 100, SAMPLE_RATE / 50];
-  const samples = renderSound(run, 0, Math.ceil((SAMPLE_RATE * 2.8) / expected));
-  const powers = range(0, Math.floor((samples.length - width) / hop) + 1).map((i) => samples.slice(i * hop, i * hop + width).reduce((sum, value) => sum + value ** 2, 0) / width);
-  const secondsAt = (i: number): number => (i * hop + width / 2) / SAMPLE_RATE;
-  /** 見込みのうなりの from 回目から to 回目の間で、いちばん better な所 */
-  const pick = (from: number, to: number, better: (a: number, b: number) => boolean): number =>
-    powers.reduce((best, power, i) => (secondsAt(i) * expected > from && secondsAt(i) * expected < to && (best < 0 || better(power, powers[best]!)) ? i : best), -1);
-  const quiet = ([[0.1, 0.9], [1.1, 1.9], [2.1, 2.7]] as const).map(([from, to]) => {
-    const i = pick(from, to, (a, b) => a < b);
-    const [before, lowest, after] = [powers[i - 1]!, powers[i]!, powers[i + 1]!];
-    return { seconds: secondsAt(i) + ((hop / SAMPLE_RATE) * (before - after)) / (2 * (before - 2 * lowest + after)), size: Math.sqrt(lowest) };
-  });
-  const loud = ([[0.6, 1.4], [1.6, 2.4]] as const).map(([from, to]) => Math.sqrt(powers[pick(from, to, (a, b) => a > b)]!));
+  const { quiet, loud } = turnsOf(renderSound(run, 0, Math.ceil((SAMPLE_RATE * 2.8) / expected)));
+  expect([quiet.length, loud.length]).toEqual([3, 2]);
   return { perSecond: 2 / (quiet[2]!.seconds - quiet[0]!.seconds), quiet, loud };
 }
 
 describe('うなり（TST-03）', () => {
   const pair = variants('beats-1', STRING_VALUES);
   const first = variants('beats-1', STRING_VALUES, (bodies) => bodies.slice(0, 1));
-  it('1 秒あたりの回数が、1 本目の高さの 3/440（±1%）。初めに静かになるのは、うなりの真ん中（0.45〜0.55）で、次の山の 0.3 倍以下まで静かになる', () => {
+  it('静かになるのは 2.8 回ぶんでちょうど 3 つで、1 秒あたりの回数は、1 本目の高さの 3/440（±1%）。初めに静かになるのは、うなりの真ん中（0.45〜0.55）で、次の山の 0.3 倍以下まで静かになる', () => {
     pair.forEach(({ label, run }, i) => {
       const expected = (pitchOf(first[i]!.run) * 3) / 440; // 1 本目だけを鳴らして測った高さから
       const { perSecond, quiet, loud } = beatsOf(run, expected);
       expect(Math.abs(perSecond / expected - 1), label).toBeLessThan(0.01);
       expect(Math.abs(quiet[0]!.seconds * perSecond - 0.5), label).toBeLessThan(0.05);
-      loud.forEach((size, k) => expect(quiet[k]!.size / size, label).toBeLessThan(0.3));
+      loud.forEach(({ size }, k) => expect(quiet[k]!.size / size, label).toBeLessThan(0.3));
     });
   });
   it('標準の値では、1 秒に 3.00 ± 0.05 回。0.17 秒、0.5 秒、0.83 秒に静かになる', () => {

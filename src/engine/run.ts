@@ -50,7 +50,11 @@ export const voicesIn = (run: Run): readonly Voice[] => voices.get(run)!;
 const snapshots = new WeakMap<State, readonly Snapshot[]>();
 export const snapshotsIn = (state: State): readonly Snapshot[] => snapshots.get(state)!;
 
-export function createRun({ bodies }: Instrument): Run {
+/** 渡された値を後で書き換えられても変わらないように、写しを持つ（ENG-08） */
+const copyOf = (body: Body): Body => Object.freeze({ ...body, start: Object.freeze([...body.start]), tap: Object.freeze([...body.tap]) });
+
+export function createRun(instrument: Instrument): Run {
+  const bodies = instrument.bodies.map(copyOf);
   const first = bodies[0]!;
   const run: Run = Object.freeze({
     end: Math.round(Math.max(...bodies.map(({ duration }) => duration)) / first.tickSeconds),
@@ -68,9 +72,10 @@ export function checkTick(run: Run, tick: number): void {
   if (!Number.isInteger(tick) || tick < 0 || tick > run.end) throw new RangeError(`時刻は 0〜${run.end} の整数にしてください: ${tick}`);
 }
 
-/** 時刻 tick（0〜end の整数）の状態。有限でない値になったら、状態を作らずに理由を返す（ENG-07） */
-export function stateAt(run: Run, tick: number): StateResult {
-  checkTick(run, tick);
+/** 時刻（0〜end の整数の刻み）の状態。有限でない値になったら、状態を作らずに理由を返す（ENG-07） */
+export function stateAt(run: Run, time: number): StateResult {
+  checkTick(run, time);
+  const tick = time + 0; // −0 を 0 にそろえる
   const seconds = tick * run.tickSeconds;
   const found = voicesIn(run).map(({ body, ring }, index): Snapshot => {
     // 2 本目の弦は、その時刻にいちばん近い、自分の刻みの状態を使う（AD-12）

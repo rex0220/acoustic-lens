@@ -2,6 +2,7 @@
 // 数字を見るときは、これだけを動かす: npx vitest run tests/time.test.ts --reporter=default
 import { expect, it } from 'vitest';
 import { energyOf, harmonicsOf, pressureOf, renderSound, type Run, shapeOf } from '../src/engine';
+import { SAMPLES } from '../src/samples';
 import { HARDEST, type Json, pipe, runOf, stateOf, string } from './helpers';
 
 const milliseconds = (work: () => void): number => {
@@ -25,7 +26,7 @@ const pairs = FORMS.flatMap(([length, tension]) => FORMS.flatMap(([length2, tens
 ])));
 const singles: [string, Json[]][] = [
   ['標準の弦', [string()]],
-  ['うなり', [string({ length: 0.325 }), string({ length: 0.325, tension: 81.753 })]],
+  ['うなり', SAMPLES['beats-1'].bodies],
   ['いちばん早く減る開管', [pipe(HARDEST)]],
 ];
 

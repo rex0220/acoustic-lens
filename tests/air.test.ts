@@ -102,16 +102,23 @@ describe('開管を通り抜ける流れ（P5）', () => {
     expect([first.distance * 1e6, next.distance * 1e6]).toEqual([expect.closeTo(13.16, 2), expect.closeTo(133.44, 2)]);
   });
 
-  it('減る開管でも、距離は、速さを時間で足したものになる', () => {
+  it('減る開管でも、距離は、速さを時間で足したものになる。たたき終わりより後は、減りながら進む式とも合う', () => {
     for (const changes of [{}, HARDEST]) {
       const run = runOf(pipe(changes));
+      const at = (tick: number) => shapeOf(stateOf(run, tick), 0).through!;
+      for (const tick of [run.tapEnd, run.tapEnd + 1, 3000]) {
+        const [now, next] = [at(tick), at(tick + 1)];
+        const loss = Math.log(now.speed / next.speed); // 1 刻みに減る割合の対数
+        expect(loss).toBeGreaterThan(1e-5);
+        expect((next.distance - now.distance) / ((now.speed * run.tickSeconds * (1 - Math.exp(-loss))) / loss)).toBeCloseTo(1, 7);
+      }
       let distance = 0;
       let speed = 0;
       for (const tick of range(1, run.tapEnd + 2 * run.roundTrip)) {
-        const through = shapeOf(stateOf(run, tick), 0).through!;
+        const through = at(tick);
         distance += ((through.speed + speed) / 2) * run.tickSeconds;
         ({ speed } = through);
-        expect(Math.abs(through.distance - distance) / (peakOf([distance]) + 1e-6)).toBeLessThan(2e-3);
+        expect(Math.abs(through.distance / distance - 1), String(tick)).toBeLessThan(1e-6); // 台形で足した分の誤差
       }
     }
   });

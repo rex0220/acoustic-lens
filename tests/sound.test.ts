@@ -57,13 +57,21 @@ describe('48 kHz の音（PHY-08、AD-10）', () => {
     for (let n = 1; (n + 0.5) * pitch < 20_000; n += step) expect(20 * Math.log10(Math.hypot(...spectrum((n + 0.5) * pitch)) / theory(1)), `${n} と ${n + 1} の間`).toBeLessThan(-80);
   });
 
-  it('20 kHz までをそのまま通し、28 kHz より上は、低い音に化けて出ない', () => {
-    const { run, pitch, spectrum, theory } = stringSound(0.2, 150);
+  it.each([[0.2, 150], [0.65, 80.65], [1.5, 20]])('弦 %d m・%d N の 20 kHz までの倍音を、どれも自分の大きさの 1000 分の 1 以内で、そのまま通す', (length, tension) => {
+    const { run, pitch, spectrum } = stringSound(length, tension);
+    // 20 kHz のすぐ下と、その下の 30 個ほど。節に近い所で弾いて弱くなる倍音（23% では 100 の倍数など）は、比べても意味が無いので除く
+    const highest = Math.floor(20_000 / pitch);
+    const passed = range(1, highest).filter((n) => (highest - n < 4 || n % Math.ceil(highest / 30) === 0) && Math.abs(Math.sin(n * Math.PI * 0.23)) > 0.2);
+    expect(passed.length).toBeGreaterThan(15);
+    expect(passed.at(-1)! * pitch).toBeGreaterThan(19_000);
     // 変換する前の、刻みごとの値から測った大きさと比べる
-    const passed = range(1, Math.floor(20_000 / pitch));
     listen(run, passed.map((n) => n * pitch), 0.5, 0.5).forEach(({ size }, i) => {
       expect(Math.abs(Math.hypot(...spectrum(passed[i]! * pitch)) / size - 1), `${passed[i]} 倍音`).toBeLessThan(0.001);
     });
+  });
+
+  it('28 kHz より上は、低い音に化けて出ない', () => {
+    const { pitch, spectrum, theory } = stringSound(0.2, 150);
     // 28〜48 kHz の倍音は、間引くと、48 kHz から引いた周波数に化ける
     for (let n = Math.ceil(28_000 / pitch); n * pitch < 47_000; n++) {
       expect(20 * Math.log10(Math.hypot(...spectrum(SAMPLE_RATE - n * pitch)) / Math.abs(theory(1))), `${n} 倍音の化けたもの`).toBeLessThan(-100);

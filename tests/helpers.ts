@@ -50,11 +50,15 @@ export function stateOf(run: Run, tick: number): State {
   if (!result.ok) throw new Error(result.reason);
   return result.state;
 }
-/** 共鳴体 1 つの読み出しの全部。時刻と、通り抜けた距離は除く */
-export function readingsOf(state: State, index = 0): unknown {
-  const { through, ...shape } = shapeOf(state, index);
-  const { bodies, centroid } = harmonicsOf(state);
-  return { shape, speed: through?.speed, pressure: pressureOf(state, index), energy: energyOf(state, index), harmonic: [1, 2, 3, 4, 5].map((n) => harmonicShapeOf(state, index, n)), bodies, centroid };
+/** 共鳴体 1 つの、公開している読み出しの全部。同じ時刻どうしを比べるときに使う */
+export const readingsOf = (state: State, index = 0) => ({
+  tick: state.tick, seconds: state.seconds, shape: shapeOf(state, index), pressure: pressureOf(state, index), energy: energyOf(state, index),
+  single: range(1, 12).map((n) => harmonicShapeOf(state, index, n)), harmonics: harmonicsOf(state),
+});
+/** 何往復か離れた時刻どうしを比べるとき用。時刻と、通り抜けた距離を除く。この 2 つは、元に戻らない */
+export function repeatingOf(state: State, index = 0): unknown {
+  const { shape: { through, ...shape }, pressure, energy, single, harmonics: { bodies, centroid } } = readingsOf(state, index);
+  return { shape, speed: through?.speed, pressure, energy, single, bodies, centroid };
 }
 export const peakOf = (values: ArrayLike<number>): number => Array.from(values).reduce((top, value) => Math.max(top, Math.abs(value)), 0);
 export const sumOf = (values: ArrayLike<number>): number => Array.from(values).reduce((sum, value) => sum + value, 0);

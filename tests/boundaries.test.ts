@@ -28,7 +28,7 @@ function violations(file: string, source: string): string[] {
 
 describe('エンジンの境界（ENG-01・ENG-02）', () => {
   const files = readdirSync(ENGINE, { recursive: true, encoding: 'utf8' })
-    .filter((name) => /\.tsx?$/.test(name))
+    .filter((name) => /\.[cm]?[jt]sx?$/.test(name))
     .map((name) => join(ENGINE, name));
 
   it('エンジンのファイルを見つけている', () => {

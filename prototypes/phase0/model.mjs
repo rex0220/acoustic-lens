@@ -85,7 +85,7 @@ export function displacement(b, t, u = loop(b, t)) {
   const X = new Float64Array(L + 1), g = b.string ? 1 : -1; for (let q = 0; q < L; q++) X[q + 1] = X[q] + g * (u[q] - mean) * dx;
   let z = 0; if (b.closed) z = -X[L] / 2; else { for (let q = 0; q < L; q++) z -= (X[q] + X[q + 1]) / 2; z /= L; } // 積分の定数: 1 往復の平均が 0。閉管は 1 往復で正負が逆
   let push = 0, shift = 0; const l = -b.lng / L;
-  if (!b.string) for (let j = 0; j < Math.min(t, b.P); j++) { const a = t - j - .5; if (b.closed) push += b.tap[j] * dx; else shift += 2 * dx / L * b.tap[j] * (l ? (1 - Math.exp(-l * a)) / l : a); }
+  if (!b.string) for (let j = 0; j < Math.min(t, b.P); j++) { const a = t - j - 1; if (b.closed) push += b.tap[j] * dx; else shift += 2 * dx / L * b.tap[j] * (.5 + (l ? (1 - Math.exp(-l * a)) / l : a)); }
   const plus = new Float64Array(N + 1), minus = new Float64Array(N + 1); // 閉管では、たたいた分だけ押し込んだ所(push)が、端の止まる位置
   for (let i = 0; i <= N; i++) { plus[i] = X[i] + z + push / 2; minus[i] = (b.string ? -1 : 1) * (X[L - i] + z) + push / 2; }
   return { plus, minus, push, through: { shift, speed: b.string ? 0 : 2 * b.c * mean } };
