@@ -8,8 +8,8 @@ function lookup(b) {
   for (let i = 0; i <= n; i++) { const u = i / FINE, v = u / H; T[i] = v >= 1 ? 0 : r * (u === 0 ? 1 : Math.sin(Math.PI * r * u) / (Math.PI * r * u)) * bessel0(BETA * Math.sqrt(1 - v * v)) / i0; }
   return { T, H };
 }
-/** 弦 2 本では、長いほうの鳴り終わりまで、両方を鳴らす */
-export const endSeconds = bodies => Math.max(...bodies.map(b => b.last * b.dt));
+/** 鳴り終わり(秒)。いちばん長い減り方を、1 本目の刻みに丸めた時刻。弦 2 本では、そこまで両方を鳴らす */
+export const endSeconds = bodies => Math.round(Math.max(...bodies.map(b => b.d.decay ?? 10)) / bodies[0].dt) * bodies[0].dt;
 export function sound(bodies, m0, count) {
   const out = new Float64Array(count), stop = endSeconds(bodies);
   for (const b of bodies) {

@@ -15,7 +15,7 @@ for (const d of defs) {
     ns.forEach((n, i) => { const w = part(b, new Float64Array(b.L), n).w; let h = B[i] - A[i]; h += 2 * Math.PI * Math.round((w * D - h) / 2 / Math.PI); mx('wave', Math.abs(cents(h / (w * D))), d); });
     const r = measured(b, [1, ...(b.closed ? [3] : [2])]); mx('one', Math.abs(r[0].cents), d); mx('high', Math.abs(r[1].cents), d);
   }
-  if (b.closed) mx('closedEven', evens(harmonics([b], 0)), d);
+  if (b.closed) mx('closedEven', evens(harmonics(b, 0)), d);
 }
 console.log(defs.length + '通り'); const L = { N: 'N', rate: '1 秒あたりの刻み', hz: '基音(Hz)', V: 'V', M: 'M', ML: 'M/2N', P: 'P/N', G: '1往復の残りの対数(0 以下なら増えない)', up: 'エネルギーの増加/初め', end: '弦の両端の動き/高さ', wave: '高さのずれ 波から 1〜12 倍音(セント)', one: '高さのずれ 聴く音から 基音', high: '同 2 倍音(閉管は 3)', closedEven: '閉管の偶数倍音(dB)', jump: '鳴り終わりへ初めて移る時間(ms)', bad: '有限でないもの' };
 for (const k in L) console.log(L[k].padEnd(28), st[k]);

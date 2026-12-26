@@ -4,11 +4,11 @@ import { sound, FS } from './sound.mjs';
 const combos = (d, keys) => [d, ...Array.from({ length: 2 ** keys.length }, (_, i) => { const r = { ...d }; keys.forEach((k, j) => { r[k] = d[k] * (i >> j & 1 ? 1.2 : .8); }); return r; })];
 const sk = ['tension', 'density', 'decay', 'damp', 'height'], pk = ['decay', 'damp', 'tap', 'pressure'], R = {}, put = (k, v) => { R[k] = [Math.min(R[k]?.[0] ?? 1e9, v), Math.max(R[k]?.[1] ?? -1e9, v)]; }, hz = b => measured(b, [1])[0].hz;
 for (const d of combos(STRING, sk)) {
-  const b = compile(d); put('標準 1〜12倍音の最小dB', Math.min(...dB(harmonics([b], 0)))); const p = displacement(b, 0), q = displacement(b, b.L); put('標準 1往復後の形の違い/高さ', Math.max(...p.plus.map((v, i) => Math.abs(v + p.minus[i] - q.plus[i] - q.minus[i]))) / d.height);
-  const m = compile({ ...d, at: .5 }), t = compile({ ...d, at: .1 }), am = harmonics([m], 0), at = harmonics([t], 0); put('50% 偶数倍音の最大dB', evens(am)); put('50% 3倍音dB', dB(am)[2]); put('10% 2倍音dB', dB(at)[1]); put('重心の比 10%÷50%', centroid(at, t.f1) / centroid(am, m.f1));
+  const b = compile(d); put('標準 1〜12倍音の最小dB', Math.min(...dB(harmonics(b, 0)))); const p = displacement(b, 0), q = displacement(b, b.L); put('標準 1往復後の形の違い/高さ', Math.max(...p.plus.map((v, i) => Math.abs(v + p.minus[i] - q.plus[i] - q.minus[i]))) / d.height);
+  const m = compile({ ...d, at: .5 }), t = compile({ ...d, at: .1 }), am = harmonics(m, 0), at = harmonics(t, 0); put('50% 偶数倍音の最大dB', evens(am)); put('50% 3倍音dB', dB(am)[2]); put('10% 2倍音dB', dB(at)[1]); put('重心の比 10%÷50%', centroid(at, t.f1) / centroid(am, m.f1));
 }
 for (const d of combos(PIPE, pk)) {
-  const o = compile(d), c = compile({ ...d, left: 'closed' }), ao = dB(harmonics([o], 0)), ac = harmonics([c], 0); put('開管 2倍音dB', ao[1]); put('閉管 偶数倍音の最大dB', evens(ac)); put('閉管 3倍音dB', dB(ac)[2]); put('開閉の差 セント', cents(hz(o) / hz(c)));
+  const o = compile(d), c = compile({ ...d, left: 'closed' }), ao = dB(harmonics(o, 0)), ac = harmonics(c, 0); put('開管 2倍音dB', ao[1]); put('閉管 偶数倍音の最大dB', evens(ac)); put('閉管 3倍音dB', dB(ac)[2]); put('開閉の差 セント', cents(hz(o) / hz(c)));
   put('補正あり r=10mm の差', cents(hz(compile({ ...d, correction: true })) / hz(compile({ ...d, correction: true, left: 'closed' }))));
 }
 for (const d of combos(STRING, sk)) {

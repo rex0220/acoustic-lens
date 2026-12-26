@@ -104,11 +104,10 @@ export function shares(b, t, count = 8) {
   const e = n => { const { re, im } = part(b, u, n); return (re * re + im * im) * (n ? .5 : 1) * b.L / all; };
   const list = Array.from({ length: count }, (_, i) => e(i + 1)), through = b.string || b.closed ? 0 : e(0); return { list, through, rest: 1 - through - list.reduce((a, v) => a + v, 0), joule: b.stiff * b.dx * all };
 }
-/** 聴く音の倍音の大きさ。その時刻に、弦・管の中にある波から求める。管は、たたき終わりより前なら、たたき終わりの値 */
-export function harmonics(bodies, t, count = 12) {
-  const T = Math.max(t * bodies[0].dt, ...bodies.map(b => b.P * b.dt)), at = bodies.map(b => { const k = Math.max(b.P, Math.round(T / b.dt)); return { b, k, u: loop(b, k) }; });
-  return Array.from({ length: count }, (_, i) => { let re = 0, im = 0; for (const { b, k, u } of at) { const p = part(b, u, i + 1), g = b.string ? 2 * b.stiff : air(b) * 2 * Math.sin(p.w / 2), f = p.w * (T / b.dt - k), C = Math.cos(f), Z = Math.sin(f); re += g * (p.re * C - p.im * Z); im += g * (p.re * Z + p.im * C); } return Math.hypot(re, im); });
-}
+/** 聴く音の倍音の大きさ(弦・管 1 つぶん)。その時刻に、中にある波から求める。この先の減りは含まない。管は、たたき終わりより前なら、たたき終わりの値 */
+export function harmonics(b, t, count = 12) { const u = loop(b, Math.max(b.P, t)); return Array.from({ length: count }, (_, i) => { const { re, im, w } = part(b, u, i + 1); return (b.string ? 2 * b.stiff : air(b) * 2 * Math.sin(w / 2)) * Math.hypot(re, im); }); }
+/** 重心。弦が 2 本なら、それぞれの倍音を、それぞれの周波数で数える */
+export const center = (bodies, t = 0) => { let a = 0, c = 0; for (const b of bodies) harmonics(b, Math.round(t / b.dt)).forEach((v, i) => { a += v * v * b.f1 * (i + 1); c += v * v; }); return a / c; };
 const air = b => b.S * (AIR.gamma * AIR.p / b.c ** 2) / (4 * Math.PI) * 2 * b.c / b.dt;
 /** 聴く音(刻みごと)。弦は左の端の力(N)、管は 1 m 離れた所の音圧(Pa)。時刻は (t + off) 刻み */
 export function raw(b, t) { if (t < 0) return 0; if (b.string) return 2 * b.stiff * cell(b, t, b.L - 1); return air(b) * (cell(b, t, b.N - 1) - (t ? cell(b, t - 1, b.N - 1) : 0)); }
