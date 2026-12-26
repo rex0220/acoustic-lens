@@ -55,21 +55,33 @@ export const levelsOf = (sizes: readonly number[]): number[] => sizes.map((size)
 
 /** この割合より弱い成分は、鳴っていないとみなす。測る倍音でいちばん弱いのは 3e-6、鳴っていないときは 1e-30 ほど */
 const AUDIBLE_SHARE = 1e-7;
+/** 後の窓の、見込みとの違い（大きさの比と、位相のラジアン）の上限。範囲の端の基音と、標準の弦と管の倍音では 4e-4 以下、近い 2 つの音を混ぜると 0.05 以上 */
+const STEADY = 0.01;
 /**
  * n 倍音の、見込みの高さ（基音の n 倍）からのずれ（セント）と、減る速さ（1/s）。1 周期ずらした 2 つの窓を比べる。
- * 鳴っていない成分にも位相の値は出るので、どちらかの窓で鳴っていなければ、例外にする。
+ * 鳴っていない成分にも位相の値は出るし、近くに 2 つの音があると、窓の幅のせいで、間に 1 つの音があるように見える。
+ * そこで、どちらかの窓で鳴っていないときと、5 周期と 11 周期ずらした窓が、1 つの減る音の見込みと合わないときは、例外にする。
  */
 export function measure(run: Run, harmonics: readonly number[], sources: readonly Source[] = sourcesOf(run)): { cents: number; rate: number }[] {
   const { fundamental } = run.bodies[0]!;
   const period = 1 / fundamental;
   const from = run.tapEnd * run.tickSeconds + tripSeconds(run);
   const hertz = harmonics.map((n) => n * fundamental);
-  const [first, second] = [from, from + period].map((start) => listen(run, hertz, start, TRIPS * tripSeconds(run), sources)) as [Heard[], Heard[]];
+  const LATER = [5, 11];
+  const [first, second, ...later] = [0, 1, ...LATER].map((periods) => listen(run, hertz, from + periods * period, TRIPS * tripSeconds(run), sources)) as [Heard[], Heard[], ...Heard[][]];
+  const wrapped = (angle: number): number => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
   return harmonics.map((n, i) => {
-    for (const { share } of [first[i]!, second[i]!]) if (!(share > AUDIBLE_SHARE)) throw new Error(`${n} 倍音が鳴っていないので、高さを測れません（音の強さの割合 ${share}）`);
-    let extra = second[i]!.phase - first[i]!.phase; // n 周ちょうどからのずれ
-    extra -= 2 * Math.PI * Math.round(extra / (2 * Math.PI));
-    return { cents: 1200 * Math.log2(1 + extra / (2 * Math.PI * n)), rate: -Math.log(second[i]!.size / first[i]!.size) / period };
+    const [start, next] = [first[i]!, second[i]!];
+    for (const { share } of [start, next]) if (!(share > AUDIBLE_SHARE)) throw new Error(`${n} 倍音が鳴っていないので、高さを測れません（音の強さの割合 ${share}）`);
+    const extra = wrapped(next.phase - start.phase); // n 周ちょうどからのずれ
+    const drop = Math.log(next.size / start.size);
+    later.forEach((heard, k) => {
+      const { size, phase } = heard[i]!;
+      const periods = LATER[k]!;
+      const off = Math.max(Math.abs(size / start.size / Math.exp(drop * periods) - 1), Math.abs(wrapped(phase - start.phase - extra * periods)));
+      if (!(off < STEADY)) throw new Error(`${n} 倍音のあたりの音は、1 つの減る音ではないので、高さを測れません（${periods} 周期後の違い ${off}）`);
+    });
+    return { cents: 1200 * Math.log2(1 + extra / (2 * Math.PI * n)), rate: -drop / period };
   });
 }
 /** 聴く音から測った基音（Hz）。`compile` の値は、どのあたりを探すかにだけ使う */
@@ -84,7 +96,7 @@ export interface Turn {
 }
 /**
  * 時刻 0 からの音（48 kHz）の、静かになる所と、その間の大きくなる所の全部。どこで静かになるかの見込みは使わない。
- * 20 ミリ秒ごとの大きさを 10 ミリ秒おきに測り、1.5 倍以上の上下を、初めから順に数える。
+ * 20 ミリ秒ごとの大きさを 10 ミリ秒おきに測り、1.5 倍以上の上下を、初めから順に数える。静かに始まって大きくなる音では、初めも静かな所に数える。
  */
 export function turnsOf(samples: Float64Array): { quiet: Turn[]; loud: Turn[] } {
   const [hop, width] = [SAMPLE_RATE / 100, SAMPLE_RATE / 50];
@@ -96,11 +108,14 @@ export function turnsOf(samples: Float64Array): { quiet: Turn[]; loud: Turn[] } 
   powers.forEach((power, i) => {
     if (rising ? power > powers[turn]! : power < powers[turn]!) turn = i;
     const [low, high] = rising ? [power, powers[turn]!] : [powers[turn]!, power];
-    if (high <= low * CLEAR_RATIO ** 2) return;
-    // 前後の 3 点を通る放物線の、頂点の時刻
-    const [before, peak, after] = [powers[turn - 1] ?? powers[turn]!, powers[turn]!, powers[turn + 1]!];
-    const seconds = (turn * hop + width / 2 + (hop * (before - after)) / (2 * (before - 2 * peak + after))) / SAMPLE_RATE;
-    (rising ? loud : quiet).push({ seconds, size: Math.sqrt(peak) });
+    if (high === low || high < low * CLEAR_RATIO ** 2) return;
+    const peak = powers[turn]!;
+    let last = turn; // 同じ大きさが続くなら、その終わり
+    while (powers[last + 1] === peak) last++;
+    const [before, after] = [powers[turn - 1], powers[last + 1]!];
+    // 端が 1 か所なら、前後の 3 点を通る放物線の頂点。同じ大きさが続くか、音の初めなら、その真ん中
+    const shift = last > turn || before === undefined ? (last - turn) / 2 : (before - after) / (2 * (before - 2 * peak + after));
+    (rising ? loud : quiet).push({ seconds: ((turn + shift) * hop + width / 2) / SAMPLE_RATE, size: Math.sqrt(peak) });
     rising = !rising;
     turn = i;
   });

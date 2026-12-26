@@ -50,8 +50,12 @@ export const voicesIn = (run: Run): readonly Voice[] => voices.get(run)!;
 const snapshots = new WeakMap<State, readonly Snapshot[]>();
 export const snapshotsIn = (state: State): readonly Snapshot[] => snapshots.get(state)!;
 
-/** 渡された値を後で書き換えられても変わらないように、写しを持つ（ENG-08） */
-const copyOf = (body: Body): Body => Object.freeze({ ...body, start: Object.freeze([...body.start]), tap: Object.freeze([...body.tap]) });
+/** 渡された値を後で書き換えられても変わらないように、写しを持つ（ENG-08）。`{ ...body }` は、受け継いだ項目を落とすので、1 つずつ読む */
+const copyOf = ({ type, length, leftExtension, waveSpeed, fundamental, cells, tickSeconds, duration, stiffness, turnSign, smoothing, logGain, start, tap }: Body): Body =>
+  Object.freeze({
+    type, length, leftExtension, waveSpeed, fundamental, cells, tickSeconds, duration, stiffness, turnSign, smoothing, logGain,
+    start: Object.freeze([...start]), tap: Object.freeze([...tap]),
+  });
 
 export function createRun(instrument: Instrument): Run {
   const bodies = instrument.bodies.map(copyOf);

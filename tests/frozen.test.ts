@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRun } from '../src/engine';
+import { createRun, renderSound } from '../src/engine';
 import { bodyOf, pipe, readingsOf, runOf, stateOf, string } from './helpers';
 
 /** 中の数を、見つけたものから全部書き換える。凍結したものは書き換えられず、例外になるので飛ばす */
@@ -48,6 +48,19 @@ describe('返した値を書き換えても、次の読み出しは変わらな�
       expect(readingsOf(stateOf(run, 100))).toEqual(kept);
       // まだ何も読み出していない計算も、作ったときの値のまま
       for (const later of [run, unread]) expect(readingsOf(stateOf(later, 777))).toEqual(readingsOf(stateOf(runOf(json), 777)));
+    }
+  });
+
+  it('項目の持ち方（受け継いだもの、並べ上げられないもの）が違う `Instrument` でも、同じ値になる', () => {
+    for (const json of [string(), pipe()]) {
+      const body = bodyOf(json);
+      const hidden = Object.defineProperties({}, Object.fromEntries(Object.entries(body).map(([key, value]) => [key, { value, enumerable: false }]))) as typeof body;
+      for (const other of [Object.create(body) as typeof body, hidden]) {
+        const run = createRun({ name: 'x', bodies: [other] });
+        expect(run).toEqual(runOf(json));
+        expect(readingsOf(stateOf(run, 100))).toEqual(readingsOf(stateOf(runOf(json), 100)));
+        expect(renderSound(run, 0, 300)).toEqual(renderSound(runOf(json), 0, 300));
+      }
     }
   });
 
