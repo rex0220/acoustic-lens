@@ -1,0 +1,8 @@
+{
+  "format": "acoustic-lens-instrument",
+  "version": 1,
+  "name": "中央で弾いた弦",
+  "bodies": [
+    { "type": "string", "length": 0.65, "tension": 80.65, "density": 0.986, "decay": 4, "damping": 0.06, "pluck": { "at": 50, "height": 3 } }
+  ]
+}

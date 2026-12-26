@@ -63,9 +63,14 @@ export function createRun({ bodies }: Instrument): Run {
   return run;
 }
 
+/** 0〜end の整数でない時刻を、例外にする。エンジンの中だけで使う */
+export function checkTick(run: Run, tick: number): void {
+  if (!Number.isInteger(tick) || tick < 0 || tick > run.end) throw new RangeError(`時刻は 0〜${run.end} の整数にしてください: ${tick}`);
+}
+
 /** 時刻 tick（0〜end の整数）の状態。有限でない値になったら、状態を作らずに理由を返す（ENG-07） */
 export function stateAt(run: Run, tick: number): StateResult {
-  if (!Number.isInteger(tick) || tick < 0 || tick > run.end) throw new RangeError(`時刻は 0〜${run.end} の整数にしてください: ${tick}`);
+  checkTick(run, tick);
   const seconds = tick * run.tickSeconds;
   const found = voicesIn(run).map(({ body, ring }, index): Snapshot => {
     // 2 本目の弦は、その時刻にいちばん近い、自分の刻みの状態を使う（AD-12）

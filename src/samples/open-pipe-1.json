@@ -1,0 +1,11 @@
+{
+  "format": "acoustic-lens-instrument",
+  "version": 1,
+  "name": "開管",
+  "bodies": [
+    {
+      "type": "pipe", "length": 0.39, "left": "open", "temperature": 20, "radius": 10, "endCorrection": false,
+      "decay": 0.5, "damping": 0.1, "tap": { "duration": 0.5, "pressure": 100 }
+    }
+  ]
+}
