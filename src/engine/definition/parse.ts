@@ -1,0 +1,179 @@
+// 定義の JSON の検査（設計書 3.2）。形と範囲だけを見る。SI 単位への換算は compile.ts で行う。
+import type { Diagnostic, InstrumentDefinition, PipeDefinition, StringDefinition } from './types';
+
+export const FORMAT = 'acoustic-lens-instrument';
+export const VERSION = 1;
+
+export type DefinitionResult =
+  | { readonly ok: true; readonly definition: InstrumentDefinition }
+  | { readonly ok: false; readonly diagnostics: readonly Diagnostic[] };
+
+type Fields = Readonly<Record<string, unknown>>;
+type Fault = Omit<Diagnostic, 'where'>;
+/** 1 つの値を調べ、初めに当てはまった誤りだけを返す。正しければ `undefined` */
+type Check = (value: unknown) => Fault | undefined;
+/** 項目ごとの調べ方。並びは、設計書 3.2 の項目の表と同じにする（知らせの順になる） */
+interface Items {
+  readonly [key: string]: Check | Items;
+}
+/** 定義の型にある項目を、漏れなく、余りなく並べる */
+type ItemsOf<T> = { readonly [K in keyof T]-?: T[K] extends object ? ItemsOf<T[K]> : Check };
+
+const number =
+  (check: (value: number) => Fault | undefined): Check =>
+  (value) => {
+    if (typeof value !== 'number') return { kind: 'type', message: '数にしてください。' };
+    if (!Number.isFinite(value)) return { kind: 'range', message: '有限の数にしてください。' };
+    return check(value);
+  };
+/** 範囲。端の値を含む。JSON の単位のまま比べる */
+const between = (min: number, max: number): Check =>
+  number((value) => (value >= min && value <= max ? undefined : { kind: 'range', message: `${min} 以上 ${max} 以下にしてください。` }));
+/** 標準の値に固定する項目。後の版で標準の値を変えても、公開した定義の意味が変わらないように、定義には書く */
+const only = (standard: number): Check =>
+  number((value) => (value === standard ? undefined : { kind: 'fixed', message: `標準の値 ${standard} だけを使えます。` }));
+/** `null` は「減らない」 */
+const orNull =
+  (check: Check): Check =>
+  (value) =>
+    value === null ? undefined : check(value);
+const word =
+  (...words: readonly string[]): Check =>
+  (value) => {
+    if (typeof value !== 'string') return { kind: 'type', message: '文字列にしてください。' };
+    if (!words.includes(value)) return { kind: 'value', message: `${words.map((each) => `"${each}"`).join(' か ')} にしてください。` };
+    return undefined;
+  };
+const flag: Check = (value) => (typeof value === 'boolean' ? undefined : { kind: 'type', message: 'true か false にしてください。' });
+
+const MAX_NAME = 60;
+const checkName: Check = (value) => {
+  if (typeof value !== 'string') return { kind: 'type', message: '文字列にしてください。' };
+  const { length } = [...value]; // コードポイントで数える
+  return length >= 1 && length <= MAX_NAME ? undefined : { kind: 'range', message: `1〜${MAX_NAME} 文字にしてください。` };
+};
+
+const STRING: ItemsOf<StringDefinition> = {
+  type: word('string'),
+  length: between(0.2, 1.5),
+  tension: between(20, 150),
+  density: only(0.986),
+  decay: orNull(between(1, 10)),
+  damping: only(0.06),
+  pluck: { at: between(5, 50), height: only(3) },
+};
+const PIPE: ItemsOf<PipeDefinition> = {
+  type: word('pipe'),
+  length: between(0.2, 1.5),
+  left: word('open', 'closed'),
+  temperature: between(-10, 40),
+  radius: between(5, 20),
+  endCorrection: flag,
+  decay: orNull(between(0.2, 10)),
+  damping: only(0.1),
+  tap: { duration: only(0.5), pressure: only(100) },
+};
+
+const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** `a.b` という名前の項目と、`a` の中の `b` を区別する */
+const pathOf = (where: string, key: string): string => {
+  if (!/^\w+$/.test(key)) return `${where}[${JSON.stringify(key)}]`;
+  return where === '' ? key : `${where}.${key}`;
+};
+const at = (where: string, fault: Fault): Diagnostic => ({ where, ...fault });
+const MISSING: Fault = { kind: 'missing', message: '項目がありません。' };
+const NOT_FIELDS: Fault = { kind: 'type', message: 'オブジェクトにしてください。' };
+const unknownKeys = (fields: Fields, where: string, known: readonly string[]): Diagnostic[] =>
+  Object.keys(fields)
+    .filter((key) => !known.includes(key))
+    .map((key) => at(pathOf(where, key), { kind: 'unknown', message: '知らない項目です。' }));
+
+interface Checked {
+  readonly values: Fields;
+  /** 決まっている項目の誤りと、知らない項目。知らせる順が違うので分ける */
+  readonly faults: readonly Diagnostic[];
+  readonly unknown: readonly Diagnostic[];
+}
+function checkItems(fields: Fields, where: string, items: Items): Checked {
+  const values: Record<string, unknown> = {};
+  const faults: Diagnostic[] = [];
+  const unknown = unknownKeys(fields, where, Object.keys(items));
+  for (const [key, item] of Object.entries(items)) {
+    const place = pathOf(where, key);
+    const value = fields[key];
+    if (!Object.hasOwn(fields, key)) faults.push(at(place, MISSING));
+    else if (typeof item === 'function') {
+      const fault = item(value);
+      if (fault) faults.push(at(place, fault));
+      values[key] = typeof value === 'number' ? value + 0 : value; // -0 を 0 にそろえる
+    } else if (!isFields(value)) faults.push(at(place, NOT_FIELDS));
+    else {
+      const inner = checkItems(value, place, item);
+      faults.push(...inner.faults);
+      unknown.push(...inner.unknown);
+      values[key] = inner.values;
+    }
+  }
+  return { values, faults, unknown };
+}
+
+interface CheckedBody {
+  readonly found: readonly Diagnostic[];
+  readonly values?: Fields;
+  /** 種類が分かり、まだ鳴らせない項目も無いときだけ入れる。組み合わせを調べるのに使う */
+  readonly type?: 'string' | 'pipe';
+}
+function checkBody(body: unknown, where: string): CheckedBody {
+  if (!isFields(body)) return { found: [at(where, NOT_FIELDS)] };
+  const { type } = body;
+  const place = pathOf(where, 'type');
+  if (!Object.hasOwn(body, 'type')) return { found: [at(place, MISSING)] };
+  if (type === 'cone') return { found: [at(place, { kind: 'unsupported', message: '円錐形の管（"cone"）は、まだ鳴らせません。' })] };
+  if (type !== 'string' && type !== 'pipe') return { found: [at(place, word('string', 'pipe')(type) as Fault)] };
+
+  const future = futureItems(body, type);
+  if (future.length > 0) return { found: future.map(([key, message]) => at(pathOf(where, key), { kind: 'unsupported', message })) };
+  const { values, faults, unknown } = checkItems(body, where, type === 'string' ? STRING : PIPE);
+  return { found: [...faults, ...unknown], values, type };
+}
+/** 名前は決まっているが、まだ鳴らせない項目（DEF-06）。中の値は調べない */
+function futureItems(body: Fields, type: 'string' | 'pipe'): (readonly [key: string, message: string])[] {
+  if (type === 'string') return Object.hasOwn(body, 'stiffness') ? [['stiffness', '硬い弦は、まだ鳴らせません。']] : [];
+  return [
+    ...(Object.hasOwn(body, 'holes') ? [['holes', '指穴は、まだ使えません。'] as const] : []),
+    ...(Object.hasOwn(body, 'blow') ? [['blow', '吹き続ける音は、まだ鳴らせません。'] as const] : []),
+    ...(Object.hasOwn(body, 'right') && body.right === 'closed' ? [['right', '右の端の閉じた管は、まだ鳴らせません。'] as const] : []),
+  ];
+}
+/** 鳴らせる組み合わせ（DEF-01） */
+const PLAYABLE = ['string', 'string+string', 'pipe'];
+
+/** `JSON.parse` した値を検査する。見つかる誤りは、まとめて返す（DEF-04・DEF-06・DEF-07）。返す定義は写しで、渡した値を後で書き換えても変わらない */
+export function parseDefinition(input: unknown): DefinitionResult {
+  const failed = (...diagnostics: readonly Diagnostic[]): DefinitionResult => ({ ok: false, diagnostics });
+
+  // 形式か版が違えば、ほかの項目の意味も分からないので、ここでやめる
+  if (!isFields(input)) return failed(at('', NOT_FIELDS));
+  if (input.format !== FORMAT) return failed(at('format', { kind: 'format', message: `形式は "${FORMAT}" にしてください。` }));
+  if (input.version !== VERSION) return failed(at('version', { kind: 'version', message: `読める版は ${VERSION} だけです。` }));
+
+  const nameFault = Object.hasOwn(input, 'name') ? checkName(input.name) : MISSING;
+  const found: Diagnostic[] = [
+    ...(nameFault ? [at('name', nameFault)] : []),
+    ...unknownKeys(input, '', ['format', 'version', 'name', 'bodies']),
+  ];
+  const { bodies } = input;
+  if (!Object.hasOwn(input, 'bodies')) return failed(...found, at('bodies', MISSING));
+  if (!Array.isArray(bodies)) return failed(...found, at('bodies', { kind: 'type', message: '配列にしてください。' }));
+  if (bodies.length === 0) return failed(...found, at('bodies', { kind: 'range', message: '共鳴体を 1 つ以上書いてください。' }));
+
+  const checked = bodies.map((body: unknown, index) => checkBody(body, `bodies[${index}]`));
+  for (const each of checked) found.push(...each.found);
+  const types = checked.map(({ type }) => type);
+  if (!types.includes(undefined) && !PLAYABLE.includes(types.join('+')))
+    found.push(at('bodies', { kind: 'unsupported', message: '鳴らせる組み合わせは、弦 1 本、弦 2 本、管 1 本だけです。' }));
+
+  if (found.length > 0) return failed(...found);
+  // 誤りが無ければ、すべての項目がそろっている
+  return { ok: true, definition: { format: FORMAT, version: VERSION, name: input.name, bodies: checked.map(({ values }) => values) } as unknown as InstrumentDefinition };
+}
