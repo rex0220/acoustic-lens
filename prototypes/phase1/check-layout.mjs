@@ -9,7 +9,7 @@ const probe = `(async () => {
   const box = (e) => e.getBoundingClientRect();
   const hit = (a, b, m = 1) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
   for (const many of [false, true]) for (const lang of ['ja', 'en']) for (const scene of Object.keys(DATA)) for (const [fig, wave] of [['body','short'],['bars','long'],['wave','short'],['wave','long']]) for (const tab of ['values','rebuild','compare']) {
-    if (many && (tab !== 'values' || scene !== 'pipes')) continue;
+    if (many && (tab !== 'values' || !(DATA[scene].now.pipe || DATA[scene].now.fundamentals.length > 1))) continue;
     many ? q.set('many', '1') : q.delete('many');
     L = lang; S = scene; F = fig; W = wave; T = tab; draw(); count += 1;
     const at = [lang, scene, fig, wave, tab, many ? 'many' : ''].join(' ');
@@ -21,7 +21,7 @@ const probe = `(async () => {
     // 狭い窓では、解説と選んだ図が一度に入る（UI-01）。幅 480 未満で高さ 544 未満（終わりの 3 通り）は、約束しないので、ほかの検査だけをする。P23
     if (innerWidth < 768 && (innerWidth >= 480 || innerHeight >= 544)) { const [a, b] = [box(document.querySelector('.story')), box(document.querySelector('#main'))]; const d = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top); if (d > innerHeight) add('解説と図が一度に入らない ' + Math.round(d - innerHeight), at); if (box(document.querySelector('#big')).height < 120) add('図が小さすぎる', at + ' ' + box(document.querySelector('#big')).height); }
     if (innerWidth >= 1280 && box(document.querySelector('#ops')).height > 80) add('操作が 3 段になる', at);
-    const row = document.querySelector('#changes'); if (box(row).height < 17 || (!many && row.scrollHeight > row.clientHeight + 1)) add('標準と違う値が見えない', at + ' ' + box(row).height);
+    const row = document.querySelector('#changes'); if (box(row).height < 17 || row.scrollHeight > row.clientHeight + 1) add('標準と違う値が見えない', at + ' ' + box(row).height);
     const st = document.querySelector('.story'); if (st.clientHeight < 60 || box(document.querySelector('#vb')).top + 20 > box(document.querySelector('.values')).bottom) add('解説か値の欄がつぶれる', at);
     const metersBox = document.querySelector('.metersp'); if (metersBox.scrollHeight > metersBox.clientHeight + 1) add('計測が縦に切れる', at);
     if (promised) { if (document.documentElement.scrollHeight > innerHeight + 1) add('約束した高さで送る ' + (document.documentElement.scrollHeight - innerHeight), at); for (const e of panels) if (box(e).bottom > innerHeight + 1) add('窓の外 ' + (e.id || e.className), at); }

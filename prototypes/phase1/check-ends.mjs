@@ -1,11 +1,16 @@
-// 解説のための「端に着いた波」: 区間の間に端を通った行きと帰りの波の、山と谷。4 つの実験の、初めの 2 往復を 1/8 ずつ
-import { createRun, parseInstrument, pressureOf, shapeOf, stateAt } from '../../src/engine/index.ts';
+// 解説のための「端に着いた波」（5.3 の arrivalsOf の案）。実験の初めの 2 往復を 1/8 ずつ。と、144 通りの定義で、区間を分けても同じか、1 往復に何個か
+import { createRun, parseInstrument } from '../../src/engine/index.ts';
+import { AIR_STIFFNESS } from '../../src/engine/constants.ts';
+import { voicesIn } from '../../src/engine/run.ts';
 import { SAMPLES } from '../../src/samples/index.ts';
-for (const id of ['string-1', 'open-pipe-1', 'closed-pipe-1', 'pluck-end-1', 'pluck-middle-1']) {
-  const definition = SAMPLES[id]; const run = createRun(parseInstrument(definition).instrument); const pipe = definition.bodies[0].type === 'pipe';
-  const step = run.roundTrip / 16; const series = { left: { in: [], out: [] }, right: { in: [], out: [] } };
-  for (let t = 0; t <= run.roundTrip * 2 + 1; t++) { const { state } = stateAt(run, t); const { forward: f, backward: b } = pipe ? pressureOf(state, 0) : shapeOf(state, 0); series.left.in.push(b[0]); series.left.out.push(f[0]); series.right.in.push(f.at(-1)); series.right.out.push(b.at(-1)); }
-  const top = Math.max(...series.right.in.map(Math.abs)); const unit = pipe ? 1 : 1000; const lines = [];
-  for (let k = 0; k < 32; k++) { const found = []; for (const end of ['left', 'right']) { const v = series[end].in; for (let t = k * step + 1; t <= (k + 1) * step; t++) { const a = Math.abs(v[t]); if (a > top * 0.3 && a >= Math.abs(v[t - 1]) && a > Math.abs(v[t + 1]) && Math.sign(v[t]) === Math.sign(v[t - 1] || v[t])) found.push(`${end === 'left' ? '左' : '右'}:${(v[t] * unit).toFixed(2)}→${(Math.max(...[-2, -1, 0, 1, 2].map((d) => series[end].out[t + d] ?? 0).map((x) => x * -Math.sign(v[t]))) * -Math.sign(v[t]) * unit).toFixed(2)}`); } } lines.push(`${k + 1}${found.length ? '[' + found.join(' ') + ']' : ''}`); }
-  console.log(id, lines.join(' '));
+const S = SAMPLES['string-1'].bodies[0], P = SAMPLES['open-pipe-1'].bodies[0], open = (definition) => createRun(parseInstrument(definition).instrument);
+export function arrivalsIn(run) {
+  const { body, ring } = voicesIn(run)[0], n = body.cells, size = 2 * n, near = Math.floor(n / 16), pipe = body.type === 'pipe', memo = new Map();
+  const wave = (t) => { let v = memo.get(t); if (v) return v; const u = ring.valuesAt(t); let d = u; if (!pipe) { const path = new Float64Array(size); for (let i = 1; i < size; i++) path[i] = path[i - 1] + u[i - 1] * body.length / n; const off = path.reduce((a, c) => a + c, 0) / size; d = path.map((x) => x - off); } v = { right: d[pipe ? n - 1 : n], left: pipe ? d[size - 1] : -d[0], top: d.reduce((m, x) => Math.max(m, Math.abs(x)), 0) }; memo.set(t, v); return v; };
+  return (from, to) => { const found = []; for (let t = from + 1; t <= to; t++) for (const end of ['left', 'right']) { const v = wave(t)[end], size0 = Math.abs(v), sign = Math.sign(v); if (v === 0 || size0 < 0.3 * wave(t).top) continue; let crest = true; for (let k = 1; k <= near && crest; k++) crest = !(t - k >= 1 && wave(t - k)[end] * sign > size0) && !(wave(t + k)[end] * sign >= size0); if (crest) { const incoming = (end === 'left' && pipe ? -1 : 1) * v; found.push({ tick: t, end, incoming, outgoing: end === 'left' && body.turnSign === -1 ? incoming : -incoming }); } } return found; };
 }
+for (const id of ['string-1', 'open-pipe-1', 'closed-pipe-1', 'pluck-middle-1']) { const run = open(SAMPLES[id]), find = arrivalsIn(run), step = run.roundTrip / 16, scale = SAMPLES[id].bodies[0].type === 'pipe' ? AIR_STIFFNESS : 1000; console.log(id, Array.from({ length: 32 }, (_, k) => find(k * step, (k + 1) * step).map(({ end, incoming, outgoing }) => `${k + 1}: ${end === 'left' ? '左' : '右'} ${(incoming * scale).toFixed(2)}→${(outgoing * scale).toFixed(2)}`)).flat().join('、')); }
+let odd = 0, total = 0; const counts = {};
+const test = (kind, body) => { const run = open({ ...SAMPLES['string-1'], bodies: [body] }), find = arrivalsIn(run), trip = run.roundTrip, key = (list) => list.map(({ tick, end }) => tick + end).join(), whole = find(0, 3 * trip), parts = []; for (let t = 0; t < 3 * trip; t += trip / 16) parts.push(...find(t, t + trip / 16)); total++; if (key(parts) !== key(whole)) odd++; const each = [0, 1, 2].map((k) => whole.filter(({ tick }) => tick > k * trip && tick <= (k + 1) * trip).length).join('・'); counts[`${kind} ${each}`] = (counts[`${kind} ${each}`] ?? 0) + 1; };
+for (const length of [0.2, 0.39, 0.65, 1.5]) { for (const at of [5, 10, 23, 37, 50]) for (const tension of [20, 150]) for (const decay of [1, 10, null]) test('弦', { ...S, length, tension, decay, pluck: { ...S.pluck, at } }); for (const left of ['open', 'closed']) for (const decay of [0.2, 0.5, null]) test(left === 'open' ? '開管' : '閉管', { ...P, length, left, decay }); }
+console.log(`${total} 通り。1/8 ずつに分けると違うもの ${odd}。初めの 3 往復で着く数と、その件数`, counts);
