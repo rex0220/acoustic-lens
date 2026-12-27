@@ -1,0 +1,22 @@
+// speaker.ts を Node.js で動かし、開始・止める・値の届く順をでたらめに変える（1R-01・07・08）。どの再生にも「終わり」が 1 回、重ならない、値の位置が合う。使い方: node check-speaker.mjs [通りの数]
+import { readFileSync } from 'node:fs'; import { stripTypeScriptTypes } from 'node:module';
+export function load(file) { let made; globalThis.registerProcessor = (_, kind) => { made = kind; }; globalThis.AudioWorkletProcessor = class { port = { out: [], postMessage(m) { this.out.push(m); }, onmessage: null }; }; (0, eval)(stripTypeScriptTypes(readFileSync(file, 'utf8')).replace(/^declare .*$/gm, '')); return () => { const node = new made(), supply = { postMessage() {} }; node.port.onmessage({ data: { port: supply } }); globalThis.currentFrame = 0; const heard = []; return { node, screen: (data) => node.port.onmessage({ data }), value: (id, first, count, v = 1) => supply.onmessage({ data: { id, first, part: new Float32Array(count).fill(v) } }), run(blocks) { for (let b = 0; b < blocks; b++) { const out = new Float32Array(128); node.process([], [[out]]); heard.push(...out); globalThis.currentFrame += 128; } return heard; }, get events() { return node.port.out; } }; }; }
+const open = load(new URL('./audio/speaker.ts', import.meta.url));
+let seed = 1; const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+let bad = {}; const fail = (k) => { bad[k] = (bad[k] ?? 0) + 1; }; let begun = 0, full = 0, lateStart = 0; const runs = Number(process.argv[2] ?? 20000);
+for (let r = 0; r < runs; r++) {
+  const s = open(), screen = [], supply = [], plays = 1 + rnd(4), info = new Map();
+  for (let id = 1; id <= plays; id++) { const from = rnd(3) ? 0 : rnd(3000), end = rnd(8) ? from + 1 + rnd(12000) : Math.max(0, from - rnd(2)); info.set(id, { from, end }); screen.push({ id, from, end }); if (rnd(2)) screen.push({ stop: id }); for (let f = from; f < end; f += 4800) supply.push([id, f, Math.min(4800, end - f)]); }
+  if (!('stop' in screen.at(-1)) && rnd(2)) screen.push({ stop: plays });
+  const heard = []; let first = new Set(); while (screen.length || supply.length) { const k = rnd(3); if (k === 0 && screen.length) { const m = screen.shift(); if (m.id && first.has(m.id)) lateStart++; s.screen(m); } else if (k === 1 && supply.length) { const [id, f, n] = supply.shift(); first.add(id); s.value(id, f, n, id); } if (rnd(3) === 0) s.run(1 + rnd(12)); }
+  const all = s.run(140), events = s.events; const spans = [];
+  for (const [id, { from, end }] of info) { const b = events.filter((e) => e.id === id && e.ended === undefined), e = events.filter((x) => x.id === id && x.ended !== undefined); if (e.length !== 1) { fail(`終わりが ${e.length} 回`); continue; } if (b.length > 1) fail('始まりが 2 回以上'); if (b.length === 0) { if (e[0].played) fail('始まらずに出した'); continue; } begun++; if (end <= from) fail('出すものが無いのに始まった'); if (e[0].ended - b[0].started !== e[0].played) fail('出した数と時刻が違う'); if (e[0].played === end - from) full++; spans.push([b[0].started, e[0].ended, id]); }
+  spans.sort((a, b) => a[0] - b[0]); spans.forEach(([a, b, id], i) => { if (i && a < spans[i - 1][1]) fail('重なった'); for (let t = a; t < b; t += 37) if (all[t] < 0 || all[t] > id + 1e-6) fail('ほかの値が混ざった'); }); let k = 0; for (let t = 0; t < all.length; t++) { while (k < spans.length && spans[k][1] <= t) k++; if (all[t] !== 0 && !(k < spans.length && t >= spans[k][0])) { fail('外で音が出た'); break; } }
+}
+console.log(`${runs} 通り: 値が先に届いた再生 ${lateStart}、始まった ${begun}、終わりまで出した ${full}、おかしいもの`, bad);
+const nz = (a) => a.filter((x) => x !== 0).length;
+{ const s = open(); s.value(1, 0, 4800); s.screen({ id: 1, from: 0, end: 48000 }); s.value(1, 4800, 4800); const h = s.run(10); console.log('1R-01 値が先: 初めの 1,280 個のうち 0 でないもの', nz(h), '知らせ', JSON.stringify(s.events)); }
+{ const s = open(); s.value(1, 0, 3000); s.screen({ id: 1, from: 0, end: 3000 }); const h = s.run(40); console.log('1R-01 短い再生（3,000 個）で値が先: 0 でないもの', nz(h), '知らせ', JSON.stringify(s.events)); }
+{ const s = open(); s.screen({ id: 1, from: 480, end: 48000 }); s.value(1, 480, 9600); s.run(10); const before = nz(s.run(0)); s.screen({ stop: 1 }); const h = s.run(6).slice(1280); console.log('1R-08 止めた後: 0 でないもの', nz(h), '初めと終わりの係数 × 240', h[0] * 240, h.filter((x) => x).at(-1) * 240); }
+{ const s = open(); s.screen({ id: 1, from: 0, end: 5000 }); s.value(1, 0, 5000); const h = s.run(45); console.log('自然な終わり: 5,000 個めの係数 × 240', h[4999] * 240, '次', h[5000], JSON.stringify(s.events.at(-1))); }
+{ const s = open(); s.screen({ id: 1, from: 6000, end: 5000 }); s.run(3); console.log('1R-07 終わりより後から:', JSON.stringify(s.events)); }
