@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Acoustic Lens 配置の見本（使い捨て）</title>
+<!-- 使い捨ての見本。Phase 1 の画面の並びを、窓の大きさごとに確かめるためのもの（architecture.md 5.6・付録 D）。
+図・計測・倍音の値は、write-layout.mjs が src/engine の計算から書き出したもの。解説の文は、大きさを見るための仮のもの。CSS は Reactor Lens の見本から写した。
+動くのは、場面・言語・図・波形の長さ・倍音・欄を選ぶところだけ。製品には使わない。 -->
+<style>
+:root{--canvas:#21222c;--panel:#282a36;--raised:#343746;--line:#44475a;--ink:#f8f8f2;--muted:#a4afd6;--faint:#8b96c6;--ok:#50fa7b;--changed:#ffb86c;--here:#f1fa8c;--accent:#bd93f9;--error:#ff5555;
+--go:#d08a30;--come:#2f9fb8;--high:#e0604a;--low:#4a90e2;--metal:#5b607a}
+*{box-sizing:border-box}html{color-scheme:dark;background:var(--canvas);color:var(--ink)}
+body{margin:0;min-height:100svh;font:0.875rem/1.5 system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;display:flex;flex-direction:column;padding:.5rem .75rem;gap:.5rem}
+button,select,input{font:inherit;color:inherit}
+.b{background:none;border:1px solid var(--line);border-radius:4px;padding:.15rem .5rem;font-weight:600;white-space:nowrap;cursor:pointer}.b:hover{background:var(--raised)}
+.b:disabled{opacity:.45}.run{background:var(--ok);color:#14151c;border-color:var(--ok);min-width:5rem}.trip{border-color:var(--error);color:var(--error)}
+.b[aria-pressed=true]{background:var(--accent);color:#14151c;border-color:var(--accent)}
+.seg{display:inline-flex}.seg .b{border-radius:0;margin-left:-1px}.seg .b:first-child{border-radius:4px 0 0 4px}.seg .b:last-child{border-radius:0 4px 4px 0}
+.fine .b{font-size:.8125rem;padding:0 .4rem}
+select{background:var(--raised);border:1px solid var(--line);border-radius:4px;padding:.15rem .3rem;max-width:100%}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .75rem}h1{font-size:1.125rem;margin:0}.sp{flex:1}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:.35rem .6rem;min-width:0;min-height:0}
+#mt{color:var(--here);font:600 .94rem ui-monospace,Menlo,'Hiragino Sans',monospace}
+h2{font-size:.8125rem;margin:0;color:var(--muted);white-space:nowrap}
+.hd{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .6rem;margin-bottom:.2rem}.hd h2{margin-right:auto}
+.ops{display:flex;flex-wrap:wrap;gap:.3rem .5rem;align-items:center}.row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.sl{display:flex;align-items:center;gap:.35rem;font-size:.8125rem;color:var(--muted);white-space:nowrap}.sl input[type=range]{width:4rem;accent-color:var(--accent)}.sl b{color:var(--ink);font:600 .8125rem ui-monospace,Menlo,monospace;min-width:2.6rem}
+.hist{flex:1 1 9rem}.hist b{text-align:right}.hist input[type=range]{flex:1;min-width:3.75rem}
+.opt{display:contents}
+.changes{display:flex;flex-wrap:wrap;gap:.2rem .5rem;font-size:.78rem;align-items:center;color:var(--changed);overflow:auto}.changes .b{font-size:.75rem;padding:0 .4rem;color:var(--ink)}
+main{display:grid;gap:.5rem;grid-template-columns:minmax(0,1fr);flex:1;min-height:0}
+.story{overflow:auto}.story h3{margin:0 0 .1rem;font-size:.94rem;color:var(--here)}.story p{margin:0 0 .2rem;font-size:.84rem}
+.fig{display:flex;flex-direction:column}.box{position:relative;flex:1;min-height:0}.box svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.note{font-size:.72rem;color:var(--muted);margin:.15rem 0 0}
+.minis{display:grid;gap:.5rem;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.minis .p{overflow:hidden}
+.meters{display:grid;gap:.25rem .6rem;grid-template-columns:repeat(auto-fit,minmax(max(6.6rem,30%),1fr));margin:0}.meters div{min-width:0}
+.meters dt{font-size:.72rem;line-height:1rem;color:var(--muted);white-space:nowrap}.meters dd{margin:0;font:600 .9375rem/1.4rem ui-monospace,Menlo,monospace;white-space:nowrap}.meters i{font-style:normal;font-size:.8em;color:var(--muted)}.meters small{display:block;font:400 .69rem/1rem system-ui,'Hiragino Sans',sans-serif;color:var(--muted)}
+.values{overflow:auto}table{border-collapse:collapse;font-size:.78rem;width:100%}th{color:var(--muted);font-weight:400;text-align:left}td{font-family:ui-monospace,Menlo,monospace;text-align:right;white-space:nowrap;vertical-align:bottom}tr:first-child td{white-space:normal}th,td{padding:.08rem .3rem;border-bottom:1px solid var(--raised)}
+.list{display:grid;gap:0 1.25rem;grid-template-columns:repeat(auto-fit,minmax(min(12.5rem,100%),1fr));font-size:.78rem;margin:.2rem 0 0}.list div{display:flex;justify-content:space-between;gap:.5rem;border-bottom:1px solid var(--raised)}.list dt{color:var(--muted)}.list dd{margin:0;font-family:ui-monospace,Menlo,monospace;white-space:nowrap}
+.field{display:flex;flex-wrap:wrap;gap:.2rem .5rem;align-items:center;font-size:.8rem;border-bottom:1px solid var(--raised);padding:.1rem 0}.field span:first-child{flex:1 1 10rem;color:var(--muted)}.field input{width:5rem;background:var(--raised);border:1px solid var(--line);border-radius:4px;padding:0 .3rem;text-align:right}
+.more,.narrow{display:none}
+.key{display:inline-block;margin-right:.7rem;white-space:nowrap}.key i{display:inline-block;width:.9rem;height:3px;margin-right:.25rem;vertical-align:middle}
+@media(max-width:47.99rem){
+ body{padding:.375rem .5rem}.more,.narrow{display:inline-block}.wide{display:none!important}header{gap:.3rem .4rem}h1{font-size:1rem}header select{width:9.6rem}header .b{padding:.15rem .4rem}.closed .opt{display:none}
+ .lead{display:flex;flex-direction:column;gap:.5rem;max-height:max(100svh,34rem)}.lead .fig{height:96vw;min-height:17rem;flex:0 1 auto}.story{max-height:14rem;flex-shrink:0}.minis{display:none}.meters dd{font-size:.84rem}
+ .hd .seg{flex-wrap:wrap}}
+@media(min-width:30rem) and (max-width:47.99rem) and (max-height:33.99rem){
+ .lead{flex-direction:row-reverse;height:calc(100svh - .75rem);min-height:17rem;max-height:none}.lead .fig{flex:3 1 0;height:auto;min-height:0}.lead .story{flex:2 1 0;max-height:none}
+ .lead .hd{gap:.15rem .35rem}.lead .hd .b{padding:0 .3rem;font-size:.75rem}.lead .note{font-size:.69rem;line-height:1.3}}
+@media(min-width:48rem){
+ body{height:100svh;min-height:42.5rem}.lead{display:contents}
+ main{grid-template-columns:minmax(0,1fr) min(50%,34rem);grid-template-rows:max-content auto minmax(5.75rem,1fr) max-content minmax(3.75rem,1.25fr)}
+ .changes{grid-area:1/1/2/3;min-height:1.5rem;max-height:3.125rem}.lead .fig{grid-area:2/1/6/2;min-height:17rem}.story{grid-area:2/2;height:clamp(7.1rem,calc(27svh - 4.4rem),13.2rem)}.minis{grid-area:3/2}.metersp{grid-area:4/2}.values{grid-area:5/2}}
+@media(min-width:48rem) and (max-width:74.99rem) and (max-height:47.99rem){.meters div:nth-child(n+4) small{display:none}}
+@media(min-width:75rem) and (orientation:landscape){
+ body{min-height:37.5rem}
+ main{grid-template-columns:minmax(0,1fr) min(50%,44rem);grid-template-rows:max-content auto minmax(5.6rem,1fr) minmax(5.6rem,1.1fr) max-content}
+ .story{height:clamp(6.6rem,calc(27svh - 3.4rem),9.4rem)}.meters{grid-template-columns:repeat(6,auto)}.lead .fig{grid-area:2/1/5/2;min-height:15rem}.values{grid-area:4/2}.metersp{grid-area:5/1/6/3}}
+@media(min-width:48rem) and (max-width:74.99rem) and (max-height:42.49rem),(min-width:75rem) and (max-height:37.49rem){.lead .fig{position:sticky;top:.5rem;max-height:max(17rem,calc(100svh - 1rem))}}
+@media(min-width:48rem) and (max-width:74.99rem) and (max-height:42.49rem){body{min-height:46.5rem}}
+
+.cmp :is(td,th){white-space:normal!important}.cmp td:first-child{text-align:left;font-family:inherit;color:var(--muted);width:50%}
+.lis{display:inline-flex;gap:.3rem;margin-left:auto}.lis .b{font-size:.8125rem;padding:0 .5rem;color:var(--ink)}.lis .b[aria-pressed=true]{color:#14151c}
+</style></head><body>
+<header><h1>Acoustic Lens</h1><label class="sl"><span data-t="experiment" class="wide"></span><select id="scene"></select></label><span class="sp"></span><button class="b" aria-label="copy"><span class="wide" data-t="copy"></span><span class="narrow">🔗</span></button><span class="seg" id="langs"></span><button class="b">?</button></header>
+<section class="p ops closed" id="ops">
+ <span class="row"><button class="b run" id="hit"></button><button class="b" data-t="pause" style="min-width:5.6rem"></button><button class="b">◀ Step Back</button><button class="b">Step ▶</button></span>
+ <span class="sl"><button class="b" aria-label="mute">🔊</button><input type="range" aria-label="volume" value="60"><b>−12 dB</b></span>
+ <button class="b more" id="more" data-t="more"></button>
+ <span class="opt">
+ <button class="b">Reset</button>
+ <span class="sl"><span data-t="section"></span><span class="seg fine" id="lengths"></span></span>
+ <span class="sl"><span data-t="speed"></span><span class="seg fine" id="speeds"></span></span>
+ <span class="sl"><span data-t="jump"></span><span class="seg fine" id="marks"></span></span>
+ <label class="sl hist"><span data-t="time"></span><input type="range" id="time" max="1000"><b id="vtime" style="min-width:4.6rem"></b></label></span>
+ <label class="sl"><span data-t="length"></span><input type="range" min="20" max="150" id="len"><b id="vlen"></b></label>
+ <label class="sl" id="atl"><span data-t="at"></span><input type="range" min="5" max="50" id="at"><b id="vat"></b></label>
+ <span class="sl" id="endl"><span data-t="end"></span><span class="seg fine" id="ends"></span></span>
+</section>
+<main><div class="lead"><section class="p story" id="story"></section>
+<section class="p fig" id="main"><div class="hd"><h2 id="mt"></h2><span class="seg fine" id="figs"></span><span class="seg fine" id="spans"></span><span class="sl" id="hl"><span data-t="only"></span><span class="seg fine" id="hs"></span></span></div><div class="box" id="big"></div><p class="note" id="cap"></p></section></div>
+<div class="changes" id="changes"></div>
+<div class="minis"><section class="p fig"><div class="hd"><h2 id="t1"></h2></div><div class="box" id="m1"></div></section><section class="p fig"><div class="hd"><h2 id="t2"></h2></div><div class="box" id="m2"></div></section></div>
+<section class="p metersp"><dl class="meters" id="meters"></dl></section>
+<section class="p values"><div class="hd"><h2></h2><span class="seg fine" id="tabs"></span></div><div id="vb"></div></section></main>
+<script src="layout-data.js"></script>
+<script src="layout.js"></script></body></html>
