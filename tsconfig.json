@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/engine", "src/samples", "src/audio/level.ts", "src/audio/supply.ts", "src/audio/queue.ts", "src/audio/clock.ts"]
+  "include": ["src/engine", "src/samples", "src/explain", "src/share", "src/text", "src/ui/model", "src/audio/level.ts", "src/audio/supply.ts", "src/audio/queue.ts", "src/audio/clock.ts"]
 }

@@ -3,8 +3,14 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const ENGINE = fileURLToPath(new URL('../src/engine', import.meta.url));
-const AUDIO = fileURLToPath(new URL('../src/audio', import.meta.url));
+const folder = (name: string): string => fileURLToPath(new URL(`../src/${name}`, import.meta.url));
+const ENGINE = folder('engine');
+const AUDIO = folder('audio');
+const SAMPLES = folder('samples');
+const EXPLAIN = folder('explain');
+const SHARE = folder('share');
+const TEXT = folder('text');
+const MODEL = folder('ui/model');
 
 /**
  * エンジンで使わない書き方（ENG-01: ブラウザーと Web Audio の API、ENG-02: 実行のたびに変わる値）。
@@ -18,14 +24,27 @@ const FORBIDDEN =
 const stripComments = (source: string): string =>
   source.replace(/(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\*[\s\S]*?\*\/|\/\/.*$/gm, (part, quote: string | undefined) => (quote === undefined ? ' ' : part));
 
-/** ソース 1 つの違反。file は絶対パス。読み込んでよいのは、`allowed` の中のファイルだけ。 */
-function violations(file: string, source: string, allowed: readonly string[] = [ENGINE]): string[] {
+/**
+ * ソース 1 つの違反。file は絶対パス。読み込んでよいのは、`allowed` の中のファイルだけ。
+ * `types` の中からは、型だけを読み込んでよい。文の頭が `import type` か `export type` のものだけを、型の読み込みとみなす。
+ */
+function violations(file: string, source: string, allowed: readonly string[] = [ENGINE], types: readonly string[] = []): string[] {
   const code = stripComments(source);
-  const imported = [...code.matchAll(/(?<!['".])\b(?:from|import)\s*(['"])([^'"]+)\1/g)].map((match) => match[2] ?? '');
-  const isInside = (name: string): boolean => allowed.some((root) => relative(root, resolve(dirname(file), name)).split(sep)[0] !== '..');
-  const outside = imported.filter((name) => !name.startsWith('.') || !isInside(name));
-  return [...outside.map((name) => `import ${name}`), ...(code.match(FORBIDDEN) ?? [])];
+  const outside = [...code.matchAll(/(?<!['".])\b(?:from|import)\s*(['"])([^'"]+)\1/g)].filter(({ index, 2: name = '' }) => {
+    const head = code.slice(0, index).split(/\b(?=(?:import|export)\b)/).at(-1) ?? '';
+    // `import type from './x'` は、`type` という名前の値を読み込む
+    const isType = /^(?:import|export)\s+type\b(?!\s*(?:,|$))/.test(head);
+    return !name.startsWith('.') || ![...allowed, ...(isType ? types : [])].some((root) => relative(root, resolve(dirname(file), name)).split(sep)[0] !== '..');
+  });
+  return [...outside.map((match) => `import ${match[2]}`), ...(code.match(FORBIDDEN) ?? [])];
 }
+
+/** 調べるファイル。TypeScript と JavaScript のソースを、どの拡張子でも拾う */
+const isSource = (name: string): boolean => /\.[cm]?[jt]sx?$/.test(name);
+const filesIn = (root: string): string[] =>
+  readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter(isSource)
+    .map((name) => join(root, name));
 
 /** 音の側のうち、ブラウザーの API を使わず、Node.js で確かめるもの（設計書 5.2）。残りの 3 つは、それを包むだけ */
 const PURE = ['level.ts', 'supply.ts', 'queue.ts', 'clock.ts'];
@@ -47,9 +66,7 @@ describe('音の側の境界（設計書 5.2）', () => {
 });
 
 describe('エンジンの境界（ENG-01・ENG-02）', () => {
-  const files = readdirSync(ENGINE, { recursive: true, encoding: 'utf8' })
-    .filter((name) => /\.[cm]?[jt]sx?$/.test(name))
-    .map((name) => join(ENGINE, name));
+  const files = filesIn(ENGINE);
 
   it('エンジンのファイルを見つけている', () => {
     expect(files).toContain(join(ENGINE, 'definition', 'parse.ts'));
@@ -59,11 +76,6 @@ describe('エンジンの境界（ENG-01・ENG-02）', () => {
     const source = readFileSync(file, 'utf8');
     expect(violations(file, source)).toEqual([]);
     expect(source).not.toMatch(/\/\/\/\s*<reference|\bdeclare\b/); // 外した型を足し直さない
-  });
-
-  it('DOM と Node.js の型を外して、型を検査する', () => {
-    const { compilerOptions, include } = JSON.parse(readFileSync(join(ENGINE, '../../tsconfig.json'), 'utf8')) as { compilerOptions: { lib: string[]; types: string[] }; include: string[] };
-    expect([compilerOptions.lib, compilerOptions.types, include]).toEqual([['ES2022'], [], ['src/engine', 'src/samples', ...PURE.map((name) => `src/audio/${name}`)]]);
   });
 
   it('違反を見つけられる', () => {
@@ -78,5 +90,53 @@ describe('エンジンの境界（ENG-01・ENG-02）', () => {
     expect(violations(file, `import x/**/from "react"`)).toEqual(['import react']);
     expect(violations(file, `const y = Math.max(1, Math . min(2, 3));`)).toEqual([]);
     expect(violations(file, `/* window */ import { a } from '../units'; // window は使わない`)).toEqual([]);
+  });
+});
+
+describe('実験・解説・見え方・文・画面のモデルの境界（設計書 5.2）', () => {
+  /** 読み込んでよいフォルダーと、型だけを読み込んでよいフォルダー。どれも、React と DOM と Web Audio と時計を使わない */
+  const ALLOWED = [
+    [SAMPLES, [ENGINE, SAMPLES], []],
+    [EXPLAIN, [ENGINE, EXPLAIN], []],
+    [SHARE, [ENGINE, SAMPLES, SHARE], []],
+    [TEXT, [SHARE, TEXT], [ENGINE, SAMPLES, EXPLAIN]],
+    [MODEL, [ENGINE, EXPLAIN, SHARE, MODEL], []],
+  ] as const;
+  const roots = [ENGINE, ...ALLOWED.map(([root]) => root)];
+
+  it.each(ALLOWED.flatMap(([root, allowed, types]) => filesIn(root).map((file) => [relative(folder(''), file), file, allowed, types] as const)))('%s', (_, file, allowed, types) => {
+    expect(violations(file, readFileSync(file, 'utf8'), allowed, types)).toEqual([]);
+  });
+
+  it('どのフォルダーも、DOM と Node.js の型を外して、型を検査する', () => {
+    const { compilerOptions, include } = JSON.parse(readFileSync(folder('../tsconfig.json'), 'utf8')) as { compilerOptions: { lib: string[]; types: string[] }; include: string[] };
+    expect([compilerOptions.lib, compilerOptions.types]).toEqual([['ES2022'], []]);
+    expect(include.map((name) => folder(`../${name}`)).sort()).toEqual([...roots, ...PURE.map((name) => join(AUDIO, name))].sort());
+    // 外した型を足し直さない
+    for (const root of roots) for (const file of filesIn(root)) expect(readFileSync(file, 'utf8')).not.toMatch(/\/\/\/\s*<reference|\bdeclare\b/);
+  });
+
+  it('画面のうち、音の側に触れるのは、つなぎの 1 つと、音量の範囲を読む操作の欄だけ', () => {
+    const using = filesIn(folder('ui')).filter((file) => /from\s*'[^']*\/audio\//.test(readFileSync(file, 'utf8')));
+    expect(using.map((file) => relative(folder('ui'), file)).sort()).toEqual(['hooks/stage.ts', 'panels/ControlPanel.tsx']);
+  });
+
+  it('ファイルを見つけていて、違反を見つけられる', () => {
+    for (const root of roots) expect(filesIn(root).length).toBeGreaterThan(0);
+    const file = join(MODEL, 'x.ts');
+    expect(violations(file, `import { useState } from 'react'; import '../panels/Panel'; import { a } from './player';`, [ENGINE, MODEL])).toEqual(['import react', 'import ../panels/Panel']);
+    expect(violations(file, `const now = performance.now();`, [ENGINE, MODEL])).toEqual(['performance']);
+    expect(['a.ts', 'a.tsx', 'a.mts', 'a.cts', 'a.js', 'a.jsx', 'a.mjs', 'a.cjs', 'string.json', 'README.md', 'a.ts.txt'].filter(isSource)).toEqual(['a.ts', 'a.tsx', 'a.mts', 'a.cts', 'a.js', 'a.jsx', 'a.mjs', 'a.cjs']);
+  });
+
+  it('型だけを読み込んでよいフォルダーから、値を読み込むと、違反になる', () => {
+    const file = join(TEXT, 'x.ts');
+    const check = (source: string): string[] => violations(file, source, [SHARE, TEXT], [ENGINE, EXPLAIN]);
+    expect(check(`import type { State } from '../engine';\nexport type { Note } from '../explain';\nimport type {\n  A,\n} from '../engine';\nimport type Body from '../engine';`)).toEqual([]);
+    for (const wrong of [`import { shapeOf } from '../engine';`, `import { type State } from '../engine';`, `import type, { shapeOf } from '../engine';`, `import type from '../engine';`, `export { shapeOf } from '../engine';`, `export * from '../engine';`, `import '../engine';`]) expect(check(wrong), wrong).toEqual(['import ../engine']);
+    // 前の文が型の読み込みでも、後の文は別に見る
+    expect(check(`import type { State } from '../engine';\nimport { noteOf } from '../explain';\nimport type { Note } from '../explain';`)).toEqual(['import ../explain']);
+    expect(check(`import type { SampleId } from '../samples';`)).toEqual(['import ../samples']);
+    expect(check(`import type { ReactNode } from 'react';`)).toEqual(['import react']);
   });
 });

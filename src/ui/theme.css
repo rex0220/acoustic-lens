@@ -1,0 +1,66 @@
+/* Acoustic Lens の配色。地と文字と強調の色は Engine Lens（Dracula 系のダークテーマ）にそろえる（UI-15）。 */
+@import 'tailwindcss';
+@import './layout.css';
+
+@theme static {
+  /* 地の色 */
+  --color-canvas: #21222c; /* ページの背景 */
+  --color-panel: #282a36; /* パネルの背景 */
+  --color-raised: #343746; /* ボタン・入力欄 */
+  --color-line: #44475a; /* 罫線 */
+
+  /* 文字の色 */
+  --color-ink: #f8f8f2;
+  --color-muted: #a4afd6; /* 補足・ラベル */
+  --color-faint: #8b96c6; /* 無効な操作 */
+
+  /* 役割で固定する強調の色 */
+  --color-ok: #50fa7b; /* 弾く・たたく */
+  --color-changed: #ffb86c; /* 知らせ・標準と違う値 */
+  --color-here: #f1fa8c; /* いまの時刻 */
+  --color-accent: #bd93f9; /* 操作できるもの・フォーカス */
+
+  /* 弦と管の図。色の見え方の違う人にも見分けられる組（docs/architecture.md 付録 D.6）。線の種類と文字でも分ける */
+  --color-going: #d08a30; /* 行きの波 */
+  --color-coming: #2f9fb8; /* 帰りの波 */
+  --color-high: #e0604a; /* 音圧が高い所 */
+  --color-low: #4a90e2; /* 音圧が低い所 */
+  --color-metal: #5b607a; /* 弦の留め具と、管の壁 */
+
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+html {
+  color-scheme: dark;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Hiragino Sans',
+    'Noto Sans JP',
+    sans-serif;
+}
+
+/* 中だけを送る欄（5.6）。続きがあることが分かるように、送りの棒をいつも出す。 */
+.scroll-pane {
+  overflow-y: auto;
+}
+.scroll-pane::-webkit-scrollbar {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+.scroll-pane::-webkit-scrollbar-thumb {
+  border-radius: 0.25rem;
+  background-color: var(--color-faint);
+}
+
+/* キーボードで操作するときの、フォーカスの縁取り。 */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

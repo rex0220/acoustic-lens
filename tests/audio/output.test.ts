@@ -1,74 +1,17 @@
 // 鳴らす・止める・断られたとき（AUD-01・AUD-05・AUD-06、設計書 5.4）。AudioContext と Worker は、まねたものを使う。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MakerOrder } from '../../src/audio/maker';
-import { createOutput, type Devices, type Place, type Report, type Sound, type Trouble } from '../../src/audio/output';
-import type { Notice } from '../../src/audio/queue';
+import { createOutput, type Place, type Report, type Sound, type Trouble } from '../../src/audio/output';
 import type { SpeakerOrder } from '../../src/audio/speaker';
 import type { InstrumentDefinition } from '../../src/engine';
 import { SAMPLES } from '../../src/samples';
 import { type Json, runOf } from '../helpers';
+import { createBrowser, stubGains } from './browser';
 
 const definition = SAMPLES['string-1'] as unknown as InstrumentDefinition;
 const run = runOf(...(definition.bodies as unknown as Json[]));
 const sound: Sound = { definition, run, tick: 0, gain: 0.25 };
 
-/** まねたブラウザー。`plan` で、断り方を決める */
-function createBrowser(plan: { sampleRate?: number; throws?: boolean; stuck?: boolean; unloadable?: boolean } = {}) {
-  const contexts: FakeContext[] = [];
-  const makers: FakeMaker[] = [];
-  class FakeContext {
-    readonly sampleRate = plan.sampleRate ?? 48_000;
-    state = 'suspended';
-    currentTime = 0;
-    baseLatency = 0.005;
-    outputLatency = 0.015;
-    stamp = { contextTime: 0, performanceTime: 0 };
-    onstatechange: (() => void) | null = null;
-    readonly destination = {};
-    readonly orders: SpeakerOrder[] = [];
-    readonly node = { port: { postMessage: (order: SpeakerOrder) => this.orders.push(order), onmessage: null as ((event: { data: Notice }) => void) | null }, connect: (next: unknown) => next, onprocessorerror: null as (() => void) | null };
-    readonly audioWorklet = { addModule: async () => (plan.unloadable ? Promise.reject(new Error('404')) : undefined) };
-    getOutputTimestamp = () => this.stamp;
-    resume(): Promise<void> {
-      if (plan.stuck) return new Promise(() => {});
-      this.state = 'running';
-      return Promise.resolve();
-    }
-    close(): Promise<void> {
-      this.state = 'closed';
-      return Promise.resolve();
-    }
-    tell(notice: Notice): void {
-      this.node.port.onmessage!({ data: notice });
-    }
-  }
-  class FakeMaker {
-    readonly orders: MakerOrder[] = [];
-    isRunning = true;
-    onerror: (() => void) | null = null;
-    postMessage(order: MakerOrder): void {
-      this.orders.push(order);
-    }
-    terminate(): void {
-      this.isRunning = false;
-    }
-  }
-  const devices = {
-    context: () => {
-      if (plan.throws) throw new Error('音の出口が無い');
-      const context = new FakeContext();
-      contexts.push(context);
-      return context;
-    },
-    speaker: (context: FakeContext) => context.node,
-    maker: () => {
-      const maker = new FakeMaker();
-      makers.push(maker);
-      return maker;
-    },
-  } as unknown as Devices;
-  return { contexts, makers, devices, plan };
-}
 /** 出口の道具で、鳴らした記録も取る */
 function createSubject(plan: Parameters<typeof createBrowser>[0] = {}) {
   const browser = createBrowser(plan);
@@ -81,20 +24,10 @@ function createSubject(plan: Parameters<typeof createBrowser>[0] = {}) {
 const settle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(0);
 const ordersTo = (orders: readonly (SpeakerOrder | MakerOrder)[]): string[] => orders.map((order) => (order.type === 'play' ? `play ${order.order.id} ${order.order.from}` : order.type === 'stop' ? `stop ${order.id}` : order.type));
 
-const gains: { gain: { value: number; setTargetAtTime: ReturnType<typeof vi.fn> } }[] = [];
+let gains: ReturnType<typeof stubGains> = [];
 beforeEach(() => {
   vi.useFakeTimers({ now: 0 });
-  gains.length = 0;
-  vi.stubGlobal('GainNode', class {
-    readonly gain: { value: number; setTargetAtTime: ReturnType<typeof vi.fn> };
-    constructor(_: unknown, { gain }: { gain: number }) {
-      this.gain = { value: gain, setTargetAtTime: vi.fn() };
-      gains.push(this);
-    }
-    connect(next: unknown): unknown {
-      return next;
-    }
-  });
+  gains = stubGains();
 });
 afterEach(() => {
   vi.useRealTimers();

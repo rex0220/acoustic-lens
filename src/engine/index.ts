@@ -10,5 +10,6 @@ export { type HarmonicShape, harmonicShapeOf, type Pressure, pressureOf, type Sh
 export { type Energy, energyOf } from './energy';
 export { type BodyHarmonics, type Harmonics, harmonicsOf } from './harmonics';
 export { peakOf, renderSound, SAMPLE_RATE } from './sound';
+export { AIR_STIFFNESS } from './constants';
 export { type Range, rangeOf } from './range';
 export { type Arrival, arrivalsOf } from './arrivals';
