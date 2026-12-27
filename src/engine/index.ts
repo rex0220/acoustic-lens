@@ -1,4 +1,4 @@
-// エンジンの公開 API（docs/architecture.md 3.7）。
+// エンジンの公開 API（docs/architecture.md 3.7・5.3）。
 //
 // 純粋な TypeScript だけを置く。React・DOM・ブラウザーの API・時計・乱数を使わない（要件 ENG-01・ENG-02）。
 export type * from './definition/types';
@@ -9,4 +9,6 @@ export { nextMark, previousMark, type StepUnit, tickAt } from './marks';
 export { type HarmonicShape, harmonicShapeOf, type Pressure, pressureOf, type Shape, shapeOf } from './shape';
 export { type Energy, energyOf } from './energy';
 export { type BodyHarmonics, type Harmonics, harmonicsOf } from './harmonics';
-export { renderSound, SAMPLE_RATE } from './sound';
+export { peakOf, renderSound, SAMPLE_RATE } from './sound';
+export { type Range, rangeOf } from './range';
+export { type Arrival, arrivalsOf } from './arrivals';

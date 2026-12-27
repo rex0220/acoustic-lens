@@ -64,25 +64,40 @@ export function renderSound(run: Run, firstSample: number, count: number): Float
   while (audible > 0 && (firstSample + audible - 1) / SAMPLE_RATE > stop) audible--;
   if (audible === 0) return samples;
 
-  for (const voice of voicesIn(run)) {
-    const { body } = voice;
-    const table = tableOf(body);
-    const reach = HALF_WIDTH / body.tickSeconds;
-    /** 標本の時刻を、刻みごとの値の番号で数えたもの */
-    const centerOf = (sample: number): number => sample / SAMPLE_RATE / body.tickSeconds - heardOffset(body);
-    const first = Math.ceil(centerOf(firstSample) - reach);
-    const last = Math.floor(centerOf(firstSample + audible - 1) + reach);
-    const values = Float64Array.from({ length: last - first + 1 }, (_, i) => heardAt(voice, first + i));
-    for (let i = 0; i < audible; i++) {
-      const center = centerOf(firstSample + i);
-      let sum = 0;
-      for (let tick = Math.ceil(center - reach); tick <= center + reach; tick++) {
-        const place = Math.abs(tick - center) * STEPS;
-        const index = Math.floor(place);
-        sum += values[tick - first]! * (table[index]! + (place - index) * (table[index + 1]! - table[index]!));
-      }
-      samples[i]! += sum;
-    }
-  }
+  for (const voice of voicesIn(run)) addSound(samples, voice, firstSample, audible);
   return samples;
+}
+
+/** 共鳴体 1 つの音を、samples の初めから count 個に足す */
+function addSound(samples: Float64Array, voice: Voice, firstSample: number, count: number): void {
+  const { body } = voice;
+  const table = tableOf(body);
+  const reach = HALF_WIDTH / body.tickSeconds;
+  /** 標本の時刻を、刻みごとの値の番号で数えたもの */
+  const centerOf = (sample: number): number => sample / SAMPLE_RATE / body.tickSeconds - heardOffset(body);
+  const first = Math.ceil(centerOf(firstSample) - reach);
+  const last = Math.floor(centerOf(firstSample + count - 1) + reach);
+  const values = Float64Array.from({ length: last - first + 1 }, (_, i) => heardAt(voice, first + i));
+  for (let i = 0; i < count; i++) {
+    const center = centerOf(firstSample + i);
+    let sum = 0;
+    for (let tick = Math.ceil(center - reach); tick <= center + reach; tick++) {
+      const place = Math.abs(tick - center) * STEPS;
+      const index = Math.floor(place);
+      sum += values[tick - first]! * (table[index]! + (place - index) * (table[index + 1]! - table[index]!));
+    }
+    samples[i]! += sum;
+  }
+}
+
+/**
+ * 聴く音の頭（弦では N、管では Pa）。音の倍率を決めるために使う（AUD-03、設計書 5.3）。
+ * 共鳴体ごとの、初めの 2 周期の標本の頭を足す。音は減るだけなので、頭は初めにある。標本の取り方で、後の周期が最大 6% 高く出ることはある（付録 D.1）。
+ */
+export function peakOf(run: Run): number {
+  return voicesIn(run).reduce((sum, voice) => {
+    const samples = new Float64Array(Math.ceil((2 / voice.body.fundamental) * SAMPLE_RATE));
+    addSound(samples, voice, 0, samples.length);
+    return sum + samples.reduce((top, value) => Math.max(top, Math.abs(value)), 0);
+  }, 0);
 }

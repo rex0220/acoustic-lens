@@ -49,7 +49,7 @@ export function shapeOf(state: State, index: number): Shape {
 }
 
 /** 輪を 1 周ぶん足し合わせて（積分して）、行きと帰りの変位にする。tick は、その共鳴体の刻み */
-export function displacementOf(body: Body, tick: number, ring: Float64Array): { readonly forward: Float64Array; readonly backward: Float64Array } {
+export function displacementOf(body: Body, tick: number, ring: Float64Array): Waves {
   const { type, cells, length, turnSign, tap } = body;
   const size = ring.length;
   const step = length / cells;
@@ -86,12 +86,21 @@ function throughOf({ cells, length, waveSpeed, logGain, tap }: Body, tick: numbe
 export function pressureOf(state: State, index: number): Pressure | null {
   const { body, ring } = snapshotOf(state, index);
   if (body.type === 'string') return null;
-  const { cells } = body;
-  const forward = ring.slice(0, cells).map((value) => AIR_STIFFNESS * value);
-  // 帰りの波は、輪の後ろ半分を裏返したもの。開いた右の端で、正負が変わっている
-  const backward = Float64Array.from({ length: cells }, (_, i) => -AIR_STIFFNESS * ring[2 * cells - 1 - i]! + 0);
-  return { positions: Float64Array.from({ length: cells }, (_, i) => positionAt(body, (i + 0.5) / cells)), forward, backward, total: add(forward, backward) };
+  const { forward, backward } = pressureWavesOf(body, ring);
+  return { positions: Float64Array.from({ length: body.cells }, (_, i) => positionAt(body, (i + 0.5) / body.cells)), forward, backward, total: add(forward, backward) };
 }
+
+interface Waves {
+  readonly forward: Float64Array;
+  readonly backward: Float64Array;
+}
+const pressureWavesOf = ({ cells }: Body, ring: Float64Array): Waves => ({
+  forward: ring.slice(0, cells).map((value) => AIR_STIFFNESS * value),
+  // 帰りの波は、輪の後ろ半分を裏返したもの。開いた右の端で、正負が変わっている
+  backward: Float64Array.from({ length: cells }, (_, i) => -AIR_STIFFNESS * ring[2 * cells - 1 - i]! + 0),
+});
+/** 行きと帰りの波。弦では変位（m、N+1 か所）、管では音圧（Pa、N か所）。tick は、その共鳴体の刻み。エンジンの中だけで使う */
+export const wavesOf = (body: Body, tick: number, ring: Float64Array): Waves => (body.type === 'string' ? displacementOf(body, tick, ring) : pressureWavesOf(body, ring));
 
 /** n 倍音だけの形と、節・腹（UI-05）。閉管の偶数倍音では `null` */
 export function harmonicShapeOf(state: State, index: number, n: number): HarmonicShape | null {

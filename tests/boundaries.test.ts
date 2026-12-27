@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const ENGINE = fileURLToPath(new URL('../src/engine', import.meta.url));
+const AUDIO = fileURLToPath(new URL('../src/audio', import.meta.url));
 
 /**
  * エンジンで使わない書き方（ENG-01: ブラウザーと Web Audio の API、ENG-02: 実行のたびに変わる値）。
@@ -17,14 +18,33 @@ const FORBIDDEN =
 const stripComments = (source: string): string =>
   source.replace(/(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\*[\s\S]*?\*\/|\/\/.*$/gm, (part, quote: string | undefined) => (quote === undefined ? ' ' : part));
 
-/** ソース 1 つの違反。file は絶対パス。読み込んでよいのは、エンジンの中のファイルだけ。 */
-function violations(file: string, source: string): string[] {
+/** ソース 1 つの違反。file は絶対パス。読み込んでよいのは、`allowed` の中のファイルだけ。 */
+function violations(file: string, source: string, allowed: readonly string[] = [ENGINE]): string[] {
   const code = stripComments(source);
   const imported = [...code.matchAll(/(?<!['".])\b(?:from|import)\s*(['"])([^'"]+)\1/g)].map((match) => match[2] ?? '');
-  const isInside = (name: string): boolean => relative(ENGINE, resolve(dirname(file), name)).split(sep)[0] !== '..';
+  const isInside = (name: string): boolean => allowed.some((root) => relative(root, resolve(dirname(file), name)).split(sep)[0] !== '..');
   const outside = imported.filter((name) => !name.startsWith('.') || !isInside(name));
   return [...outside.map((name) => `import ${name}`), ...(code.match(FORBIDDEN) ?? [])];
 }
+
+/** 音の側のうち、ブラウザーの API を使わず、Node.js で確かめるもの（設計書 5.2）。残りの 3 つは、それを包むだけ */
+const PURE = ['level.ts', 'supply.ts', 'queue.ts', 'clock.ts'];
+
+describe('音の側の境界（設計書 5.2）', () => {
+  it('ブラウザーに触れるファイルは、3 つだけ', () => {
+    expect(readdirSync(AUDIO).sort()).toEqual([...PURE, 'maker.ts', 'speaker.ts', 'output.ts', 'tsconfig.json'].sort());
+  });
+  it.each(PURE)('%s は、エンジンだけを使い、ブラウザーの API と時計を使わない', (name) => {
+    const file = join(AUDIO, name);
+    // `currentTime` は、渡された値の名前。ブラウザーの型を外して検査するので、ほかから取ると、型検査で落ちる
+    expect(violations(file, readFileSync(file, 'utf8'), [ENGINE, AUDIO]).filter((name) => name !== 'currentTime')).toEqual([]);
+  });
+  it.each(['maker.ts', 'speaker.ts', 'output.ts'])('%s は、エンジンと音の側だけを読み込む。画面と時計の部品には触れない', (name) => {
+    const file = join(AUDIO, name);
+    const found = violations(file, readFileSync(file, 'utf8'), [ENGINE, AUDIO]);
+    expect(found.filter((word) => /^import .|^(?:window|document|localStorage|sessionStorage|fetch|requestAnimationFrame|random|Date)$/.test(word))).toEqual([]);
+  });
+});
 
 describe('エンジンの境界（ENG-01・ENG-02）', () => {
   const files = readdirSync(ENGINE, { recursive: true, encoding: 'utf8' })
@@ -43,7 +63,7 @@ describe('エンジンの境界（ENG-01・ENG-02）', () => {
 
   it('DOM と Node.js の型を外して、型を検査する', () => {
     const { compilerOptions, include } = JSON.parse(readFileSync(join(ENGINE, '../../tsconfig.json'), 'utf8')) as { compilerOptions: { lib: string[]; types: string[] }; include: string[] };
-    expect([compilerOptions.lib, compilerOptions.types, include]).toEqual([['ES2022'], [], ['src/engine', 'src/samples']]);
+    expect([compilerOptions.lib, compilerOptions.types, include]).toEqual([['ES2022'], [], ['src/engine', 'src/samples', ...PURE.map((name) => `src/audio/${name}`)]]);
   });
 
   it('違反を見つけられる', () => {

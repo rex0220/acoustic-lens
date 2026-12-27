@@ -76,19 +76,26 @@ export function checkTick(run: Run, tick: number): void {
   if (!Number.isInteger(tick) || tick < 0 || tick > run.end) throw new RangeError(`時刻は 0〜${run.end} の整数にしてください: ${tick}`);
 }
 
+/** 共鳴体の計算。`index` は共鳴体の番号（0 か 1）。エンジンの中だけで使う */
+export function voiceOf(run: Run, index: number): Voice {
+  const voice = voicesIn(run)[index];
+  if (!voice) throw new RangeError(`共鳴体の番号が違います: ${index}`);
+  return voice;
+}
+/** その時刻にいちばん近い、共鳴体の自分の刻み。1 本目では、時刻そのもの（AD-12） */
+export const ownTickOf = (run: Run, tick: number, index: number): number => (index === 0 ? tick : Math.round((tick * run.tickSeconds) / voiceOf(run, index).body.tickSeconds));
+
 /** 時刻（0〜end の整数の刻み）の状態。有限でない値になったら、状態を作らずに理由を返す（ENG-07） */
 export function stateAt(run: Run, time: number): StateResult {
   checkTick(run, time);
   const tick = time + 0; // −0 を 0 にそろえる
-  const seconds = tick * run.tickSeconds;
   const found = voicesIn(run).map(({ body, ring }, index): Snapshot => {
-    // 2 本目の弦は、その時刻にいちばん近い、自分の刻みの状態を使う（AD-12）
-    const own = index === 0 ? tick : Math.round(seconds / body.tickSeconds);
+    const own = ownTickOf(run, tick, index);
     const values = ring.valuesAt(own);
     return { body, tick: own, ring: values, struck: own < body.tap.length ? ring.valuesAt(body.tap.length) : values };
   });
   if (!found.every(({ ring, struck }) => ring.every(Number.isFinite) && struck.every(Number.isFinite))) return { ok: false, reason: 'not-finite' };
-  const state: State = Object.freeze({ tick, seconds });
+  const state: State = Object.freeze({ tick, seconds: tick * run.tickSeconds });
   snapshots.set(state, found);
   return { ok: true, state };
 }
