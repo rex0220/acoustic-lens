@@ -1,15 +1,19 @@
 import type { PipeDefinition } from '../../engine';
-import { FIGURES, type Figure, type Look } from '../../share/look';
+import { FIGURES, type Figure, type Look, OVERTONES, SPANS } from '../../share/look';
 import type { Text } from '../../text';
-import { fixed, moment } from '../../text/format';
+import { moment, times } from '../../text/format';
 import type { PlayerHandle } from '../hooks/use-player';
 import { type Size, useSize } from '../hooks/use-size';
+import { overtoneStateOf, overtoneStatesOf } from '../model/overtone';
 import { grainTimesOf } from '../model/pipe';
+import { BarsFigure, BarsNote } from './BarsFigure';
 import { Segments } from './Button';
-import { Key } from './chart';
+import { type FigureProps, Key, Stacked } from './chart';
+import { OvertoneNote } from './Overtone';
 import { Panel } from './Panel';
-import { PipeFigure } from './PipeFigure';
-import { frameFor, StringFigure } from './StringFigure';
+import { PipeFigure, spaceInPipe } from './PipeFigure';
+import { frameFor, spaceInString, StringFigure } from './StringFigure';
+import { WaveFigure, WaveNote } from './WaveFigure';
 
 /** 大きさがまだ分からないときの、仮の大きさ（ピクセル） */
 const ASSUMED: Size = { width: 480, height: 360, rootText: 16 };
@@ -21,15 +25,12 @@ interface FiguresProps {
 }
 
 /** 図 1 つ。`size` が 0 なら、狭い窓で隠れている */
-function Drawing({ figure, handle, size, isSmall, text }: { readonly figure: Figure; readonly handle: PlayerHandle; readonly size: Size; readonly isSmall: boolean; readonly text: Text }) {
-  if (size.width === 0 || size.height === 0) return null;
-  if (figure !== 'body') return <p className="text-[0.8125rem] text-faint">{text.pending}</p>;
-  const Body = handle.player.source.definition.bodies[0].type === 'string' ? StringFigure : PipeFigure;
-  return <Body handle={handle} size={size} isSmall={isSmall} text={text} />;
+function Drawing({ figure, ...props }: FigureProps & { readonly figure: Figure }) {
+  if (props.size.width === 0 || props.size.height === 0) return null;
+  const Body = props.handle.player.source.definition.bodies[0].type === 'string' ? StringFigure : PipeFigure;
+  const Chosen = { body: Body, wave: WaveFigure, bars: BarsFigure }[figure];
+  return <Chosen {...props} />;
 }
-
-/** 倍率を書く。いらない小数は書かない */
-const times = (value: number): string => fixed(value, Number.isInteger(value) ? 0 : 1);
 
 interface BodyNoteProps {
   readonly handle: PlayerHandle;
@@ -67,9 +68,37 @@ function BodyNote({ handle, size, isFast, text }: BodyNoteProps) {
   );
 }
 
+/** 動いている間に替わる文（1x か、選んだ倍音の様子）を、重ねて置く */
+function BodyNotes({ handle, size, overtone, text }: Omit<BodyNoteProps, 'isFast'> & Pick<Look, 'overtone'>) {
+  const { source, state, isFast, isCalm } = handle.player;
+  const { definition, run } = source;
+  const speeds = ['1x', 'slow'] as const;
+  const speed = speeds[isFast ? 0 : 1];
+  const noteOf = (key: (typeof speeds)[number]) => <BodyNote handle={handle} size={size} isFast={key === '1x'} text={text} />;
+  if (overtone === null) return <Stacked current={speed} choices={speeds.map((key) => ({ key, content: noteOf(key) }))} />;
+  const space = (definition.bodies[0].type === 'string' ? spaceInString : spaceInPipe)(source, size);
+  const now = overtoneStateOf(run, state, overtone);
+  return (
+    <Stacked
+      current={`${speed} ${now}`}
+      choices={speeds.flatMap((key) =>
+        overtoneStatesOf(run, now).map((each) => ({
+          key: `${key} ${each}` as const,
+          content: (
+            <>
+              {noteOf(key)} <OvertoneNote run={run} space={space} n={overtone} state={each} isLineHidden={key === '1x' && isCalm} text={text} />
+            </>
+          ),
+        })),
+      )}
+    />
+  );
+}
+
 /** 大きい図の欄。いまの時刻と、どの図を大きく見るかを選ぶ欄を、上に置く（UI-01・5.6）。 */
-export function FigurePanel({ handle, look: { figure }, onLook, text }: FiguresProps & { readonly onLook: (changes: Partial<Look>) => void }) {
+export function FigurePanel({ handle, look, onLook, text }: FiguresProps & { readonly onLook: (changes: Partial<Look>) => void }) {
   const { figures: t } = text;
+  const { figure, span, overtone } = look;
   const [measured, measure] = useSize();
   const size = measured ?? ASSUMED;
   return (
@@ -78,7 +107,14 @@ export function FigurePanel({ handle, look: { figure }, onLook, text }: FiguresP
       area="figure"
       tools={
         <>
-          <span className="mr-auto font-mono text-[0.9375rem] font-semibold whitespace-nowrap text-here tabular-nums">{moment(handle.player.state.seconds, text.time)}</span>
+          <span className="figure-time mr-auto font-mono font-semibold whitespace-nowrap text-here tabular-nums">{moment(handle.player.state.seconds, text.time)}</span>
+          {figure === 'body' ? (
+            <span className="flex max-w-full flex-wrap items-center gap-1 text-xs text-muted">
+              <span aria-hidden="true" className="overtone-label">{text.overtone.label}</span>
+              <Segments label={text.overtone.title} current={overtone ?? 0} choices={[{ key: 0, label: text.overtone.none }, ...OVERTONES.map((key) => ({ key, label: String(key) }))]} onChoose={(key) => onLook({ overtone: OVERTONES.find((n) => n === key) ?? null })} />
+            </span>
+          ) : null}
+          {figure === 'wave' ? <Segments label={text.wave.title} current={span} choices={SPANS.map((key) => ({ key, label: text.wave.spans[key] }))} onChoose={(key) => onLook({ span: key })} /> : null}
           <Segments label={t.title} current={figure} choices={FIGURES.map((key) => ({ key, label: t.names[key] }))} onChoose={(key) => onLook({ figure: key })} />
         </>
       }
@@ -86,31 +122,30 @@ export function FigurePanel({ handle, look: { figure }, onLook, text }: FiguresP
       <div className="flex h-full flex-col">
         <div ref={measure} className="relative min-h-0 flex-1">
           <div className="absolute inset-0">
-            <Drawing figure={figure} handle={handle} size={size} isSmall={false} text={text} />
+            <Drawing figure={figure} handle={handle} size={size} isSmall={false} look={look} text={text} />
           </div>
         </div>
-        {figure === 'body' ? (
-          // 1x とほかの文を重ねて置き、いつも長いほうの高さを取る。動き始めるたびに、図の高さと倍率が変わらないようにするため
-          <div className="figure-note grid grid-cols-[minmax(0,1fr)] text-xs text-muted">
-            {[true, false].map((isFast) => (
-              <p key={String(isFast)} aria-hidden={isFast !== handle.player.isFast} className={`col-start-1 row-start-1 ${isFast === handle.player.isFast ? '' : 'invisible'}`}>
-                <BodyNote handle={handle} size={size} isFast={isFast} text={text} />
-              </p>
-            ))}
-          </div>
-        ) : null}
+        <div className="figure-note mt-1 text-xs text-muted">
+          {figure === 'body' ? (
+            <BodyNotes handle={handle} size={size} overtone={overtone} text={text} />
+          ) : figure === 'wave' ? (
+            <WaveNote handle={handle} look={look} text={text} />
+          ) : (
+            <BarsNote handle={handle} text={text} />
+          )}
+        </div>
       </div>
     </Panel>
   );
 }
 
-function MiniFigure({ figure, handle, text }: { readonly figure: Figure; readonly handle: PlayerHandle; readonly text: Text }) {
+function MiniFigure({ figure, handle, look, text }: FiguresProps & { readonly figure: Figure }) {
   const [measured, measure] = useSize();
   return (
     <Panel title={text.figures.names[figure]}>
       <div ref={measure} className="relative h-full">
         <div className="absolute inset-0">
-          <Drawing figure={figure} handle={handle} size={measured ?? ASSUMED} isSmall text={text} />
+          <Drawing figure={figure} handle={handle} size={measured ?? ASSUMED} isSmall look={look} text={text} />
         </div>
       </div>
     </Panel>
@@ -121,7 +156,7 @@ export function MiniFigures({ handle, look, text }: FiguresProps) {
   return (
     <div className="minis">
       {FIGURES.filter((figure) => figure !== look.figure).map((figure) => (
-        <MiniFigure key={figure} figure={figure} handle={handle} text={text} />
+        <MiniFigure key={figure} figure={figure} handle={handle} look={look} text={text} />
       ))}
     </div>
   );

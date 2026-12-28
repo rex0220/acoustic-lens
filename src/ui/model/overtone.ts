@@ -1,0 +1,61 @@
+// 倍音 1 つだけの形（UI-05、P15、docs/architecture.md 5.7）。
+import { harmonicShapeOf, harmonicsOf, type Run, type State, stateAt } from '../../engine';
+import { isSilent } from '../../explain';
+import type { Overtone } from '../../share/look';
+import { reachOf, timesFor } from './plot';
+
+/** 倍音の 1 周期を、いくつに分けて頭を求めるか。本当の頭より、2% まで小さく出る */
+const PARTS = 16;
+const SHORT = 0.98;
+
+/** たたき終わり（弦では時刻 0）からの、その倍音のいちばん大きい変位（m）。弦が 2 本なら、大きいほう */
+const heads = new WeakMap<Run, Map<Overtone, number>>();
+export function headOf(run: Run, n: Overtone): number {
+  const kept = heads.get(run) ?? new Map<Overtone, number>();
+  heads.set(run, kept);
+  const known = kept.get(n);
+  if (known !== undefined) return known;
+  let head = 0;
+  run.bodies.forEach(({ fundamental }, index) => {
+    const period = 1 / (n * fundamental * run.tickSeconds);
+    for (let part = 0; part < PARTS; part++) {
+      const result = stateAt(run, Math.min(run.tapEnd + Math.round((period * part) / PARTS), run.end));
+      const single = result.ok ? harmonicShapeOf(result.state, index, n) : null;
+      if (single) head = Math.max(head, reachOf(single.shape));
+    }
+  });
+  kept.set(n, head);
+  return head;
+}
+/** 倍率の上限。「ほぼ 0」でない倍音は、これより小さい倍率で見える。計算の丸めだけが残った倍音から、途方もない数を作らない */
+const MOST = 1e7;
+/** 何倍に大きく描くか。`room` は使える高さ（ピクセル）、`across` は横の 1 m のピクセル */
+export const overtoneTimes = (run: Run, n: Overtone, room: number, across: number): number => Math.min(MOST, timesFor((room * SHORT) / (headOf(run, n) * across)));
+
+/**
+ * いまの、その倍音。`absent` は、この管には無い（閉管の偶数倍音）。`silent` は、鳴っていない（「ほぼ 0」）。
+ * `tapping` は、まだたたいている途中で、形が大きくなっていくところ
+ */
+export type OvertoneState = 'absent' | 'silent' | 'tapping' | 'sounding';
+const isSilentIn = (state: State, index: number, n: Overtone): boolean => isSilent(harmonicsOf(state).bodies[index]!.levels[n - 1]!);
+export function overtoneStateOf(run: Run, state: State, n: Overtone): OvertoneState {
+  if (harmonicShapeOf(state, 0, n) === null) return 'absent';
+  if (run.bodies.every((_, index) => isSilentIn(state, index, n))) return 'silent';
+  return state.tick < run.tapEnd ? 'tapping' : 'sounding';
+}
+
+/** 時刻が進むと替わりうる様子。説明の文の場所を、先に取っておくために使う */
+export const overtoneStatesOf = (run: Run, now: OvertoneState): readonly OvertoneState[] => (now === 'absent' ? ['absent'] : ['sounding', 'silent', ...(run.tapEnd > 0 ? (['tapping'] as const) : [])]);
+
+export interface Single {
+  readonly positions: Float64Array;
+  /** 「ほぼ 0」なら `null`。線を引かない */
+  readonly shape: Float64Array | null;
+  readonly nodes: readonly number[];
+  readonly antinodes: readonly number[];
+}
+/** 描くもの。この管に無い倍音なら `null` */
+export function singleOf(state: State, index: number, n: Overtone): Single | null {
+  const single = harmonicShapeOf(state, index, n);
+  return single && { ...single, shape: isSilentIn(state, index, n) ? null : single.shape };
+}

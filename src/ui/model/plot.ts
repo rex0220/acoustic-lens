@@ -5,9 +5,10 @@ export type Scale = (value: number) => number;
 
 /** 図に使う倍率: 1・1.5・2・3・4・5・6・8 × 10ⁿ */
 const TIMES = [1, 1.5, 2, 3, 4, 5, 6, 8] as const;
-/** `limit` 以下で、いちばん大きい倍率。1 倍より小さくはしない */
+/** `limit` 以下で、いちばん大きい倍率。1 倍より小さくはしない。大きさが 0 のもの（`limit` が無限大）は、1 倍とする */
 export function timesFor(limit: number): number {
   let best = 1;
+  if (!Number.isFinite(limit)) return best;
   for (let digit = 1; digit <= limit; digit *= 10) for (const each of TIMES) if (each * digit <= limit) best = each * digit;
   return best;
 }

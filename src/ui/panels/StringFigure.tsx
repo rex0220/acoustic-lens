@@ -1,25 +1,23 @@
 import { shapeOf } from '../../engine';
-import type { Text } from '../../text';
 import { hertz } from '../../text/format';
 import { type PlayerHandle, useShown } from '../hooks/use-player';
 import type { Size } from '../hooks/use-size';
+import { singleOf } from '../model/overtone';
+import type { Source } from '../model/player';
 import { rangesAt, slowState } from '../model/slow';
 import { type Lane, linesOf, rangeBand, stringFrame } from '../model/string';
-import { Chart, fontFor, RANGE_FILL, WavePaths } from './chart';
+import { Chart, type FigureProps, fontFor, RANGE_FILL, WavePaths } from './chart';
+import { OvertoneMarks, scaleOf, type Space } from './Overtone';
 
-export interface BodyFigureProps {
-  readonly handle: PlayerHandle;
-  readonly size: Size;
-  /** 小さい図か。足し算の線だけを、文字なしで描く */
-  readonly isSmall: boolean;
-  readonly text: Text;
-}
-
+/** 留め具のぶんの、横の余白と、線の太さのぶんの、段の上下の余白 */
+const [SIDE, SPARE] = [20, 4];
 /** 弦の図の枠。文の側でも、倍率を書くために使う */
 export function frameFor({ player }: Pick<PlayerHandle, 'player'>, { width, height }: Size, isSmall: boolean) {
-  const side = isSmall ? 12 : 20; // 留め具のぶん
-  return stringFrame(player.source.run, { left: side, right: width - side, top: 0, bottom: height }, isSmall ? 3 : 4);
+  const side = isSmall ? 12 : SIDE;
+  return stringFrame(player.source.run, { left: side, right: width - side, top: 0, bottom: height }, isSmall ? 3 : SPARE);
 }
+/** 倍音 1 つだけの形に使える所 */
+export const spaceInString = ({ run }: Source, { width, height }: Size): Space => ({ room: height / run.bodies.length / 2 - SPARE, across: (width - 2 * SIDE) / run.bodies[0]!.length });
 
 /** 弦の留め具。固定された端が分かる形にする */
 function Holder({ x, middle, side }: { readonly x: number; readonly middle: number; readonly side: -1 | 1 }) {
@@ -28,7 +26,7 @@ function Holder({ x, middle, side }: { readonly x: number; readonly middle: numb
 }
 
 /** 弦の図（UI-03・UI-04・UI-06）。2 本なら、上下の 2 段。描き替えのたびに描き直す */
-export function StringFigure({ handle, size, isSmall, text }: BodyFigureProps) {
+export function StringFigure({ handle, size, isSmall, look: { overtone }, text }: FigureProps) {
   const { player } = handle;
   const shown = useShown(handle);
   const { run } = player.source;
@@ -37,16 +35,20 @@ export function StringFigure({ handle, size, isSmall, text }: BodyFigureProps) {
   const ranges = isFast ? rangesAt(run, shown.tick, true) : null;
   const font = fontFor(size, 12.5);
   const right = x(run.bodies[0]!.length);
+  const scale = overtone === null || isSmall ? null : scaleOf(run, overtone, spaceInString(player.source, size));
 
   const draw = (lane: Lane, index: number) => {
     const { fundamental, length } = run.bodies[index]!;
+    const state = isFast ? slowState(run, shown, index) : shown;
+    const single = overtone === null ? null : singleOf(state, index, overtone);
     return (
       <g key={index} data-part="string">
         <path d={`M${x(0)} ${lane.middle}H${right}`} stroke="var(--color-line)" />
         {ranges === null ? null : <path data-part="range" d={rangeBand(ranges[index]!, length, x, lane)} {...RANGE_FILL} />}
-        {isFast && isCalm ? null : <WavePaths lines={linesOf(shapeOf(isFast ? slowState(run, shown, index) : shown, index), x, lane)} isSmall={isSmall} />}
+        {isFast && isCalm ? null : <WavePaths lines={linesOf(shapeOf(state, index), x, lane)} isSmall={isSmall} />}
         <Holder x={x(0)} middle={lane.middle} side={-1} />
         <Holder x={right} middle={lane.middle} side={1} />
+        {single === null || scale === null ? null : <OvertoneMarks single={single} middle={lane.middle} scale={scale} x={x} isLineHidden={isFast && isCalm} />}
         {isSmall || lanes.length === 1 ? null : (
           <text x={right} y={lane.top + font} textAnchor="end" className="fill-ink">
             {hertz(fundamental)}

@@ -1,13 +1,31 @@
 import { type PipeDefinition, pressureOf, shapeOf } from '../../engine';
 import { fixed } from '../../text/format';
 import { useShown } from '../hooks/use-player';
+import type { Size } from '../hooks/use-size';
+import { singleOf } from '../model/overtone';
 import { grainPath, grainsOf, grainTimesOf, pressureBand, pressureLines, pressureReach, ROWS, tintsOf } from '../model/pipe';
+import type { Source } from '../model/player';
 import { rangesAt, slowState } from '../model/slow';
-import { Chart, fontFor, RANGE_FILL, WavePaths, widthOf } from './chart';
-import type { BodyFigureProps } from './StringFigure';
+import { Chart, type FigureProps, fontFor, RANGE_FILL, WavePaths, widthOf } from './chart';
+import { OvertoneMarks, scaleOf, type Space } from './Overtone';
+
+const boundOf = (pipe: PipeDefinition): string => `${fixed(pipe.tap.pressure, 0)} Pa`;
+/** 管の図の枠。左と右の余白（ピクセル）と、断面の高さ */
+function frameOf(pipe: PipeDefinition, size: Size, isSmall: boolean) {
+  const { width, height } = size;
+  const left = isSmall ? 8 : 14;
+  // 閉管の粒は、動きの頭（長さの 10%）だけ、右の端の外へ出る。音圧の目盛りの字も、ここに書く
+  const spare = Math.max((width - left) / 11 + 4, isSmall ? 0 : widthOf(`+${boundOf(pipe)}`, fontFor(size, 12.5)) + 8);
+  return { left, wide: width - left - spare, tall: isSmall ? height * 0.5 : Math.min(height * 0.36, 110) };
+}
+/** 倍音 1 つだけの形に使える所。断面の高さの 9 割まで */
+export function spaceInPipe({ definition, run }: Source, size: Size): Space {
+  const { wide, tall } = frameOf(definition.bodies[0] as PipeDefinition, size, false);
+  return { room: tall * 0.45, across: wide / run.bodies[0]!.length };
+}
 
 /** 管の図（UI-03・UI-04・UI-06）。上に断面（音圧の色と空気の粒）、下に音圧の曲線を、横の位置をそろえて描く。描き替えのたびに描き直す */
-export function PipeFigure({ handle, size, isSmall, text }: BodyFigureProps) {
+export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: FigureProps) {
   const { player } = handle;
   const shown = useShown(handle);
   const { definition, run } = player.source;
@@ -18,19 +36,16 @@ export function PipeFigure({ handle, size, isSmall, text }: BodyFigureProps) {
   const state = isFast ? slowState(run, shown, 0) : shown;
   const [shape, pressure] = [shapeOf(state, 0), pressureOf(state, 0)!];
 
-  const { width, height } = size;
+  const { height } = size;
   const font = fontFor(size, 12.5);
-  const bound = `${fixed(pipe.tap.pressure, 0)} Pa`;
-  const left = isSmall ? 8 : 14;
-  // 閉管の粒は、動きの頭（長さの 10%）だけ、右の端の外へ出る。音圧の目盛りの字も、ここに書く
-  const spare = Math.max((width - left) / 11 + 4, isSmall ? 0 : widthOf(`+${bound}`, font) + 8);
+  const bound = boundOf(pipe);
+  const { left, wide, tall } = frameOf(pipe, size, isSmall);
   const start = shape.positions[0]!; // 補正を入れた開管では、左の端の外
   const stop = shape.positions.at(-1)!;
-  const across = (width - left - spare) / (stop - start);
+  const across = wide / (stop - start);
   const x = (position: number): number => left + (position - start) * across;
   const place = (share: number): number => x(start + share * (stop - start));
 
-  const tall = isSmall ? height * 0.5 : Math.min(height * 0.36, 110);
   const top = isSmall ? height * 0.25 : 6;
   const bottom = top + tall;
   const curveTop = bottom + font * 1.6;
@@ -40,6 +55,8 @@ export function PipeFigure({ handle, size, isSmall, text }: BodyFigureProps) {
   const cells = pressure.total.length;
   const isMoving = !(isFast && isCalm);
   const leftEnd = isClosed ? t.closedEnd : t.openEnd;
+  const single = overtone === null || isSmall ? null : singleOf(state, 0, overtone);
+  const scale = overtone === null || single === null ? null : scaleOf(run, overtone, spaceInPipe(player.source, size));
 
   return (
     <Chart size={size} font={font} label={t.names[isClosed ? 'closed' : 'open']}>
@@ -50,6 +67,8 @@ export function PipeFigure({ handle, size, isSmall, text }: BodyFigureProps) {
       {isClosed ? <path data-part="closed-end" d={`M${x(0)} ${top - 2}V${bottom + 2}`} stroke="var(--color-metal)" strokeWidth={8} /> : null}
       {pipe.endCorrection ? <path data-part="extended" d={`${isClosed ? '' : `M${x(start)} ${top - 4}V${bottom + 4}`}M${x(stop)} ${top - 4}V${bottom + 4}`} stroke="var(--color-muted)" strokeWidth={1.5} strokeDasharray="2 3" /> : null}
       {isMoving ? <path data-part="grains" d={grainPath(grainsOf(shape, grainTimesOf(run, pipe), !isFast), place, (row) => top + (tall * (row + 0.7)) / (ROWS + 0.4))} stroke="var(--color-ink)" strokeWidth={isSmall ? 2 : 3} strokeLinecap="round" /> : null}
+      {/* 音圧の曲線には重ねない。音圧の節と腹は、逆になる */}
+      {single === null || scale === null ? null : <OvertoneMarks single={single} middle={top + tall / 2} scale={scale} x={x} isLineHidden={!isMoving} />}
       {isSmall ? null : (
         <>
           {/* 文字を大きくして 2 つが並ばないときは、右の端を書かない。右の端は、いつも開いた端 */}

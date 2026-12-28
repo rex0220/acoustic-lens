@@ -1,7 +1,7 @@
-// 製品の画面の動きを調べる（設計書 5.14、付録 C.8）。使い方は check-screen.mjs と同じ。
-// node check-move.mjs load（読み込むもの）/ keys（キーボード）/ step（Step の時間）/ calm（視差効果を減らす）/ run [実験の id]（描き替えの間隔）
+// 製品の画面の動きを調べる（設計書 5.14、付録 C.8・C.9）。使い方は check-screen.mjs と同じ。
+// node check-move.mjs load（読み込むもの）/ keys（キーボード）/ step（Step の時間）/ calm（視差効果を減らす）/ run [実験の id] [body | body3 | wave | second | bars]（描き替えの間隔。大きい図は、弦と管、3 倍音を重ねた図、3 周期、1 秒、倍音）
 import { launch } from './chrome.mjs';
-const [part, id = 'string'] = process.argv.slice(2);
+const [part, id = 'string', view = 'body'] = process.argv.slice(2);
 const URL_ = 'http://127.0.0.1:4417/acoustic-lens/';
 const page = await launch();
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -61,10 +61,11 @@ if (part === 'calm') {
 }
 // 描き替えの間隔。1x の管は 0.5 秒で終わるので、終わるたびに鳴らし直す
 if (part === 'run') for (const speed of ['1x', '1/200x', '1/1000x']) {
-  await choose(id); await click(speed); const begin = id === 'open-closed' ? '▶ たたく' : '▶ 弾く'; await click(begin); await sleep(400);
+  await choose(id); for (const name of { body: ['弦と管'], body3: ['弦と管', '3'], wave: ['波形', '3 周期'], second: ['波形', '1 秒'], bars: ['倍音'] }[view]) await click(name);
+  await click(speed); const begin = id === 'open-closed' ? '▶ たたく' : '▶ 弾く'; await click(begin); await sleep(400);
   const r = await page.run(`new Promise((ok) => { const gaps = [], costs = [], long = []; let before = performance.now(); const start = before; const o = new PerformanceObserver((l) => long.push(...l.getEntries().map((e) => Math.round(e.duration)))); o.observe({ entryTypes: ['longtask'] }); const f = () => { const now = performance.now(); gaps.push(now - before); before = now; const c = new MessageChannel(); c.port1.onmessage = () => costs.push(performance.now() - now); c.port2.postMessage(0); if (document.querySelectorAll('.controls button')[1].getAttribute('aria-disabled')) document.querySelectorAll('.controls button')[0].click(); if (now - start < 6000) requestAnimationFrame(f); else { const sort = (x) => x.sort((a, b) => a - b); sort(gaps); sort(costs); const at = (x, q) => x[Math.floor((x.length - 1) * q)]; ok({ frames: gaps.length, gap: [at(gaps, 0.5), at(gaps, 0.99), gaps.at(-1)], cost: [at(costs, 0.5), at(costs, 0.99), costs.at(-1)], long }); } }; requestAnimationFrame(f); })`);
   const write = (values) => values.map((v) => v.toFixed(1)).join(' / ');
-  console.log(`${id} ${speed}: 6 秒で ${r.frames} 回、間隔 ${write(r.gap)} ms（中央・99%・最大）、描き替え 1 回の仕事 ${write(r.cost)} ms、50 ms を超えた仕事 ${JSON.stringify(r.long)}、${await time()}、「${await trouble()}」`);
+  console.log(`${id} ${view} ${speed}: 6 秒で ${r.frames} 回、間隔 ${write(r.gap)} ms（中央・99%・最大）、描き替え 1 回の仕事 ${write(r.cost)} ms、50 ms を超えた仕事 ${JSON.stringify(r.long)}、${await time()}、「${await trouble()}」`);
   await click('⏸ Pause').catch(() => {});
 }
 console.log('間違い', page.errors); await page.close();

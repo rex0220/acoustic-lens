@@ -27,6 +27,10 @@
   --color-low: #4a90e2; /* 音圧が低い所 */
   --color-metal: #5b607a; /* 弦の留め具と、管の壁 */
 
+  /* 倍音の棒。弦が 2 本のときの組も、色の見え方の違う人が見分けられる（5.8） */
+  --color-first: #9085e9; /* 1 本目と、1 つだけのとき */
+  --color-second: #199e70; /* 2 本目 */
+
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 }
 

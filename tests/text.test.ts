@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isLanguage, languageFor, TEXTS } from '../src/text';
-import { decibels, fixed, hertz, joules, letterOf, metres, metresPerSecond, moment, signed } from '../src/text/format';
-import { runOf, string } from './helpers';
+import { decibels, fixed, hertz, joules, letterOf, metres, metresPerSecond, millimetres, millimetresPerSecond, moment, percent, signed, significant, times, widthText } from '../src/text/format';
+import { range, runOf, string } from './helpers';
 
 // 数の書き方と、2 つの言語の文（UI-09・UI-10。設計書 5.10）
 
@@ -15,6 +15,16 @@ describe('数の書き方（UI-09）', () => {
   });
   it('エネルギーは、大きさで mJ と µJ を替える。小さくても、0 とは書かない', () => {
     expect([3.1521e-3, 1e-4, 9.99994e-5, 1.379e-6, 5.1e-10, 4.9e-10, 1e-15, 0].map(joules)).toEqual(['3.152 mJ', '0.100 mJ', '99.999 µJ', '1.379 µJ', '0.001 µJ', '< 0.001 µJ', '< 0.001 µJ', '0.000 µJ']);
+  });
+  it('割合は、小さくても 0 とは書かない。音の倍率は、有効数字 3 桁で書く（UI-11）', () => {
+    expect([0.91068, 0.5, 1, 0.0001, 0.00004, 0].map(percent)).toEqual(['91.07', '50.00', '100.00', '0.01', '< 0.01', '0.00']);
+    expect([0.2812, 5.734, 0.1470, 0.0123, 12.34, 456.7, 1234.4].map(significant)).toEqual(['0.281', '5.73', '0.147', '0.0123', '12.3', '457', '1,234']);
+    expect([millimetres(0.00196), millimetresPerSecond(0.0285), times(80), times(1.5), times(1000)]).toEqual(['1.96 mm', '28.5 mm/s', '80', '1.5', '1,000']);
+  });
+  it('波形の縦の幅は、大きさで単位を替える（UI-07）', () => {
+    expect([5, 1, 0.5, 0.05, 0.001, 0.0005, 2e-6, 5e-7].map((width) => widthText(width, 'N'))).toEqual(['±5 N', '±1 N', '±500 mN', '±50 mN', '±1 mN', '±500 µN', '±2 µN', '±0.5 µN']);
+    // 10 の累乗の掛け算の丸めが残っていても、同じに書く
+    for (const digit of range(-7, 9)) for (const each of [1, 2, 5]) expect(widthText(each * 10 ** digit, 'Pa'), `${each}e${digit}`).toMatch(/^±(?:0\.[125]|[125]0{0,2}) [mµ]?Pa$/);
   });
   it('時刻は、1 秒まではミリ秒、そこから先は秒で書く', () => {
     const { time } = TEXTS.ja;

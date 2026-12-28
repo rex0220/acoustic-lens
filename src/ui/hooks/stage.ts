@@ -1,8 +1,8 @@
 // 再生（model/player.ts）と、音の側（src/audio/output.ts）をつなぐ（docs/architecture.md 5.4・5.6）。React は使わない。
 import { gainOf, VOLUME } from '../../audio/level';
 import { BROWSER, createOutput, type Devices, type Trouble } from '../../audio/output';
-import { peakOf } from '../../engine';
 import { createPlayer, type Player, type Source } from '../model/player';
+import { peakFor } from '../model/wave';
 
 export type { Trouble };
 export interface Volume {
@@ -19,6 +19,8 @@ export interface Stage {
   closeTip(): void;
   readonly volume: Volume;
   setVolume(changes: Partial<Volume>): void;
+  /** いまの音の倍率。1 N か 1 Pa の音を、いくつにして出すか（5.4） */
+  readonly gain: number;
 }
 
 export interface StageOptions {
@@ -72,13 +74,8 @@ export function createStage(first: Source, { onChange, devices = BROWSER }: Stag
       volume = { ...volume, ...changes };
       output.setVolume(volume.decibels, volume.isMuted);
     },
+    get gain() { return gainFor(player.source); },
   };
 }
 
-/** 音の倍率。頭を求めるのに数ミリ秒かかるので、1 回だけ求める */
-const gains = new WeakMap<Source, number>();
-function gainFor(source: Source): number {
-  const gain = gains.get(source) ?? gainOf({ type: source.definition.bodies[0].type, peak: peakOf(source.run) });
-  gains.set(source, gain);
-  return gain;
-}
+const gainFor = ({ definition, run }: Source): number => gainOf({ type: definition.bodies[0].type, peak: peakFor(run) });

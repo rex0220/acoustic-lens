@@ -1,7 +1,19 @@
 import type { ReactNode } from 'react';
+import type { Look } from '../../share/look';
+import type { Text } from '../../text';
+import type { PlayerHandle } from '../hooks/use-player';
 import type { Size } from '../hooks/use-size';
 
 // 図の外枠と、線の見せ方（docs/architecture.md 5.7）。大きさは、置いた場所のピクセルのまま描く。
+
+export interface FigureProps {
+  readonly handle: PlayerHandle;
+  readonly size: Size;
+  /** 小さい図か。線や棒だけを、文字なしで描く */
+  readonly isSmall: boolean;
+  readonly look: Look;
+  readonly text: Text;
+}
 
 /** 文字の幅の見積もり（ピクセル）。漢字とかなは文字の大きさ、数字と英字はその 6 割 */
 export const widthOf = (text: string, font: number): number => [...text].reduce((sum, letter) => sum + (letter > '\u2e80' ? font : font * 0.6), 0);
@@ -38,14 +50,43 @@ export function WavePaths({ lines, isSmall }: { readonly lines: Readonly<Record<
 /** 動いた範囲を塗る色 */
 export const RANGE_FILL = { fill: 'var(--color-ink)', opacity: 0.16 } as const;
 
-/** 図の下に書く、線の名前 */
-export function Key({ line, children }: { readonly line: WaveLine | 'range'; readonly children: ReactNode }) {
+/** 波形の、いまの線と、この先の線 */
+const TIME_LINES = {
+  now: { stroke: 'var(--color-here)', strokeWidth: 2 },
+  later: { stroke: 'var(--color-ink)', strokeWidth: 2, opacity: 0.45 },
+} as const;
+type KeyProps = ({ readonly line: WaveLine | 'range' | keyof typeof TIME_LINES } | { /** 棒の色 */ readonly color: string }) & { readonly children: ReactNode };
+/** 図の下に書く、線や棒の名前 */
+export function Key({ children, ...mark }: KeyProps) {
+  const sample = () => {
+    if ('color' in mark) return <rect width="10" height="10" rx="2" fill={mark.color} />;
+    if (mark.line === 'range') return <rect width="18" height="10" {...RANGE_FILL} opacity={0.3} />;
+    if (mark.line === 'now') return <path d="M3 0V10" {...TIME_LINES.now} />;
+    return <path d="M0 5H18" {...(mark.line === 'later' ? TIME_LINES.later : WAVE_LINES[mark.line])} />;
+  };
   return (
-    <span className="mr-2.5 inline-block max-w-full">
-      <svg aria-hidden="true" width="18" height="10" className="mr-1 inline-block align-middle">
-        {line === 'range' ? <rect width="18" height="10" {...RANGE_FILL} opacity={0.3} /> : <path d="M0 5H18" {...WAVE_LINES[line]} />}
+    <span className="mr-2.5 inline-block max-w-[calc(100%-0.625rem)]">
+      <svg aria-hidden="true" width={'color' in mark ? 10 : mark.line === 'now' ? 6 : 18} height="10" className="mr-1 inline-block align-middle">
+        {sample()}
       </svg>
       {children}
     </span>
+  );
+}
+
+interface StackedProps<T extends string> {
+  readonly current: T;
+  readonly choices: readonly { readonly key: T; readonly content: ReactNode }[];
+}
+/** 動いている間に替わる文。重ねて置き、いつも、いちばん長いものの高さを取る。替わるたびに、図の高さと倍率が変わらないようにするため */
+export function Stacked<T extends string>({ current, choices }: StackedProps<T>) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)]">
+      {choices.map(({ key, content }) => (
+        <p key={key} aria-hidden={key !== current} className={`col-start-1 row-start-1 ${key === current ? '' : 'invisible'}`}>
+          {content}
+        </p>
+      ))}
+    </div>
   );
 }

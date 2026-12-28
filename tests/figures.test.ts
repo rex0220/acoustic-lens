@@ -23,7 +23,7 @@ const pointsOf = (path: string): number[][] => path.replace(/Z$/, '').split(/[ML
 describe('倍率（UI-03、5.7）', () => {
   it('1・1.5・2・3・4・5・6・8 × 10ⁿ の中で、上限以下のいちばん大きいもの。1 より小さくはしない', () => {
     expect([1, 1.49, 1.5, 7.99, 8, 9.99, 10, 14.9, 15, 99, 100, 599.9, 600, 992, 1500].map(timesFor)).toEqual([1, 1, 1.5, 6, 8, 8, 10, 10, 15, 80, 100, 500, 600, 800, 1500]);
-    expect([0, 0.3, -1, Number.NaN].map(timesFor)).toEqual([1, 1, 1, 1]);
+    expect([0, 0.3, -1, Number.NaN, Infinity].map(timesFor)).toEqual([1, 1, 1, 1, 1]);
   });
   it('弦は、窓と長さから決める。どの時刻の線も、段からはみ出さず、1 つ上の倍率では、はみ出す', () => {
     for (const { run } of [STRING, BEATS, make(string({ length: 1.5, tension: 20, decay: null, pluck: { at: 5, height: 3 } })), make(string({ length: 0.2, pluck: { at: 50, height: 3 } }))]) {

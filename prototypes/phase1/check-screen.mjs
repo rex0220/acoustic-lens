@@ -1,4 +1,4 @@
-// 製品の画面を、窓 38 通りで調べる（設計書 5.14、付録 C.8）。Reactor Lens の同じ道具から写して直した。
+// 製品の画面を、窓 38 通りで調べる（設計書 5.14、付録 C.8・C.9）。Reactor Lens の同じ道具から写して直した。
 // 使い方: VITE_BASE_PATH=/acoustic-lens/ npm run build && node prototypes/phase1/serve.mjs dist 4417 を動かしてから、node prototypes/phase1/check-screen.mjs [何組目] [組の数] [文字の大きさ（%）] [写真を置く場所]
 // 直している間は、ONLY=320x480,1200x600 のように、窓を選べる。SILENT=1 なら、音を出せない機械のふりをして、知らせが出ている並びを調べる
 import { launch } from './chrome.mjs';
@@ -30,9 +30,13 @@ const probe = `(async () => {
   if (${Boolean(process.env.SILENT)}) { globalThis.AudioContext = undefined; for (const name of Object.keys(SCENES)) if (!name.endsWith('1x')) delete SCENES[name]; }
   for (const [scene, go] of Object.entries(SCENES)) {
     await go();
-    for (const lang of ['ja', 'en']) for (const fig of [0, 1, 2]) for (const open of innerWidth < 48 * rem ? [false, true] : [false]) {
+    for (const lang of ['ja', 'en']) for (const fig of [0, 0.5, 1, 1.5, 2]) for (const open of innerWidth < 48 * rem ? [false, true] : [false]) {
       one('button[lang=' + lang + ']').click(); await drawn();
-      group('大きく見る図', 'Large figure').children[fig].click(); await drawn();
+      // 0.5 は倍音を 1 つ重ねた図、1.5 は 1 秒の波形
+      group('大きく見る図', 'Large figure').children[Math.floor(fig)].click(); await drawn();
+      if (fig < 1) group('重ねる倍音', 'Overlay harmonic').children[fig ? (scene.length % 5) + 1 : 0].click();
+      if (Math.floor(fig) === 1) group('波形の長さ', 'Length of the waveform').children[fig === 1 ? 0 : 1].click();
+      await drawn();
       const more = one('button[aria-expanded]');
       if ((more.getAttribute('aria-expanded') === 'true') !== open) more.click();
       if (scene.endsWith('1x') && !controls()[PAUSE].textContent.includes('Pause')) controls()[BEGIN].click();
@@ -43,7 +47,7 @@ const probe = `(async () => {
       const panels = [...document.querySelectorAll('header, .controls, .story, .figure, .minis > section, .meters-panel, .values, .changes')].filter((e) => box(e).width > 0);
       panels.forEach((a, i) => panels.slice(i + 1).forEach((b) => { if (hit(box(a), box(b))) add('欄が重なる ' + a.className.slice(0, 40) + ' / ' + b.className.slice(0, 40), at); }));
       for (const e of [...panels, ...document.querySelectorAll('.scroll-pane')]) if (e.scrollWidth > e.clientWidth + 1) add('中身が横にはみ出す ' + e.className.slice(0, 40) + ' ' + (e.scrollWidth - e.clientWidth), at);
-      for (const e of document.querySelectorAll('.controls button, .controls label, .controls p:not(.sr-only), header button, header h1, .figure button, .figure-note > p')) if (box(e).width > 0 && (e.scrollWidth > e.clientWidth + 1 || box(e).right > innerWidth)) add('文字が切れる', at + ' ' + e.textContent.slice(0, 30));
+      for (const e of document.querySelectorAll('.controls button, .controls label, .controls p:not(.sr-only), header button, header h1, .figure button, .figure-note p')) if (box(e).width > 0 && (e.scrollWidth > e.clientWidth + 1 || box(e).right > innerWidth)) add('文字が切れる', at + ' ' + e.textContent.slice(0, 30));
       for (const e of document.querySelectorAll('.meters dt, .meters dd')) if (e.scrollWidth > e.clientWidth + 1 || box(e).right > box(one('.meters-panel')).right) add('計測が切れる', at + ' ' + e.textContent);
       if (!big && innerWidth < 768 && (innerWidth >= 480 || innerHeight >= 544)) { const [a, b] = [box(one('.story')), box(one('.figure'))]; const d = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top); if (d > innerHeight) add('解説と図が一度に入らない ' + Math.round(d - innerHeight), at); }
       const area = one('.figure .absolute'); if (box(area).height < 120) add('図が小さすぎる', at + ' ' + Math.round(box(area).height));

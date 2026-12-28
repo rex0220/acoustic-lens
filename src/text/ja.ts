@@ -1,6 +1,6 @@
 import type { Gap } from '../explain';
 import type { Experiment } from '../samples';
-import type { Figure } from '../share/look';
+import type { Figure, Span, Tab } from '../share/look';
 
 // 画面の文（docs/architecture.md 5.2）。en.ts は、これと同じ形にする。
 // 数は、書き方をそろえるため、文字にしてから渡す。
@@ -64,10 +64,66 @@ export const ja = {
     close: '閉じる',
   },
   changes: { title: '標準と違う値' },
-  values: { title: '詳しい値' },
+  values: {
+    title: '詳しい値',
+    tabs: { values: '値', rebuild: '組み替え', compare: '前と後' } satisfies Record<Tab, string>,
+    fundamental: '1 倍音（基音）',
+    overtone: (n: string) => `${n} 倍音`,
+    above: '9 倍音から上',
+    /** 開管だけ */
+    through: '通り抜ける流れ',
+    distance: '流れた距離',
+    flow: '流れの速さ',
+    noWave: 'まだ波が無い',
+    gain: { string: '音の倍率（1 N あたり）', pipe: '音の倍率（1 Pa あたり）' },
+    note: '% は、残っているエネルギーの中の割合です。',
+    pairNote: '% は、残っているエネルギーの中の割合です。2 本の値は、「1 本目/2 本目」と並べ、割合は、それぞれの弦の中での割合です。',
+  },
   figures: {
     title: '大きく見る図',
     names: { body: '弦と管', wave: '波形', bars: '倍音' } satisfies Record<Figure, string>,
+  },
+  overtone: {
+    title: '重ねる倍音',
+    /** 選ぶ欄の前に書く字。`title` は、読み上げの名前 */
+    label: '重ねる倍音',
+    none: 'なし',
+    shape: (n: string) => `${n} 倍音だけの形`,
+    node: '節',
+    antinode: '腹',
+    times: (times: string) => `この倍音だけ ${times} 倍に大きく描いています。`,
+    tapping: 'まだ、たたいている途中です。',
+    silent: (n: string) => `${n} 倍音は、鳴っていません。`,
+    absent: (n: string) => `この管には、${n} 倍音はありません。`,
+  },
+  wave: {
+    title: '波形の長さ',
+    spans: { short: '3 周期', long: '1 秒' } satisfies Record<Span, string>,
+    /** 図の読み上げの名前 */
+    names: { short: '3 周期の波形', long: '1 秒の波形' } satisfies Record<Span, string>,
+    from: '3 周期の初め',
+    seconds: ['0 秒', '1 秒'],
+    /** 1 秒を過ぎて、流しているとき */
+    flowing: ['1 秒前', 'いま'],
+    end: '鳴り終わり',
+    now: 'いま',
+    later: '1x で鳴らしたときの、この先の音',
+    string: '左の端にかかる力の変化です。これが、聴こえる音になります。',
+    pipe: '右の開いた端から出る音です。1 m 離れた所の音圧で書いています。',
+    pair: '2 本の高さが違うので、足した形は変わっていきます。',
+    slow: '1x の間は、図に合わせてゆっくり動かします。',
+  },
+  bars: {
+    name: '1〜12 倍音の大きさ',
+    order: '倍音',
+    silent: 'ほぼ 0',
+    struck: 'たたき終わりの値',
+    now: 'いまの波の成分です。',
+    fading: 'この先は、高い倍音ほど早く減ります。',
+    steady: '減らない設定なので、この先も変わりません。',
+    silentNote: '棒の無い所は、−50 dB より小さい倍音です。',
+    /** 棒に重ねると出す説明 */
+    detail: (n: string, frequency: string, level: string) => `${n} 倍音: ${frequency}、${level}`,
   },
   body: {
     /** 図の読み上げの名前 */

@@ -49,13 +49,15 @@ export const time = (): string => slider('時刻').getAttribute('aria-valuetext'
 export const tick = (): number => Number(slider('時刻').value);
 /** 音を出せないわけ */
 export const trouble = (): string => within(region('操作')).getByRole('status').textContent;
+/** 大きく見ている図の名前 */
+export const figureName = (): string => within(screen.getByRole('group', { name: '大きく見る図' })).getByRole('button', { pressed: true }).textContent;
 /** 大きい図の欄と、その図 */
-export const large = (name = '弦と管'): HTMLElement => region(name);
+export const large = (name = figureName()): HTMLElement => region(name);
 export const figure = (name: string): SVGSVGElement => screen.getAllByRole('img', { name })[0] as unknown as SVGSVGElement;
 export const parts = (name: string, kind = 'part'): Element[] => [...large().querySelectorAll(`svg[role=img] [data-${kind}="${name}"]`)];
 export const lines = (): string[] => [...large().querySelectorAll('svg[role=img] [data-line]')].map((line) => `${line.getAttribute('data-line')} ${line.getAttribute('d')}`);
 /** 図の下の説明。いま見せているほう */
-export const note = (): string => [...large().querySelectorAll('.figure-note > p')].find((each) => each.getAttribute('aria-hidden') === 'false')!.textContent;
+export const note = (): string => [...large(figureName()).querySelectorAll('.figure-note p')].filter((each) => each.getAttribute('aria-hidden') !== 'true').map(({ textContent }) => textContent).join(' ');
 
 /** 出口に届いた注文 */
 export const orders = (): string[] => sound.contexts.flatMap(({ orders: sent }) => sent.map((order: SpeakerOrder) => (order.type === 'play' ? `play ${order.order.id} ${order.order.from}` : order.type === 'stop' ? `stop ${order.id}` : order.type)));
