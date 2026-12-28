@@ -16,7 +16,7 @@ const more = async () => { const b = document.querySelector('button[aria-expande
 const act = (code) => page.run(`(async () => { ${help} ${code} })()`);
 const q = JSON.stringify;
 for (const lang of only ? [only] : ['ja', 'en']) {
-  await page.size(Number(width), Number(height)); await page.open(`http://127.0.0.1:${process.env.PORT ?? 4417}/acoustic-lens/`); await act(`document.querySelector('button[lang=${lang}]').click(); await wait(100); await more();`);
+  await page.size(Number(width), Number(height)); await page.open(process.env.SITE ?? `http://127.0.0.1:${process.env.PORT ?? 4417}/acoustic-lens/`); await act(`document.querySelector('button[lang=${lang}]').click(); await wait(100); await more();`);
   const guide = await act(`document.querySelector('header button[aria-haspopup=dialog]').click(); await wait(100); const list = [...document.querySelectorAll('dialog ol li')].map((li) => { const [action, result] = li.querySelectorAll('p'); return { action: action.textContent, names: [...action.querySelectorAll('strong')].map((s) => s.textContent), result: result.textContent, resultNames: [...result.querySelectorAll('strong')].map((s) => s.textContent), numbers: result.textContent.match(/[−+]?[\\d,.]*\\d(?: ?(?:Hz|ms|ミリ秒))?/g) ?? [] }; }); [...document.querySelectorAll('dialog button')].at(-1).click(); await wait(100); return list;`);
   const ja = lang === 'ja', counts = guide.map(({ action, result }) => [...`${action} ${result}`.matchAll(/(\d+) (?:回|more times|times)/g)].map(([, n]) => Number(n)));
   const pick = (i, ...order) => order.map((k) => guide[i].names[k]);
