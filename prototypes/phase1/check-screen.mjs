@@ -1,6 +1,6 @@
 // 製品の画面を、窓 39 通りで調べる（設計書 5.14、付録 C.8・C.9・B.8）。Reactor Lens の同じ道具から写して直した。
 // 使い方: VITE_BASE_PATH=/acoustic-lens/ npm run build && node prototypes/phase1/serve.mjs dist 4417 を動かしてから、node prototypes/phase1/check-screen.mjs [何組目] [組の数] [文字の大きさ（%）] [写真を置く場所]
-// 直している間は、ONLY=320x480,1200x600 のように、窓を選べる。SILENT=1 なら、音を出せない機械のふりをして、知らせが出ている並びを調べる。BARS=1 なら、送りの棒を出す
+// 直している間は、ONLY=320x480,1200x600 のように、窓を選べる。SILENT=1 なら、音を出せない機械のふりをして、知らせが出ている並びを調べる。BARS=1 なら、送りの棒を出す。NOTE=problem か NOTE=manual なら、共有 URL の知らせ（読めない・手でコピーする）を出したままにする
 import { launch } from './chrome.mjs';
 const SIZES = [[1920,1080],[1680,1050],[1440,900],[1366,768],[1366,650],[1280,800],[1280,720],[1280,600],[1200,600],[1199,680],[1180,820],[1024,768],[1024,680],[900,700],[820,1180],[768,1024],[768,680],[767,544],[767,543],[844,390],[740,360],[667,375],[640,360],[568,320],[480,544],[480,543],[480,320],[480,272],[479,544],[430,932],[390,844],[390,667],[390,544],[360,740],[320,568],[320,544],[390,500],[360,480],[320,480]];
 const [part = 0, parts = 1, percent = 100] = process.argv.slice(2, 5).map(Number), only = process.env.ONLY?.split(','), shots = process.argv[5];
@@ -8,7 +8,8 @@ const probe = `(async () => {
   const out = {}; let count = 0; const heights = {};
   const add = (what, where) => { (out[what] ??= []).push(where); };
   const big = ${percent} > 100, rem = ${percent} * 0.16;
-  const promised = !big && (innerWidth >= 1200 ? innerHeight >= 600 : innerWidth >= 768 && innerHeight >= 680);
+  const note = '${process.env.NOTE ?? ''}'; if (note === 'manual') navigator.clipboard.writeText = () => Promise.reject(new Error());
+  const promised = !big && !note && (innerWidth >= 1200 ? innerHeight >= 600 : innerWidth >= 768 && innerHeight >= 680);
   const box = (e) => e.getBoundingClientRect(), one = (s) => document.querySelector(s);
   const hit = (a, b, m = 1) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
   const drawn = async () => { // 並びが 2 回続けて同じになるまで待つ
@@ -40,6 +41,8 @@ const probe = `(async () => {
   if (${Boolean(process.env.SILENT)}) { globalThis.AudioContext = undefined; for (const name of Object.keys(SCENES)) if (!name.endsWith('1x')) delete SCENES[name]; }
   for (const [scene, go] of Object.entries(SCENES)) {
     await tab(0); await go();
+    // 実験を選ぶと消えるので、場面を作ってから出す
+    if (note === 'problem') { location.hash = ''; location.hash = 'v=9'; } if (note === 'manual') { await flush(); one('header button').click(); } if (note) await drawn();
     const isRebuilt = scene.endsWith('組み替え');
     if (isRebuilt !== (document.querySelectorAll('[data-change]').length === 6 && one('.changes [role=group]') !== null)) add('組み替えが、できていない', scene);
     for (const lang of ['ja', 'en']) for (const show of isRebuilt ? [1, 2] : [0]) for (const fig of isRebuilt ? [0] : [0, 0.5, 1, 1.5, 2]) for (const open of innerWidth < 48 * rem ? [false, true] : [false]) {
@@ -56,11 +59,16 @@ const probe = `(async () => {
       await drawn(); count += 1;
       if (${Boolean(process.env.SILENT)} !== (one('.controls [role=status]').textContent !== '')) add('知らせが、出るはずと違う', scene);
       const at = [scene, lang, fig, show, open ? '開' : ''].join(' ');
+      if (note !== '' !== (one('.notice') !== null)) add('共有 URL の知らせが、出るはずと違う', at);
+      if (note && !big && (innerWidth >= 1200 ? innerHeight >= 600 : innerWidth >= 768 && innerHeight >= 680)) { const over = document.documentElement.scrollHeight - innerHeight; if (over > 64) add('知らせの分より、高くなる ' + over, at); }
+      if (note === 'manual' && box(one('.notice input')).width < 150) add('URL の欄が狭い ' + Math.round(box(one('.notice input')).width), at);
+      if (note && !big && box(one('.notice')).bottom > innerHeight) add('知らせが、窓に入らない', at);
+      { const [a, ...rest] = [one('h1'), ...document.querySelectorAll('header button, header select')].map(box); if (innerWidth >= 375 && !big && rest.some((b) => b.top >= a.bottom)) add('題名の行が 2 段になる', at); }
       if (document.documentElement.scrollWidth > innerWidth) add('横にはみ出す ' + (document.documentElement.scrollWidth - innerWidth), at);
-      const panels = [...document.querySelectorAll('header, .controls, .story, .figure, .minis > section, .meters-panel, .values, .changes')].filter((e) => box(e).width > 0);
+      const panels = [...document.querySelectorAll('header, .notice, .controls, .story, .figure, .minis > section, .meters-panel, .values, .changes')].filter((e) => box(e).width > 0);
       panels.forEach((a, i) => panels.slice(i + 1).forEach((b) => { if (hit(box(a), box(b))) add('欄が重なる ' + a.className.slice(0, 40) + ' / ' + b.className.slice(0, 40), at); }));
       for (const e of [...panels, ...document.querySelectorAll('.scroll-pane')]) if (e.scrollWidth > e.clientWidth + 1) add('中身が横にはみ出す ' + e.className.slice(0, 40) + ' ' + (e.scrollWidth - e.clientWidth), at);
-      for (const e of document.querySelectorAll('.controls button, .controls label, .controls p:not(.sr-only), header button, header h1, .figure button, .figure-note p, .changes button, .changes b, .values button, .values input, .compare :is(th, td)')) if (box(e).width > 0 && (e.scrollWidth > e.clientWidth + 1 || box(e).right > innerWidth)) add('文字が切れる', at + ' ' + e.textContent.slice(0, 30));
+      for (const e of document.querySelectorAll('.notice p, .notice button, .controls button, .controls label, .controls p:not(.sr-only), header button, header h1, .figure button, .figure-note p, .changes button, .changes b, .values button, .values input, .compare :is(th, td)')) if (box(e).width > 0 && (e.scrollWidth > e.clientWidth + 1 || box(e).right > innerWidth)) add('文字が切れる', at + ' ' + e.textContent.slice(0, 30));
       for (const e of document.querySelectorAll('.meters dt, .meters dd')) if (e.scrollWidth > e.clientWidth + 1 || box(e).right > box(one('.meters-panel')).right) add('計測が切れる', at + ' ' + e.textContent);
       if (!big && innerWidth < 768 && (innerWidth >= 480 && innerHeight >= 272 || innerHeight >= 544)) { const [a, b] = [box(one('.story')), box(one('.figure'))]; const d = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top); if (d > innerHeight) add('解説と図が一度に入らない ' + Math.round(d - innerHeight), at); }
       const area = one('.figure .absolute'); if (box(area).height < (innerHeight < 320 ? 85 : 120)) add('図が小さすぎる', at + ' ' + Math.round(box(area).height));

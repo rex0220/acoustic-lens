@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { VOLUME } from '../../audio/level';
 import { kindOf } from '../../engine';
+import { UNITS } from '../../share/look';
 import { limitOf, settingsOf } from '../../share/settings';
 import type { Text } from '../../text';
 import { decibels, moment } from '../../text/format';
 import { sliderText } from '../../text/settings';
 import type { PlayerHandle } from '../hooks/use-player';
-import { JUMPS, type SliderKey, SPEEDS, UNITS } from '../model/player';
+import { JUMPS, type SliderKey, SPEEDS } from '../model/player';
 import { Actions, Button, Segments } from './Button';
 
 /** 文字を大きくして入らなければ、中で折り返す */

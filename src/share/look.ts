@@ -1,4 +1,5 @@
-// 図の見え方の値（docs/architecture.md 5.6・5.12）。
+// 図の見え方の値と、1 区間の長さ（docs/architecture.md 5.6・5.12）。
+import type { StepUnit } from '../engine';
 
 /** 図の種類。画面で選ぶ順 */
 export const FIGURES = ['body', 'wave', 'bars'] as const;
@@ -23,3 +24,7 @@ export interface Look {
   readonly tab: Tab;
 }
 export const FIRST_LOOK: Look = { figure: 'body', span: 'short', overtone: null, tab: 'values' };
+
+/** `Step` の 1 区間の長さ。画面で選ぶ順 */
+export const UNITS = ['eighth', 'round-trip', 'tenth'] as const satisfies readonly StepUnit[];
+export const FIRST_UNIT: StepUnit = 'eighth';

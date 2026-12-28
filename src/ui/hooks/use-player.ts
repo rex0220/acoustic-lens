@@ -19,12 +19,17 @@ export interface PlayerHandle {
   readonly watch: (tell: () => void) => () => void;
 }
 
-export function usePlayer(first: () => Source): PlayerHandle {
+/** `prepare` は、初めて描く前の用意。音は鳴らさない */
+export function usePlayer(first: () => Source, prepare?: (player: Player) => void): PlayerHandle {
   const [, refresh] = useReducer((count: number) => count + 1, 0);
   const watchers = useRef(new Set<() => void>());
   /** 操作の外で変わったときに呼ぶもの。中身は、下で入れる */
   const changed = useRef(() => undefined as void);
-  const [stage] = useState(() => createStage(first(), { onChange: () => changed.current() }));
+  const [stage] = useState(() => {
+    const made = createStage(first(), { onChange: () => changed.current() });
+    prepare?.(made.player);
+    return made;
+  });
   const { player } = stage;
   /** 予約した描き替えの番号。替わっていたら、前の描き替えは何もしない */
   const turn = useRef(0);

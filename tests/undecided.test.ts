@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { kindOf, nextMark, type Run, shapeOf, stateAt } from '../src/engine';
 import { SAMPLES } from '../src/samples';
+import { FIRST_LOOK } from '../src/share/look';
 import { settingsOf } from '../src/share/settings';
+import { openIn, sharedFrom } from '../src/ui/model/opened';
 import type { Player } from '../src/ui/model/player';
 import { sourceOf } from '../src/ui/model/source';
 import { randomFrom } from './audio/helpers';
@@ -41,6 +43,7 @@ const OPERATIONS: Readonly<Record<string, (player: Player) => void>> = {
   張力を決める: (p) => p.set('tension', 100),
   同じ値を決める: (p) => p.set('length', 0.6),
   長さを戻す: (p) => p.restore('length'),
+  'URL をコピー': (p) => void sharedFrom(p, FIRST_LOOK),
 };
 /** 待たせる操作。待ち時間も変えない */
 const WAITING: Readonly<Record<string, (studio: Studio) => void>> = {
@@ -196,6 +199,15 @@ describe('決まっていないときの操作（AD-22、1R-05）', () => {
       expect([stage.player.pair, stage.player.motion, stage.player.isGoing, stage.player.state.tick]).toEqual([{ before: OPEN, after: CLOSED, side: 'after', last: null }, 'still', false, 0]);
       stage.pass(1000);
       expect([stage.player.source, stage.player.motion, stage.calls]).toEqual([CLOSED, 'still', []]);
+    });
+    it(`${scene}・${how} → 共有 URL を開く: 捨てる。URL の時刻で止まる`, () => {
+      const stage = begin();
+      expect(stage.after(() => openIn(stage.player, { after: CLOSED, before: OPEN, side: 'before', tick: 777, look: FIRST_LOOK, unit: 'tenth' }))).toEqual([]);
+      const { player } = stage;
+      const opened = [{ before: OPEN, after: CLOSED, side: 'before', last: null }, 'still', false, 777, 'tenth'];
+      expect([player.pair, player.motion, player.isGoing, player.state.tick, player.unit]).toEqual(opened);
+      stage.pass(1000);
+      expect([player.pair, player.motion, player.isGoing, player.state.tick, player.unit, ...stage.calls]).toEqual(opened);
     });
   }
   it('Step は 0 から次の目盛りへ進み、Step Back は動かない', () => {

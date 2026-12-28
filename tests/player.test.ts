@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { nextMark, previousMark, type Run, stateAt } from '../src/engine';
 import { EXPERIMENTS, SAMPLES } from '../src/samples';
-import { JUMPS, type Player, SPEEDS, UNITS } from '../src/ui/model/player';
+import { FIRST_LOOK, UNITS } from '../src/share/look';
+import { openIn, sharedFrom } from '../src/ui/model/opened';
+import { JUMPS, type Player, SPEEDS } from '../src/ui/model/player';
 import { sourceOf } from '../src/ui/model/source';
 import { randomFrom } from './audio/helpers';
 import { CLOSED, SCENES, snapshot, STRING, studio } from './studio';
@@ -37,10 +39,14 @@ const OPERATIONS: Readonly<Record<string, { readonly run: (player: Player) => vo
   鳴り終わり: { run: (p) => p.jump('end'), expected: (_, __, { end }) => ({ tick: end, motion: 'still' }) },
   時刻のスライダー: { run: (p) => p.seek(4321), expected: () => ({ tick: 4321, motion: 'still' }) },
   別の実験: { run: (p) => p.open(CLOSED), expected: () => ({ tick: 0, motion: 'still' }) },
+  '共有 URL を開く': { run: (p) => openIn(p, { after: STRING, before: CLOSED, side: 'before', tick: 1234, look: FIRST_LOOK, unit: 'eighth' }), expected: () => ({ tick: 1234, motion: 'still' }) },
   ...Object.fromEntries(SPEEDS.map((speed) => [`速さ 1/${speed}`, { run: (p: Player) => p.setSpeed(speed), expected: (tick: number, was: Player['motion'], { end }: Run): Outcome => ({ tick, motion: was === 'move' && tick !== end ? 'move' : 'still' }) }])),
 };
 /** 変わらない操作。`Step` の途中も続ける */
-const UNITS_ONLY = Object.fromEntries(UNITS.map((unit) => [`1 区間 ${unit}`, (p: Player) => p.setUnit(unit)]));
+const QUIET: Readonly<Record<string, (player: Player) => void>> = {
+  ...Object.fromEntries(UNITS.map((unit) => [`1 区間 ${unit}`, (p: Player) => p.setUnit(unit)])),
+  'URL をコピー': (p) => void sharedFrom(p, FIRST_LOOK),
+};
 
 describe('操作の後の時刻と動き、音の始めと止め（5.5 の表、AD-22）', () => {
   for (const [scene, enter] of Object.entries(SCENES)) {
@@ -72,7 +78,7 @@ describe('操作の後の時刻と動き、音の始めと止め（5.5 の表、
         if (player.motion !== 'step') expect(player.shown).toBe(player.state);
       });
     }
-    for (const [name, run] of Object.entries(UNITS_ONLY)) {
+    for (const [name, run] of Object.entries(QUIET)) {
       it(`${scene} → ${name}: 何も変えない`, () => {
         const { player, after } = (() => {
           const made = studio();
@@ -88,15 +94,15 @@ describe('操作の後の時刻と動き、音の始めと止め（5.5 の表、
   }
 
   it('でたらめな順に操作しても、いつも表のとおりで、音は多くても 1 回だけ変わる（200 通り）', () => {
-    const operations = Object.values(OPERATIONS).map(({ run }) => run);
+    const operations = [...Object.values(OPERATIONS).map(({ run }) => run), ...Object.values(QUIET)];
     for (let seed = 1; seed <= 200; seed++) {
       const random = randomFrom(seed * 7919);
       const stage = studio(seed % 2 ? STRING : CLOSED);
       for (let i = 0; i < 25; i++) {
         const { player } = stage;
         if (random(3) === 0) stage.pass(random(900), 1 + random(60));
-        const operation = random(operations.length + UNITS.length);
-        const calls = stage.after(() => (operation < operations.length ? operations[operation]!(player) : player.setUnit(UNITS[operation - operations.length]!)));
+        const operation = operations[random(operations.length)]!;
+        const calls = stage.after(() => operation(player));
         expect(calls.length).toBeLessThanOrEqual(1);
         const { state, shown, motion, speed, source: { run } } = player;
         if (player.isSounding) expect([motion, speed, stage.isPlaying()]).toEqual(['move', 1, true]);

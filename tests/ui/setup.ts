@@ -43,11 +43,18 @@ export function frame(milliseconds = 16): void {
 }
 export const isBooked = (): boolean => frames.length > 0;
 
+// happy-dom は、`history.replaceState()` の後にも、遅れて `hashchange` を出す。本物のブラウザーは出さないので、止める。
+// テストが出すのは、ふつうの `Event`
+addEventListener('hashchange', (event) => {
+  if (event instanceof HashChangeEvent) event.stopImmediatePropagation();
+});
+
 beforeEach(() => {
   clock.now = 0;
   frames = [];
   Object.assign(settings, { isCalm: false, isCoarse: false });
   localStorage.clear();
+  history.replaceState(null, '', '/');
   audio = createBrowser();
   gains = stubGains();
   vi.spyOn(navigator, 'language', 'get').mockReturnValue('ja-JP');

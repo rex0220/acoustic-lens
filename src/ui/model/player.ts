@@ -1,6 +1,7 @@
 // 再生: 見ている側と時刻と、動き（STP-01〜08、UI-02・UI-12・UI-14、docs/architecture.md 5.5・5.11）。状態は、そのつど `stateAt` で求め、履歴は持たない。
 // React と DOM は使わない。時計と音は、外から受け取る。
 import { nextMark, previousMark, type State, stateAt, type StepUnit, tickAt } from '../../engine';
+import { FIRST_UNIT } from '../../share/look';
 import { type ChosenKind, type SettingKey, standardOf, type Values } from '../../share/settings';
 import { adjusted, openPair, type Pair, rebuilt, type Side, turnedInto, viewedIn } from './rebuild';
 import type { Source } from './source';
@@ -8,8 +9,6 @@ import type { Source } from './source';
 /** 実際の何分の 1 の速さで動かすか。1 だけ、音が出る（AUD-04） */
 export const SPEEDS = [1, 200, 1000] as const;
 export type Speed = (typeof SPEEDS)[number];
-/** 1 区間の長さ。画面で選ぶ順 */
-export const UNITS: readonly StepUnit[] = ['eighth', 'round-trip', 'tenth'];
 
 /** 音を出す側（hooks/stage.ts が、src/audio/output.ts につなぐ）。時刻は、鳴り始めからの秒 */
 export interface Sounder {
@@ -74,14 +73,14 @@ export interface Player {
   seek(tick: number): void;
   setSpeed(speed: Speed): void;
   setUnit(unit: StepUnit): void;
-  /** 別のものを、時刻 0 で止めて見せる。`before` は、聴き比べる「前」 */
-  open(after: Source, before?: Source | null): void;
+  /** 別のものを、止めて見せる。`before` は、聴き比べる「前」。`at` は、見る側と時刻。省くと、「後」の時刻 0 */
+  open(after: Source, before?: Source | null, at?: { readonly side: Side; readonly tick: number }): void;
   /** 「前の音」「後の音」。見る側を替えて、1x で時刻 0 から鳴らす */
   listen(side: Side): void;
   /** スライダーを動かした。`isHeld` は、指やマウスで押さえている間。離すか、押さえていなければ 0.5 秒たつまで、決めない（5.11） */
   adjust(key: SliderKey, value: number, isHeld: boolean): void;
-  /** スライダーを離した。決まっていない組み替えが、そのスライダーのものなら、決める（1C-05） */
-  settle(key: SliderKey): void;
+  /** スライダーを離した。決まっていない組み替えが、そのスライダーのものなら、決める（1C-05）。名前を省くと、どのスライダーのものでも決める */
+  settle(key?: SliderKey): void;
   /** 値を 1 つ決める。範囲の中の値だけを渡す */
   set<Key extends SettingKey>(key: Key, value: Values[Key]): void;
   /** 値を 1 つ、標準に戻す */
@@ -124,7 +123,7 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
   let state = begun(read(first.run, 0));
   let shown = state;
   let speed: Speed = 1;
-  let unit: StepUnit = 'eighth';
+  let unit = FIRST_UNIT;
   let move: Move | null = null;
   let isCalm = false;
   let hasFailed = false;
@@ -264,10 +263,10 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
       }
     },
     setUnit: (next) => void (unit = next),
-    open(after, before = null) {
+    open(after, before = null, { side, tick } = { side: 'after', tick: 0 }) {
       if (draft !== null) show(draft.origin, draft.state); // 捨てる
       draft = null;
-      stay(0, openPair(after, before));
+      stay(tick, { ...openPair(after, before), side });
     },
     listen(side) {
       conclude();
@@ -290,7 +289,7 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
       }
     },
     settle(key) {
-      if (draft?.key === key) settle();
+      if (key === undefined || draft?.key === key) settle();
     },
     set: (key, value) => change((viewed) => adjusted(viewed, { [key]: value }), key),
     restore: (key) => change((viewed) => adjusted(viewed, { [key]: standardOf(viewed.definition)[key] }), null),

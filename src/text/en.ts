@@ -9,9 +9,24 @@ export const en: Text = {
   sample: 'Experiment',
   samples: {
     string: 'Standard string',
-    'open-closed': 'Open and closed pipes',
+    'open-closed': 'Open & closed pipes',
     pluck: 'Where you pluck',
     beats: 'Beats',
+  },
+  share: {
+    copy: 'Copy URL',
+    copyNote: 'Copies a URL that opens this string or pipe at this time, with “before” and the same view.',
+    copied: 'Copied',
+    manual: 'The URL could not be copied automatically. Select it here and copy it.',
+    address: 'URL to copy',
+    problems: {
+      unreadable: 'The shared URL could not be read. It was cut short or altered.',
+      newer: 'This shared URL was made by a newer version of Acoustic Lens. Reloading the page may help.',
+      'unknown-sample': 'This version of Acoustic Lens does not have the experiment in the shared URL.',
+      'out-of-range': 'The shared URL was not opened, because one of its values is out of range.',
+    },
+    instead: { start: 'Showing the standard string instead.', same: 'The screen stays as it was.' },
+    close: 'Close',
   },
   controls: {
     title: 'Controls',

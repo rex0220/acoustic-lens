@@ -1,17 +1,21 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { type Experiment, EXPERIMENTS, type SampleId, SAMPLES } from '../samples';
-import { FIRST_LOOK, type Look } from '../share/look';
+import type { Look } from '../share/look';
 import { settingsOf } from '../share/settings';
 import { TEXTS } from '../text';
 import { useDrafts } from './hooks/use-drafts';
 import { useLanguage } from './hooks/use-language';
 import { usePlayer } from './hooks/use-player';
+import { openPage, useShare } from './hooks/use-share';
+import { openIn } from './model/opened';
 import { type Source, sourceOf } from './model/source';
 import { ChangesPanel } from './panels/ChangesPanel';
 import { ControlPanel } from './panels/ControlPanel';
+import { CopyButton } from './panels/CopyButton';
 import { FigurePanel, MiniFigures } from './panels/Figures';
 import { Header } from './panels/Header';
 import { MetersPanel } from './panels/MetersPanel';
+import { NoticeBar } from './panels/NoticeBar';
 import { StoryPanel } from './panels/StoryPanel';
 import { ValuesPanel } from './panels/ValuesPanel';
 
@@ -24,8 +28,9 @@ const sampleOf = (id: SampleId): Source => sourceOf(SAMPLES[id], id);
 export function App() {
   const [language, setLanguage] = useLanguage();
   const text = TEXTS[language];
-  const [look, setLook] = useState<Look>(FIRST_LOOK);
-  const handle = usePlayer(() => sampleOf('string-1'));
+  const [{ opened, notice }] = useState(openPage);
+  const [look, setLook] = useState<Look>(opened.look);
+  const handle = usePlayer(() => opened.after, (first) => openIn(first, opened));
   const { player } = handle;
   const drafts = useDrafts(settingsOf(player.source.definition));
   const choose = (next: Experiment['id']): void => {
@@ -34,9 +39,26 @@ export function App() {
     handle.act((p) => p.open(sampleOf(after), before && sampleOf(before)));
   };
   const see = (changes: Partial<Look>): void => setLook((now) => ({ ...now, ...changes }));
+  const share = useShare({
+    handle,
+    look,
+    first: notice,
+    onOpen: (next) => {
+      drafts.clear();
+      setLook(next);
+    },
+  });
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const closeNotice = (): void => {
+    share.closeNotice();
+    copyButton.current?.focus(); // 押したボタンは消えるので
+  };
   return (
     <div className="page">
-      <Header text={text} language={language} onLanguage={setLanguage} experiment={experimentWith(player.pair.after.base).id} onExperiment={choose} />
+      <Header text={text} language={language} onLanguage={setLanguage} experiment={experimentWith(player.pair.after.base).id} onExperiment={choose}>
+        <CopyButton copy={share.copy} text={text} ref={copyButton} />
+      </Header>
+      <NoticeBar notice={share.notice} onClose={closeNotice} text={text} />
       <ControlPanel {...handle} text={text} />
       <main className="screen">
         <div className="lead">

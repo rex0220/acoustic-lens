@@ -3,8 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextMark, previousMark, tickAt } from '../src/engine';
 import { type SampleId, SAMPLES } from '../src/samples';
+import { UNITS } from '../src/share/look';
 import { createStage, type Trouble } from '../src/ui/hooks/stage';
-import { type Player, UNITS } from '../src/ui/model/player';
+import type { Player } from '../src/ui/model/player';
 import { sourceOf } from '../src/ui/model/source';
 import { createBrowser, stubGains } from './audio/browser';
 import { range } from './helpers';

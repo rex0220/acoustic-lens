@@ -3,6 +3,7 @@ import type { Beat, Gap, Returned, Weakness } from '../explain';
 import type { Experiment } from '../samples';
 import type { Figure, Span, Tab } from '../share/look';
 import type { NumberKey, SettingKey } from '../share/settings';
+import type { ShareProblem } from '../share/url';
 
 // 画面の文（docs/architecture.md 5.2）。en.ts は、これと同じ形にする。
 // 数は、書き方をそろえるため、文字にしてから渡す。
@@ -18,6 +19,23 @@ export const ja = {
     pluck: '弾く位置',
     beats: 'うなり',
   } satisfies Record<Experiment['id'], string>,
+  /** 共有 URL（5.12） */
+  share: {
+    copy: 'URL をコピー',
+    copyNote: 'いまの弦や管と時刻を、「前」と図の見え方ごと開ける URL をコピーします。',
+    copied: 'コピーしました',
+    manual: '自動でコピーできませんでした。この URL を、選んでコピーしてください。',
+    address: 'コピーする URL',
+    problems: {
+      unreadable: '共有 URL を読めませんでした。途中で切れているか、書き換わっています。',
+      newer: 'この共有 URL は、新しい版の Acoustic Lens で作られています。ページを読み直すと、開けることがあります。',
+      'unknown-sample': 'この共有 URL の実験は、この版の Acoustic Lens にはありません。',
+      'out-of-range': 'この共有 URL は、組み替えの値が範囲の外なので、開けません。',
+    } satisfies Record<ShareProblem, string>,
+    /** 開けなかったときに、代わりに出しているもの */
+    instead: { start: '標準の弦を出しています。', same: '画面は、そのままです。' },
+    close: '閉じる',
+  },
   controls: {
     title: '操作',
     /** 鳴り始めから動かす。弦と管で呼び方が違う */
