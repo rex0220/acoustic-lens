@@ -1,0 +1,165 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { END_CORRECTION } from '../src/engine/constants';
+import * as engine from '../src/engine';
+import { harmonicsOf, nextMark, stateAt } from '../src/engine';
+import type { PipeDefinition, StringDefinition } from '../src/engine/definition/types';
+import { explain, gapOf, isSilent } from '../src/explain';
+import * as samples from '../src/samples';
+import { EXPERIMENTS, type SampleId, SAMPLES } from '../src/samples';
+import { FIGURES } from '../src/share/look';
+import type { Settings } from '../src/share/settings';
+import { LANGUAGES, type Language, TEXTS, tellStory } from '../src/text';
+import * as f from '../src/text/format';
+import { HELP_TEXTS } from '../src/text/help';
+import { adjusted } from '../src/ui/model/rebuild';
+import { type Source, sourceOf } from '../src/ui/model/source';
+import { stateOf } from './helpers';
+
+// README と LICENSE（REL-02、GEN-04〜07、HLP-04）。docs/architecture.md 5.13。
+
+const BOTH = Object.keys(LANGUAGES) as Language[];
+const README: Readonly<Record<Language, string>> = { ja: 'README.ja.md', en: 'README.md' };
+const place = (name: string): string => fileURLToPath(new URL(`../${name}`, import.meta.url));
+const readme = (language: Language): string => readFileSync(place(README[language]), 'utf8');
+/** リンクと写真の先 */
+const links = (text: string): readonly string[] => [...text.matchAll(/\]\(([^)\s]+)\)|<(https:[^>]+)>/g)].map(([, inline, plain]) => (inline ?? plain)!);
+/** 文の組み立て。見出しの深さ、引用、箇条書き、表の行、写真が、同じ順に並ぶ */
+const shapeOf = (text: string): readonly string[] => text.split('\n').flatMap((line) => /^(?:#+|-|>|\||!)(?= |\[|-)/.exec(line)?.[0] ?? []);
+const sectionOf = (language: Language, index: number): string => readme(language).split(/^## /m)[index]!;
+/** 画面の文字。関数の文は入れない */
+const stringsOf = (value: unknown): readonly string[] => (typeof value === 'string' ? [value] : typeof value === 'object' && value !== null ? Object.values(value).flatMap(stringsOf) : []);
+
+describe('README（GEN-04〜07）', () => {
+  it('2 つの言語で、組み立てと、リンクの先がそろう', () => {
+    expect(shapeOf(readme('ja'))).toEqual(shapeOf(readme('en')));
+    expect(shapeOf(readme('en')).length).toBeGreaterThan(30);
+    const shared = (language: Language): readonly string[] => links(readme(language)).filter((link) => !/^README|^docs\/images\//.test(link));
+    expect(shared('ja')).toEqual(shared('en'));
+    expect(shared('en')).toContain('https://rex0220.github.io/acoustic-lens/');
+    expect(BOTH.map((language) => links(readme(language)).filter((link) => link.startsWith('README')))).toEqual([['README.md'], ['README.ja.md']]);
+  });
+
+  it('リポジトリの中へのリンクと、その言語の写真 2 枚が、実際にある', () => {
+    for (const language of BOTH) {
+      const inside = links(readme(language)).filter((link) => !link.startsWith('https:'));
+      expect(inside.filter((link) => !existsSync(place(link)))).toEqual([]);
+      expect(inside.filter((link) => link.startsWith('docs/images/'))).toEqual(['bounce', 'harmonics'].map((name) => `docs/images/${name}-${language}.png`));
+    }
+  });
+
+  it('音が出ることと、ヘッドホンでは先に音量を下げることを、動かすリンクより前に書く。文は、画面の案内と同じ', () => {
+    for (const [language, warning, silent] of [['ja', '音が出ます。ヘッドホンでは、先に、機械の音量を下げてください。', 'ボタンを押すまでは、鳴りません'], ['en', 'If you wear headphones, turn the volume of your device down first.', 'silent until you press a button']] as const) {
+      const blocks = readme(language).split('\n\n');
+      expect([blocks[0], blocks[2]!.startsWith('Acoustic Lens'), blocks[3]!.startsWith('> **'), blocks[4]!.includes('https://rex0220.github.io/acoustic-lens/')]).toEqual(['# Acoustic Lens', true, true, true]);
+      for (const word of [warning, silent]) expect(blocks[3]).toContain(word);
+      expect(HELP_TEXTS[language].start.before.replace(/\[[^\]]+\]/g, '')).toContain(warning);
+    }
+  });
+
+  it('実験と、画面の名前は、画面の文字と同じ。使わない言葉が無い', () => {
+    for (const language of BOTH) {
+      const text = readme(language).replaceAll(/```[\s\S]*?```/g, '').replaceAll(/`src\/[a-z]+\/`/g, '').replaceAll('src/samples/', '');
+      const rows = sectionOf(language, 2).split('\n').filter((line) => /^\| (?!実験 |Experiment )/.test(line));
+      expect(rows.map((line) => line.split(' | ')[0]!.slice(2))).toEqual(EXPERIMENTS.map(({ id }) => TEXTS[language].samples[id]));
+      const screen = new Set(stringsOf(TEXTS[language]));
+      const names = [...text.matchAll(/`([^`]+)`/g)].map(([, name]) => name!).filter((name) => name !== '?');
+      expect(names.length).toBeGreaterThan(8);
+      expect(names.filter((name) => !screen.has(name))).toEqual([]);
+      expect([...text.matchAll(/「([^」]+)」|“([^”]+)”/g)].map(([, ja, en]) => ja ?? en)).toEqual([HELP_TEXTS[language].tabs.about]);
+      expect(text).not.toMatch(/モデル|見本|初めて|唯一|\bmodels?\b|\bsamples?\b|for the first time|the only\b/i);
+    }
+  });
+
+  it('仮の値があることと、計算しない大事なものを書く（GEN-05）', () => {
+    for (const word of ['桁を合わせた**仮の値**', '実在の楽器の音を再現したものではありません', '別に作った音は使っていません', '弦の硬さ、弦の伸び、縦と横の揺れの違い、弾く指の幅', '楽器の胴と、部屋の響き', '吹き続ける音は、計算していません', '実際の速さではありません', 'サーバーに送りません']) expect(sectionOf('ja', 3)).toContain(word);
+    for (const word of ['**placeholder values** of the right size', 'do not reproduce the sound of a real instrument', 'No separately made sounds are used', 'stiffness and stretching of the string', 'swinging up and down and swinging sideways', 'The body of the instrument and the echo of the room', 'blowing into it is not calculated', 'not the real speed', 'sent to a server']) expect(sectionOf('en', 3)).toContain(word);
+    // 出典のリンクは、値の表に 3 つ。案内の出典と同じ
+    expect(new Set(links(sectionOf('ja', 4)).filter((link) => link.startsWith('https:'))).size).toBe(3);
+    for (const name of ['U.S. Standard Atmosphere, 1976', 'Levine', 'Schwinger', '1948', '0.6133']) for (const language of BOTH) for (const text of [sectionOf(language, 4), stringsOf(HELP_TEXTS[language].about[3]).join()]) expect(text).toContain(name);
+  });
+});
+
+describe('README に書いた数（HLP-04）', () => {
+  const sample = (id: SampleId, changes: Settings = {}): Source => adjusted(sourceOf(SAMPLES[id], id), changes);
+  const first = ({ run }: Source, body = 0): number => run.bodies[body]!.fundamental;
+  const silent = (id: SampleId): readonly number[] => harmonicsOf(stateOf(sample(id).run, 0)).bodies[0]!.levels.flatMap((level, i) => (isSilent(level) ? [i + 1] : []));
+  const EVEN = [2, 4, 6, 8, 10, 12];
+  const NUMBER: Readonly<Record<Language, RegExp>> = {
+    ja: /[0-9]|[一二三四五六七八九十半倍]/,
+    en: /[0-9]|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|half|once|twice|both)\b/i,
+  };
+  /** 数と関わらない言い回しと、題名や文書の名前 */
+  const USUAL: Readonly<Record<Language, RegExp>> = {
+    ja: /Z80|1 命令ずつ|1 ビートずつ|1 つずつ戻せ|三角|倍音|整数倍|何倍か|半径|値の一つ一つ|一覧|付録 A\.1/g,
+    en: /Z80|one (?:instruction|beat) at a time|one by one|first steps|down first|appendix A\.1|are both in Japanese|it has stronger/g,
+  };
+
+  it('どれも、計算と決まりから求めた値と同じで、確かめていない数が無い', () => {
+    const [string] = SAMPLES['string-1'].bodies as [StringDefinition];
+    const [open] = SAMPLES['open-pipe-1'].bodies as [PipeDefinition];
+    const [near] = SAMPLES['pluck-end-1'].bodies as [StringDefinition];
+    const [middle] = SAMPLES['pluck-middle-1'].bodies as [StringDefinition];
+    expect([FIGURES.length, EXPERIMENTS.length, middle.pluck.at, open.length]).toEqual([3, 4, 50, (SAMPLES['closed-pipe-1'].bodies as [PipeDefinition])[0].length]);
+    // 写真 1: 1/8 を 2 つ進めた所。左の端で返ったばかり
+    const { run, definition } = sample('string-1');
+    const tick = nextMark(run, nextMark(run, 0, 'eighth'), 'eighth');
+    const shot = tellStory(explain({ definition, run, state: stateOf(run, tick), unit: 'eighth', speed: null }), TEXTS.ja);
+    expect(shot.title).toBe(TEXTS.ja.story.bounced.titles.left);
+    const moment = f.fixed(tick * run.tickSeconds * 1000, 2);
+    // 開管と閉管、弾く位置、うなり
+    const cents = (changes: Settings): number => 1200 * Math.log2(first(sample('open-pipe-1', changes)) / first(sample('closed-pipe-1', changes)));
+    expect(cents({})).toBeCloseTo(1200, 0);
+    const shrunk = Math.round(cents({ correction: true })).toLocaleString('en-US');
+    expect([silent('string-1'), silent('closed-pipe-1'), silent('pluck-middle-1'), silent('open-pipe-1')]).toEqual([[], EVEN, EVEN, []]);
+    const beats = sample('beats-1');
+    const gap = gapOf(first(beats), first(beats, 1));
+    expect(gap.kind).toBe('beat');
+    const hertz = f.hertz;
+    const [c, e] = BOTH.map((language) => TEXTS[language].controls);
+
+    const words: Readonly<Record<Language, readonly string[]>> = {
+      ja: [
+        `弾いてから ${moment} ミリ秒後の画面`, `選んだ長さ（${Object.values(c!.units).join('、')}）`, '1/8 は、波が端から端まで進む時間の 8 分の 1', `\`${c!.speeds[200]}\` と \`${c!.speeds[1000]}\``, `${FIGURES.length} つの図`, '倍音 1 つだけ', `${EXPERIMENTS.length} つの実験`,
+        `${string.length} m・${hertz(first(sample('string-1')))} の弦の、左の端から ${string.pluck.at}% の所`, '2 つの波に分かれ、1 往復で', '1〜12 倍音が、どれも', '1 オクターブ低く', `差は ${shrunk} セントに`, `端の近く（${near.pluck.at}%）`, `${hertz(first(beats))} と ${hertz(first(beats, 1))} の 2 本の弦が、1 秒に ${f.fixed(gap.hertz, 0)} 回`,
+        `開管の ${hertz(first(sample('open-pipe-1')))} と閉管の ${hertz(first(sample('closed-pipe-1')))}`, 'ほぼ 0', '同じ 1 つの計算', '左の端を 1 回たたいて', '1x の速さ', '直近の 1 周期', '1948', '0.6133', '2026 年', `${END_CORRECTION} に直した`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 以上（23 と 25 を除く）',
+      ],
+      en: [
+        `The standard string ${moment} ms after`, 'the two waves that make it', `(${Object.values(e!.units).slice(0, -1).join(', ').replace('Round', 'round')} or ${Object.values(e!.units).at(-1)})`, '1/8 is an eighth of the time', `\`${e!.speeds[200]}\` and \`${e!.speeds[1000]}\``, 'Compare three figures', 'Four experiments',
+        `A ${string.length} m string at ${hertz(first(sample('string-1')))} is plucked ${string.pluck.at}% of the way from the left end`, 'splits into 2 waves', 'after one round trip', 'Harmonics 1–12 all', 'by one octave', 'on in both pipes', `shrinks to ${shrunk} cents`, `near the end (${near.pluck.at}%)`, `Two strings at ${hertz(first(beats))} and ${hertz(first(beats, 1))} get louder and quieter ${f.fixed(gap.hertz, 0)} times a second`,
+        `the open pipe at ${hertz(first(sample('open-pipe-1')))} with the closed pipe at ${hertz(first(sample('closed-pipe-1')))}`, 'where the odd ones remain and the even ones have no bar and are marked about 0', 'one and the same calculation', 'its left end 1 time', 'moves at 1x', '1948', '0.6133', 'preprint of 2026', `corrected to ${END_CORRECTION}`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 or later, except 23 and 25',
+      ],
+    };
+    for (const language of BOTH) {
+      const text = readme(language).replaceAll(/```[\s\S]*?```/g, '').replaceAll(/\]\([^)\s]+\)|<https:[^>]+>/g, ']').replace(/\*\*/g, '');
+      expect(words[language].filter((word) => !text.includes(word))).toEqual([]);
+      const left = text.split('\n').map((line) => words[language].reduce((now, word) => now.replaceAll(word, ''), line).replace(USUAL[language], '')).filter((line) => NUMBER[language].test(line));
+      expect(left).toEqual([]);
+    }
+  });
+});
+
+describe('README のコードと、ライセンス（GEN-04、REL-02）', () => {
+  it('コードの見本は、2 つの言語で同じで、書いてあるとおりに動く', () => {
+    const code = (language: Language): string => /```ts\n([\s\S]*?)```/.exec(readme(language))![1]!;
+    const bare = (language: Language): string => code(language).replace(/ *\/\/.*$/gm, '');
+    expect(bare('ja')).toBe(bare('en'));
+    // 読み込みの行を、同じ部品の受け取りに替えて動かす。最後の 3 つの値を返す
+    const body = bare('en').replace(/^import \{(.*)\} from '\.\/src\/(engine|samples)';$/gm, 'const {$1} = $2;').replace(/^ {2}(shapeOf|harmonicsOf)/gm, '  out.$1 = $1').replace(/^renderSound/m, 'out.sound = renderSound');
+    const out = new Function('engine', 'samples', `const out = {};\n${body}\nreturn out;`)(engine, samples) as { shapeOf: Float64Array; harmonicsOf: readonly number[]; sound: Float32Array };
+    const { run } = sourceOf(SAMPLES['string-1']);
+    const result = stateAt(run, nextMark(run, 0, 'eighth'));
+    if (!result.ok) throw new Error('計算できない');
+    expect([...out.shapeOf]).toEqual([...engine.shapeOf(result.state, 0).total]);
+    expect(out.harmonicsOf).toHaveLength(12);
+    expect(out.sound).toHaveLength(48_000);
+    expect(Math.max(...out.sound)).toBeGreaterThan(0);
+  });
+
+  it('Node.js の版と、ライセンス', () => {
+    const { engines, license } = JSON.parse(readFileSync(place('package.json'), 'utf8')) as { engines: { node: string }; license: string };
+    expect([engines.node, license]).toEqual(['^22.12.0 || ^24.0.0 || >=26.0.0', 'MIT']);
+    expect(readFileSync(place('LICENSE'), 'utf8')).toMatch(/^MIT License\n\nCopyright \(c\) 2026 rex0220\n/);
+  });
+});

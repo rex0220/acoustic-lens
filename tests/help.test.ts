@@ -1,0 +1,469 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { gainOf, VOLUME } from '../src/audio/level';
+import { AIR_GAS_CONSTANT, AIR_HEAT_RATIO, AIR_STIFFNESS, END_CORRECTION, ENDLESS_SECONDS } from '../src/engine/constants';
+import { harmonicsOf, peakOf, type StepUnit } from '../src/engine';
+import type { PipeDefinition, StringDefinition } from '../src/engine/definition/types';
+import { explain, gapOf, isSilent, noteOf, SILENT } from '../src/explain';
+import { EXPERIMENTS, type SampleId, SAMPLES } from '../src/samples';
+import { FIGURES, OVERTONES } from '../src/share/look';
+import type { Settings } from '../src/share/settings';
+import { LANGUAGES, type Language, TEXTS, tellStory } from '../src/text';
+import * as f from '../src/text/format';
+import { HELP_TABS, HELP_TEXTS, helpParts, type HelpSection, type HelpTexts, README_URLS } from '../src/text/help';
+import { comparisonOf } from '../src/ui/model/compare';
+import type { Player } from '../src/ui/model/player';
+import { adjusted } from '../src/ui/model/rebuild';
+import { type Source, sourceOf } from '../src/ui/model/source';
+import { readingsOf, stateOf } from './helpers';
+import { studio } from './studio';
+
+// 使い方の案内の文と決まり（HLP-02・04、GEN-05・06）。docs/architecture.md 5.13。ダイアログは tests/ui/help.test.tsx、README は tests/readme.test.ts。
+
+const BOTH = Object.keys(LANGUAGES) as Language[];
+
+/** 文字だけを、鍵の道と組にして並べる。関数の文は、画面の名前ではないので入れない */
+function stringsOf(value: unknown, path = ''): (readonly [path: string, text: string])[] {
+  if (typeof value === 'string') return [[path, value]];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, inner]) => stringsOf(inner, `${path}.${key}`));
+}
+const namesIn = (text: string): readonly string[] => helpParts(text).filter(({ kind }) => kind === 'name').map((part) => part.text);
+
+/** 画面の名前と、その鍵の道 */
+function screenNames(language: Language): ReadonlyMap<string, ReadonlySet<string>> {
+  const names = new Map<string, Set<string>>();
+  for (const [path, text] of stringsOf(TEXTS[language])) names.set(text, (names.get(text) ?? new Set()).add(path));
+  return names;
+}
+const NAMES: Readonly<Record<Language, ReadonlyMap<string, ReadonlySet<string>>>> = { ja: screenNames('ja'), en: screenNames('en') };
+
+describe('案内の文（HLP-04）', () => {
+  it('日本語と英語で、鍵と、行と手順の数がそろう。空の文と、使わない言葉が無い', () => {
+    const [ja, en] = BOTH.map((language) => stringsOf(HELP_TEXTS[language]));
+    expect(en!.map(([path]) => path)).toEqual(ja!.map(([path]) => path));
+    expect(ja!.length).toBeGreaterThan(180);
+    for (const [path, text] of [...ja!, ...en!]) {
+      expect(text.trim(), path).not.toBe('');
+      expect(text, path).not.toMatch(/モデル|見本|初めて(?!開)|唯一|\bmodels?\b|\bsamples?\b|for the first time/i);
+    }
+    for (const [path, text] of en!) expect(text, path).not.toMatch(/[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/);
+  });
+
+  it.each(BOTH)('%s: [名前] は、どれも画面の文字と、記号も含めて一字ずつ同じ', (language) => {
+    const names = stringsOf(HELP_TEXTS[language]).flatMap(([path, text]) => namesIn(text).map((name) => ({ path, name })));
+    expect(names.length).toBeGreaterThan(130);
+    expect(names.filter(({ name }) => !NAMES[language].has(name))).toEqual([]);
+  });
+
+  it('対になる文は、画面の同じ項目を、漏れなく指す', () => {
+    const [ja, en] = BOTH.map((language) => stringsOf(HELP_TEXTS[language]).map(([path, text]) => ({ path, marks: namesIn(text).map((name) => ({ name, keys: NAMES[language].get(name)! })) })));
+    type Mark = (typeof ja & object)[number]['marks'][number];
+    const alone = (from: readonly Mark[], others: readonly Mark[]): readonly string[] => from.filter(({ keys }) => !others.some((other) => [...keys].some((key) => other.keys.has(key)))).map(({ name }) => name);
+    expect(ja!.flatMap(({ path, marks }, i) => [...alone(marks, en![i]!.marks), ...alone(en![i]!.marks, marks)].map((name) => `${path}: ${name}`))).toEqual([]);
+  });
+
+  it('印は閉じていて、見出しと題には無い', () => {
+    for (const language of BOTH) {
+      const all = stringsOf(HELP_TEXTS[language]);
+      expect(all.filter(([, text]) => helpParts(text).some(({ kind, text: part }) => kind === 'text' && /[[\]]/.test(part)))).toEqual([]);
+      const plain = all.filter(([path]) => /^\.(?:open|title|close|tabList|tabs|readme|newTab)\b|\.heading$/.test(path));
+      expect(plain.length).toBeGreaterThan(20);
+      expect(plain.filter(([, text]) => helpParts(text).some(({ kind }) => kind !== 'text'))).toEqual([]);
+    }
+  });
+
+  it('並べて描くときに見分ける文が、重ならない', () => {
+    for (const language of BOTH) {
+      const { start, screen, moving, words, about } = HELP_TEXTS[language];
+      const lists: readonly (readonly string[])[] = [
+        start.steps.map(([action]) => action),
+        start.notes,
+        ...[[start.experiments], screen, moving, words, about].flatMap((sections) => [sections.map(({ heading }) => heading), ...sections.map(({ rows }) => rows.map(([name]) => name))]),
+      ];
+      for (const list of lists) expect(new Set(list).size).toBe(list.length);
+    }
+  });
+
+  it('文を、印で部品に分ける。閉じていない印と、HTML の形は、ただの文字', () => {
+    expect(helpParts('まず [Step ▶]、次に [Reset]。')).toEqual([
+      { kind: 'text', text: 'まず ' },
+      { kind: 'name', text: 'Step ▶' },
+      { kind: 'text', text: '、次に ' },
+      { kind: 'name', text: 'Reset' },
+      { kind: 'text', text: '。' },
+    ]);
+    expect(['[名前', '<b>&amp;</b>', ''].map(helpParts)).toEqual([[{ kind: 'text', text: '[名前' }], [{ kind: 'text', text: '<b>&amp;</b>' }], []]);
+  });
+
+  it('くわしい説明は、画面の言語の README', () => {
+    expect(BOTH.map((language) => README_URLS[language].replace('https://github.com/rex0220/acoustic-lens/blob/main/', ''))).toEqual(['README.ja.md', 'README.md']);
+  });
+});
+
+describe('案内の中身（HLP-02）', () => {
+  it('タブは 5 つ。すべての実験の見どころが、選ぶ欄と同じ順にある', () => {
+    expect(HELP_TABS).toHaveLength(5);
+    for (const language of BOTH) {
+      const { rows } = HELP_TEXTS[language].start.experiments;
+      expect(rows.map(([name]) => name)).toEqual(EXPERIMENTS.map(({ id }) => `[${TEXTS[language].samples[id]}]`));
+      expect(rows.filter(([, , look]) => look === undefined)).toEqual([]);
+    }
+  });
+
+  it('画面の欄と操作を、すべて説明している', () => {
+    for (const language of BOTH) {
+      const t = TEXTS[language];
+      const told = (sections: readonly HelpSection[]): ReadonlySet<string> => new Set(sections.flatMap(({ rows }) => rows.flatMap(([name]) => namesIn(name))));
+      const shown = [t.story.title, ...Object.values(t.figures.names), t.overtone.title, t.changes.title, t.meters.title, ...Object.values(t.values.tabs)];
+      expect(shown.filter((name) => !told(HELP_TEXTS[language].screen).has(name))).toEqual([]);
+      const c = t.controls;
+      const controls = [...Object.values(c.begin), c.pause, c.resume, c.speed, c.volume, c.mute, c.step, c.stepBack, c.unit, c.jump, c.moment, c.reset, t.settings.names.length, t.settings.names.at, t.settings.left, t.values.tabs.rebuild, ...Object.values(t.changes.listens), t.changes.restore, t.share.copy];
+      expect(controls.filter((name) => !told(HELP_TEXTS[language].moving).has(name))).toEqual([]);
+      const row = (name: string, sections: readonly HelpSection[]) => sections.flatMap(({ rows }) => rows).find(([first]) => namesIn(first).includes(name))!;
+      expect(namesIn(row(c.unit, HELP_TEXTS[language].moving)[1])).toEqual(Object.values(c.units));
+      expect(namesIn(row(c.speed, HELP_TEXTS[language].moving)[1])).toEqual(Object.values(c.speeds));
+      expect(namesIn(row(c.jump, HELP_TEXTS[language].moving)[1])).toEqual(Object.values(c.jumps).map(([name]) => name));
+      // 計測の 6 つ
+      const { fundamental, note, speed, wavelength, centroid, energy } = t.meters;
+      expect(namesIn(row(t.meters.title, HELP_TEXTS[language].screen)[1]).slice(0, 6)).toEqual([fundamental, note, speed, wavelength, centroid, energy]);
+      // 狭い窓で畳む操作
+      expect(namesIn(HELP_TEXTS[language].start.notes[1]!).filter((name) => name !== c.more).sort()).toEqual([c.reset, c.unit, c.speed, c.jump, c.moment].sort());
+    }
+  });
+
+  it('音が出ることと、ヘッドホンでは先に音量を下げること、理想の弦と管であることを、初めに書く', () => {
+    const { ja, en } = HELP_TEXTS;
+    expect([ja.start.intro, ja.start.before]).toEqual([expect.stringContaining('硬さも太さも無い、理想の弦と管の計算'), expect.stringMatching(/音が出ます。ヘッドホンでは、先に、機械の音量を下げてください/)]);
+    expect([en.start.intro, en.start.before]).toEqual([expect.stringContaining('ideal string with no stiffness and an ideal pipe with no width'), expect.stringMatching(/make a sound\. If you wear headphones, turn the volume of your device down first/)]);
+  });
+
+  it('音が聴こえないときに見る所を、この画面・機械・ヘッドホン・離れたときの順に書く（AUD-06）', () => {
+    const find = (language: Language) => HELP_TEXTS[language].moving.find(({ rows }) => rows.length === 4)!;
+    expect(find('ja').rows.map(([name]) => name)).toEqual(['この画面', '機械の音量', 'ヘッドホン', '別のタブやアプリに移ったとき']);
+    const all = (language: Language): string => stringsOf(find(language)).map(([, text]) => text).join('\n');
+    for (const word of ['iPhone では、消音の設定', 'つなぎ先', '止めた時刻が、聴こえた所とずれる', '図と値と解説は、同じように動きます']) expect(all('ja')).toContain(word);
+    for (const word of ['iPhone may make no sound in silent mode', 'which device they are connected to', 'may differ from what you heard', 'figures, values and explanation work in the same way']) expect(all('en')).toContain(word);
+  });
+
+  it('計算していないもの（設計書 4 章）を、漏れなく書く', () => {
+    const all = (language: Language): string => HELP_TEXTS[language].about[1]!.rows.flat().join('\n');
+    for (const word of ['弦の硬さと太さ', '弦の伸び', '胴と部屋の響き', '指やつめの幅', '縦と横の揺れの違い', '音が減る場所の違い', '高い音ほど変わる開口端補正', '開いた端どうしの影響', '左の端から出る音', '息を入れ続ける音']) expect(all('ja')).toContain(word);
+    for (const word of ['Stiffness and thickness of the string', 'Stretching', 'The body and the room', 'The width of a finger or nail', 'swinging up and down and swinging sideways', 'Where the sound is lost', 'The end correction changing for higher sounds', 'the effect of open ends on each other', 'the sound from the left end', 'The sound of blowing']) expect(all('en')).toContain(word);
+  });
+});
+
+/** 動きが終わるまで進める */
+const finish = ({ player, pass }: ReturnType<typeof studio>): void => {
+  for (let count = 0; player.isBusy; count += 1) {
+    if (count > 1000) throw new Error('終わらない');
+    pass(16);
+  }
+};
+const sample = (id: SampleId, changes: Settings = {}): Source => adjusted(sourceOf(SAMPLES[id], id), changes);
+/** いま見せている解説 */
+const storyAt = ({ source: { definition, run }, state, unit }: Player, language: Language, speed: number | null = null) => {
+  const story = explain({ definition, run, state, unit, speed });
+  const { title, paragraphs } = tellStory(story, TEXTS[language]);
+  return { scene: story.scene, text: [title, ...paragraphs].join('\n') };
+};
+const milliseconds = (seconds: number): string => f.moment(seconds, TEXTS.en.time);
+const pitchOf = ({ run }: Source): string => f.hertz(run.bodies[0]!.fundamental);
+const nameOf = ({ run }: Source): string => f.letterOf(noteOf(run.bodies[0]!.fundamental));
+const levelsOf = ({ run }: Source, tick = 0, body = 0): readonly number[] => harmonicsOf(stateOf(run, tick)).bodies[body]!.levels;
+const EVEN = [2, 4, 6, 8, 10, 12];
+const ODD = [1, 3, 5, 7, 9, 11];
+
+/** 文に書いた事実。どれも、製品の計算から求める */
+interface Facts {
+  readonly seconds: number;
+  readonly toLeft: number;
+  readonly toRight: number;
+  readonly tripTime: string;
+  readonly toCount: number;
+  readonly open: number;
+  readonly flipped: number;
+  readonly closed: number;
+}
+let facts: Facts;
+
+beforeAll(() => {
+  // 案内の手順の 1〜6 と同じに動かす
+  const room = studio();
+  const { player, pass, clock } = room;
+  const step = (): void => {
+    player.step();
+    finish(room);
+  };
+  const began = clock.now;
+  player.begin();
+  pass(100);
+  expect(room.isPlaying()).toBe(true);
+  while (player.isGoing) pass(16);
+  const seconds = (clock.now - began) / 1000;
+  expect(player.state.tick).toBe(player.source.run.end);
+  player.begin();
+  pass(700);
+  player.pause();
+  const { tick } = player.state;
+  expect([tick > 0, player.isGoing, room.isPlaying()]).toEqual([true, false, false]);
+  expect(room.after(() => player.resume())).toEqual([`play ${tick}`]);
+  player.jump('start');
+  player.setUnit('eighth');
+  const until = (kind: string, check: () => boolean = () => true): number => {
+    for (let count = 1; count <= 40; count += 1) {
+      step();
+      if (storyAt(player, 'ja').scene.kind === kind && check()) return count;
+    }
+    throw new Error(`${kind} にならない`);
+  };
+  const toLeft = until('bounced');
+  expect(storyAt(player, 'ja').text).toMatch(/左の端で返りました[\s\S]*帰りの波の山（.*）が左の端に着き、谷（.*）になって返りました/);
+  const toRight = until('bounced');
+  expect(storyAt(player, 'ja').text).toMatch(/右の端で返りました[\s\S]*行きの波の山（.*）が右の端に着き、谷（.*）になって返りました/);
+  player.jump('trip');
+  finish(room);
+  expect(storyAt(player, 'ja').scene.kind).toBe('triangle');
+  const tripTime = milliseconds(player.state.seconds);
+  const there = readingsOf(player.state);
+  player.stepBack();
+  finish(room);
+  expect(player.state.tick).toBeLessThan(there.tick);
+  step();
+  expect(readingsOf(player.state)).toEqual(there);
+
+  // 7〜10。開管と閉管
+  const [open, closed] = [sample('open-pipe-1'), sample('closed-pipe-1')];
+  player.open(closed, open);
+  for (const [side, source] of [['before', open], ['after', closed]] as const) {
+    player.listen(side);
+    pass(100);
+    expect([room.heard(), room.isPlaying(), player.speed]).toEqual([source, true, 1]);
+  }
+  const count = (side: 'before' | 'after') => {
+    player.listen(side);
+    player.jump('start');
+    const toCount = until('counting');
+    for (const [language, words] of [['ja', 'ここから数えます'], ['en', 'Count from here']] as const) expect(storyAt(player, language).text).toContain(words);
+    return toCount;
+  };
+  const isFlipped = (): boolean => storyAt(player, 'ja').text.includes('正負が逆の形になりました');
+  const toCount = count('before');
+  const openSteps = until('counted');
+  expect(storyAt(player, 'ja').text).toMatch(/元の形に戻りました（1 回め）[\s\S]*小さく、少し丸くなっています/);
+  expect(count('after')).toBe(toCount);
+  const flipped = until('counted', isFlipped);
+  const closedSteps = flipped + until('counted', () => !isFlipped());
+  expect(storyAt(player, 'ja').text).toContain('元の形に戻りました（1 回め）');
+  // そのときの「前と後」と、倍音の棒
+  const { before, after } = comparisonOf(player)!;
+  const levels = [before, after].map(({ state }) => harmonicsOf(state as Exclude<typeof state, string>).bodies[0]!.levels);
+  expect(levels[0]!.filter(isSilent)).toEqual([]);
+  expect(EVEN.map((n) => isSilent(levels[1]![n - 1]!))).toEqual(EVEN.map(() => true));
+  expect(ODD.map((n) => isSilent(levels[1]![n - 1]!))).toEqual(ODD.map(() => false));
+
+  // 11。弦の長さを半分に
+  player.open(sample('string-1'), null);
+  player.adjust('length', 0.325, true);
+  player.settle('length');
+  expect([pitchOf(player.source), nameOf(player.source)]).toEqual(['440.0 Hz', 'A4']);
+  player.restore('length');
+  expect(pitchOf(player.source)).toBe('220.0 Hz');
+  facts = { seconds, toLeft, toRight, tripTime, toCount, open: openSteps, flipped, closed: closedSteps };
+}, 30_000);
+
+/** 確かめた言葉。文と組にする */
+const told: Record<Language, (readonly [text: string, word: string])[]> = { ja: [], en: [] };
+type Pick = (texts: HelpTexts) => string;
+const expectWords = (pick: Pick, ja: readonly string[], en: readonly string[]): void => {
+  for (const [language, words] of [['ja', ja], ['en', en]] as const) {
+    const text = pick(HELP_TEXTS[language]);
+    for (const word of words) {
+      expect(text).toContain(word);
+      told[language].push([text, word]);
+    }
+  }
+};
+const step = (index: number): Pick => (texts) => texts.start.steps[index]!.join('\n');
+const look = (index: number): Pick => (texts) => texts.start.experiments.rows[index]!.join('\n');
+type Tab = Exclude<(typeof HELP_TABS)[number], 'start'>;
+const rowOf = (tab: Tab, section: number, row: number): Pick => (texts) => texts[tab][section]!.rows[row]!.join('\n');
+const noteTextOf = (tab: Tab, section: number): Pick => (texts) => texts[tab][section]!.note!;
+
+const count = (value: number): string => value.toLocaleString('en-US');
+const [STRING] = SAMPLES['string-1'].bodies as [StringDefinition];
+const [OPEN] = SAMPLES['open-pipe-1'].bodies as [PipeDefinition];
+const [CLOSED] = SAMPLES['closed-pipe-1'].bodies as [PipeDefinition];
+/** 1 往復で進む、`unit` の目盛りの数 */
+const marksPerTrip = (unit: StepUnit): number => {
+  const { player } = studio();
+  player.setUnit(unit);
+  let marks = 0;
+  for (; player.state.tick < player.source.run.roundTrip; marks += 1) player.step();
+  return marks;
+};
+const centsBetween = (one: Source, other: Source): number => 1200 * Math.log2(one.run.bodies[0]!.fundamental / other.run.bodies[0]!.fundamental);
+
+/** 文に書いた数の確かめ。最後に、確かめていない数が残らないことを見る */
+const CHECKS: Readonly<Record<string, () => void>> = {
+  '「はじめに」の手順（HLP-04）': () => {
+    const [string, half] = [sample('string-1'), sample('string-1', { length: 0.325 })];
+    const [open, closed] = [sample('open-pipe-1'), sample('closed-pipe-1')];
+    expect(facts.seconds).toBeCloseTo(4, 0);
+    expect(f.fixed(string.run.end * string.run.tickSeconds, 2)).toBe('4.00');
+    expectWords(step(0), ['[1x]', `${pitchOf(string)} の音（${nameOf(string)}）が鳴り始め`, '4 秒で鳴り終わります'], ['[1x]', `A tone of ${pitchOf(string)} (${nameOf(string)})`, 'ends after 4 seconds']);
+    expectWords(step(1), [], []);
+    expect(facts.toLeft).toBe(2);
+    expectWords(step(2), ['[1/8]', `[Step ▶] を ${facts.toLeft} 回`, `${facts.toLeft} 回めで、左へ進んだ波の山が左の端に着き、谷になって`], ['[1/8]', '[Step ▶] twice', 'On the second press, the crest going left reaches the left end and comes back as a trough']);
+    expectWords(step(3), [`[Step ▶] を ${facts.toRight} 回`, '右へ進んだ波の山が右の端に着き、谷になって'], [`[Step ▶] ${facts.toRight} more times`, 'the crest going right reaches the right end and comes back as a trough', 'at both ends a crest returns as a trough']);
+    expectWords(step(4), ['[1 往復め]', '波が 1 往復して', `${facts.tripTime.replace(' ms', '')} ミリ秒しか`, `1 秒に ${pitchOf(string).replace(' Hz', '')} 回くり返す`, `${pitchOf(string)} の音`], ['[1st trip]', 'one round trip', `${facts.tripTime} have passed`, `${pitchOf(string).replace(' Hz', '')} times a second`, `a tone of ${pitchOf(string)}`]);
+    expectWords(step(5), ['1 つ前の目盛り', 'どの値も変わりません'], ['back one mark', 'Every value is the same']);
+    expect(OPEN.length).toBe(CLOSED.length);
+    expect(Math.abs(centsBetween(open, closed) - 1200)).toBeLessThan(1);
+    expectWords(step(6), [`両端の開いた管で ${pitchOf(open)}`, `左の端を閉じた管で ${pitchOf(closed)}`, '長さは同じなのに、後のほうが 1 オクターブ低く'], [`open at both ends, at ${pitchOf(open)}`, `left end closed, at ${pitchOf(closed)}`, 'equally long, yet “after” sounds one octave lower']);
+    expectWords(step(7), [`[Step ▶] を ${facts.toCount} 回`, `続けて ${facts.open} 回押すと、元の形に、少し小さく、丸くなって`], [`[Step ▶] ${facts.toCount} times`, `Press ${facts.open} more times, and the shape comes back, a little smaller and rounder`]);
+    expect(facts.closed / facts.open).toBe(2);
+    expectWords(step(8), [`${facts.toCount} 回押した所から数えます`, `${facts.flipped} 回では、正負が逆の形`, `元の形に戻るのは ${facts.closed} 回め`, '2 倍の時間がかかるので、1 オクターブ低く'], [`[Step ▶] ${facts.toCount} times`, `After ${facts.flipped} presses, the shape has its sign reversed`, 'The first shape comes back', `at press ${facts.closed}`, 'takes twice as long to repeat, so the tone is one octave lower']);
+    expectWords(step(9), ['2・4・6 倍音などの偶数倍音が [ほぼ 0] で、1・3・5 倍音などの奇数倍音は残って', '2 つの管'], ['even harmonics such as 2, 4 and 6 are [about 0], while odd harmonics such as 1, 3 and 5 remain', 'both kinds sound', 'the two pipes']);
+    expect([STRING.length / 2, centsBetween(half, string)]).toEqual([0.325, expect.closeTo(1200, 1)]);
+    expectWords(step(10), ['0.325 m まで', `長さが半分になると、高さは 2 倍の ${pitchOf(half)}（${nameOf(half)}）で、1 オクターブ高く`], ['to 0.325 m', `Half the length gives twice the frequency: ${pitchOf(half)} (${nameOf(half)}), one octave higher`]);
+  },
+  '4 つの実験の見どころ': () => {
+    expect(EXPERIMENTS).toHaveLength(4);
+    expectWords((texts) => texts.start.experiments.heading, ['4 つの実験'], ['the 4 experiments']);
+    expect(levelsOf(sample('string-1')).filter(isSilent)).toEqual([]);
+    expectWords(look(0), [`長さ ${STRING.length} m の弦の、左の端から ${STRING.pluck.at}% の所`, '2 つの波に分かれ、1 往復で、また三角に', '1〜12 倍音が、どれも鳴って'], [`${STRING.length} m long is pulled at a point ${STRING.pluck.at}% from the left end`, 'splits into 2 waves', 'after one round trip', 'Harmonics 1–12 all sound']);
+    // 開口端補正
+    const corrected = centsBetween(sample('open-pipe-1', { correction: true }), sample('closed-pipe-1', { correction: true }));
+    const ends = ({ left }: PipeDefinition): number => (left === 'open' ? 2 : 1);
+    const added = (id: SampleId, ownEnds: number): void => expect((OPEN.length + (ownEnds * END_CORRECTION * OPEN.radius) / 1000) / OPEN.length).toBeCloseTo(2 ** (centsBetween(sample(id), sample(id, { correction: true })) / 1200), 9);
+    added('open-pipe-1', ends(OPEN));
+    added('closed-pipe-1', ends(CLOSED));
+    expectWords(look(1), [`長さ ${OPEN.length} m の管の左の端`, '1 オクターブ低くなり、偶数倍音が無く', `差は ${count(Math.round(corrected))} セントに`, `開管には ${ends(OPEN)} つ、閉管には ${ends(CLOSED)} つ`], [`a pipe ${OPEN.length} m long`, 'open at both ends', 'by one octave and takes away the even harmonics', 'on in both pipes', `shrinks to ${count(Math.round(corrected))} cents`, `${ends(OPEN)} ends of the open pipe but only ${ends(CLOSED)} of the closed pipe`]);
+    // 弾く位置
+    const [near, middle] = [sample('pluck-end-1'), sample('pluck-middle-1')];
+    const [nearAt, middleAt] = [near, middle].map(({ definition: { bodies: [body] } }) => (body as StringDefinition).pluck.at);
+    expect(EVEN.map((n) => isSilent(levelsOf(middle)[n - 1]!))).toEqual(EVEN.map(() => true));
+    expect(ODD.map((n) => isSilent(levelsOf(middle)[n - 1]!))).toEqual(ODD.map(() => false));
+    expect(levelsOf(near).flatMap((level, i) => (isSilent(level) ? [i + 1] : []))).toEqual([100 / nearAt!]);
+    const centroids = [near, middle].map(({ run }) => f.hertz(harmonicsOf(stateOf(run, 0)).centroid, 0));
+    expectWords(look(2), [`端の近く（${nearAt}%）、後は真ん中（${middleAt}%）`, '偶数倍音が無くなり', `前が ${centroids[0]}、後が ${centroids[1]}`, `前では ${100 / nearAt!} 倍音だけが無くなります`, `${100 / nearAt!} 倍音の節`], [`near the end (${nearAt}%) “before”, and in the middle (${middleAt}%) “after”`, 'no even harmonics', `is ${centroids[0]} “before” and ${centroids[1]} “after”`, `lacks only harmonic ${100 / nearAt!}`, `a node of harmonic ${100 / nearAt!}`]);
+    // うなり
+    const { run: { bodies: [one, other] } } = sample('beats-1');
+    const gap = gapOf(one!.fundamental, other!.fundamental);
+    expect(gap.kind).toBe('beat');
+    expectWords(look(3), [`${f.hertz(one!.fundamental)} と ${f.hertz(other!.fundamental)} の 2 本の弦`, `1 秒に ${f.fixed(gap.hertz, 0)} 回`, '[1 秒]', '[2 本目の張力]'], [`Two strings at ${f.hertz(one!.fundamental)} and ${f.hertz(other!.fundamental)}`, `${f.fixed(gap.hertz, 0)} times a second`, '[1 second]', '[Tension 2]']);
+  },
+  '画面の見かたと、動かし方': () => {
+    const [first, last] = [OVERTONES[0], OVERTONES.at(-1)!];
+    expectWords((texts) => texts.start.notes[2]!, ['[1x]'], ['[1x]']);
+    expectWords(rowOf('screen', 0, 0), ['[1x]'], ['[1x]']);
+    expectWords(rowOf('screen', 0, 1), ['2 つの [足し算]'], []);
+    expectWords(rowOf('screen', 0, 2), [`${first}〜${last} 倍音から`], [`harmonics ${first}–${last}`]);
+    expectWords(rowOf('screen', 0, 3), ['[3 周期]', '1 回ごとの揺れ', '[1 秒]'], ['[3 periods]', '[1 second]']);
+    const { length } = levelsOf(sample('string-1'));
+    expectWords(rowOf('screen', 0, 4), [`1〜${length} 倍音の大きさ`, 'いちばん大きいものを 0 dB', `−${-SILENT} dB より小さい`, '[ほぼ 0]'], [`harmonics 1–${length}, with the largest as 0 dB`, `below −${-SILENT} dB`, '[about 0]']);
+    expect(FIGURES).toHaveLength(3);
+    expectWords(noteTextOf('screen', 0), ['1 つ選びます。ほかの 2 つは', '[1x]', '直近の 1 周期', '1 秒に 1 回の揺れ'], ['Choose one figure to see large. The other two', '[1x]', '1 swing a second']);
+    expectWords(rowOf('screen', 1, 0), ['1 つずつ標準に'], ['one at a time']);
+    expectWords(rowOf('screen', 1, 1), ['（A4=440 Hz）', '弦が 2 本のとき', '[1 秒のうなり]', '2 本の高さ'], ['(A4=440 Hz)', 'With 2 strings', 'the two pitches', '[Beats per second]']);
+
+    expectWords(rowOf('moving', 0, 2), ['[1x] は実際の速さ', '[1/200x] と [1/1000x]'], ['[1x] is the real speed', '[1/200x] and [1/1000x]']);
+    expectWords(rowOf('moving', 0, 3), [`−${-VOLUME.initial} dB です`], [`−${-VOLUME.initial} dB when the page opens`]);
+    const lasting = (id: SampleId, changes: Settings = {}): number => {
+      const { run: { end, tickSeconds } } = sample(id, changes);
+      return Number((end * tickSeconds).toFixed(2));
+    };
+    expect([lasting('string-1', { decay: null }), lasting('open-pipe-1', { decay: null })]).toEqual([ENDLESS_SECONDS, ENDLESS_SECONDS]);
+    expectWords(rowOf('moving', 0, 4), ['基音が 60 dB 小さく', `標準の弦は ${lasting('string-1')} 秒、標準の管は ${lasting('open-pipe-1')} 秒`, `${ENDLESS_SECONDS} 秒で終わり`], ['dropped by 60 dB', `${lasting('string-1')} s for the standard string and ${lasting('open-pipe-1')} s for the standard pipe`, `ends at ${ENDLESS_SECONDS} s`]);
+    const marks = marksPerTrip('eighth');
+    expect(marks / 2).toBe(8);
+    expectWords(rowOf('moving', 1, 1), ['[1/8] は、波が端から端まで進む時間の 8 分の 1', `${marks} 回で 1 往復`, '[1 往復] と [0.1 秒]'], ['[1/8] is an eighth of the time', `${marks} of them make one round trip`, '[0.1 s]']);
+    expect([marksPerTrip('round-trip'), sample('string-1').run.roundTrip]).toEqual([1, 432]);
+    expectWords(rowOf('moving', 1, 2), ['[1 往復め]'], ['[1st trip]']);
+    expectWords(rowOf('moving', 2, 3), ['[1x]'], ['[1x]']);
+    expectWords(rowOf('moving', 2, 4), ['[標準と違う値] の 1 つを'], ['one of the [Changed values]']);
+    expectWords(rowOf('moving', 3, 0), ['[1x] で'], ['[1x]']);
+  },
+  '音のことば': () => {
+    expectWords(rowOf('words', 0, 0), ['この 2 つの足し算'], ['the sum of these 2']);
+    // 同じ形に戻るまでの往復の数
+    const trips = (source: Source): number => Math.round(source.run.bodies[0]!.waveSpeed / source.run.bodies[0]!.fundamental / (2 * OPEN.length));
+    expect([trips(sample('open-pipe-1')), trips(sample('closed-pipe-1'))]).toEqual([1, 2]);
+    expectWords(rowOf('words', 0, 2), ['弦と開管では 1 往復、閉管では 2 往復'], ['1 round trip for a string or an open pipe, and 2 for a closed pipe']);
+    expectWords(rowOf('words', 0, 4), ['1 つの倍音だけ'], ['For one harmonic alone']);
+    expectWords(rowOf('words', 0, 5), ['両端が開いた管と、片方の端だけ'], ['A pipe open at both ends, and a pipe closed at one end']);
+    expectWords(rowOf('words', 1, 0), ['1 秒にくり返す回数'], ['in 1 second']);
+    expectWords(rowOf('words', 1, 1), ['その 2 倍、3 倍と続く周波数の成分を、2 倍音、3 倍音と', '基音は 1 倍音とも'], ['The parts at 2 times, 3 times that frequency and so on are harmonic 2, harmonic 3', 'counts as harmonic 1']);
+    expect(f.letterOf(noteOf(440))).toBe('A4');
+    expectWords(rowOf('words', 1, 2), ['A4 が 440 Hz'], ['A4 is 440 Hz']);
+    const [note, octave] = [noteOf(220), noteOf(440)];
+    expect([octave.step, octave.octave]).toEqual([note.step, note.octave + 1]);
+    expectWords(rowOf('words', 1, 3), ['周波数が 2 倍になると、1 オクターブ', '半音が 100 セント、1 オクターブが 1,200 セント'], ['Doubling the frequency raises the pitch by one octave', '100 cents make a semitone, and 1,200 cents make one octave']);
+    expectWords(rowOf('words', 1, 4), ['2 つの音が重なって', '1 秒の回数は、周波数の差と同じ'], ['Two sounds of slightly different pitch', 'in 1 second is the difference between their frequencies']);
+    expectWords(rowOf('words', 2, 0), [], ['two sounds of the same pitch']);
+    expect([10 ** (-20 / 20), 10 ** (-60 / 20)]).toEqual([1 / 10, 1 / 1000]);
+    expectWords(rowOf('words', 2, 2), ['−20 dB で 10 分の 1、−60 dB で 1,000 分の 1'], ['−20 dB is 1/10, and −60 dB is 1/1,000']);
+    expectWords(rowOf('words', 2, 3), ['基音が 60 dB 小さく'], ['to drop by 60 dB']);
+  },
+  '計算していることと、していないこと': () => {
+    expectWords(rowOf('about', 0, 0), ['2 つの波', '1 マスずつ'], ['Two waves', '1 cell at a time']);
+    expectWords(rowOf('about', 0, 1), ['1 つの計算から'], ['One calculation']);
+    expectWords(rowOf('about', 0, 2), ['長さ 1 m あたりの重さ'], ['the weight of 1 m of string']);
+    expectWords(rowOf('about', 1, 2), ['1 点を引っぱって', '一瞬で'], []);
+    expectWords(rowOf('about', 1, 6), ['1 回たたいて'], ['its left end 1 time']);
+    // 倍率。いちばん大きい所が 0.5（level.test.ts でも確かめている）
+    for (const id of ['string-1', 'closed-pipe-1'] as const) {
+      const [{ definition: { bodies: [{ type }] }, run }] = [sample(id)];
+      expect(gainOf({ type, peak: peakOf(run) }) * peakOf(run)).toBeCloseTo(1 / 2, 12);
+    }
+    expect(VOLUME.max).toBe(0);
+    expectWords(rowOf('about', 2, 0), [`[音量] ${VOLUME.max} dB で、機械が出せる上限の半分`], [`[Volume] at ${VOLUME.max} dB`, 'half of the most the device can put out']);
+    expectWords(rowOf('about', 2, 1), ['両方に使います'], ['is used for both']);
+  },
+  '出典のある値と、仮の値（GEN-05）': () => {
+    const pressure = Math.round(AIR_STIFFNESS / AIR_HEAT_RATIO);
+    expectWords(rowOf('about', 3, 0), [`比熱比 ${AIR_HEAT_RATIO}、気体定数 ${AIR_GAS_CONSTANT} J/(kg·K)、気圧 ${count(pressure)} Pa`, 'U.S. Standard Atmosphere, 1976'], [`specific heats ${AIR_HEAT_RATIO}, the gas constant ${AIR_GAS_CONSTANT} J/(kg·K) and the pressure ${count(pressure)} Pa`, 'U.S. Standard Atmosphere, 1976']);
+    expectWords(rowOf('about', 3, 1), [`開いた端 1 つにつき、管の半径の ${END_CORRECTION} 倍`, 'Levine と Schwinger（1948）', '論文の 0.6133', '2026 年'], [`${END_CORRECTION} times the radius`, 'Levine and Schwinger (1948)', 'gave 0.6133', 'a preprint of 2026']);
+    // 直径 0.4 mm、密度 7,850 kg/m³ の鋼の線（設計書 付録 A.1）
+    expect(f.fixed((Math.PI / 4) * 0.4 ** 2 * 7.85, 3)).toBe(String(STRING.density));
+    expectWords(rowOf('about', 4, 0), [`1 m あたりの重さ ${STRING.density} g（直径 0.4 mm`, `張力 ${STRING.tension} N（${f.hertz(sample('string-1').run.bodies[0]!.fundamental, 0)} に`, `高さ ${STRING.pluck.height} mm`], ['The weight of 1 m of string', `${STRING.density} g (worked out as a steel wire 0.4 mm thick)`, `${STRING.tension} N (which gives ${f.hertz(sample('string-1').run.bodies[0]!.fundamental, 0)})`, `the ${STRING.pluck.height} mm it is pulled`]);
+    expect(CLOSED.tap).toEqual(OPEN.tap);
+    expectWords(rowOf('about', 4, 1), [`長さ ${OPEN.tap.duration} ミリ秒と、頭の音圧 ${OPEN.tap.pressure} Pa`], [`lasts ${OPEN.tap.duration} ms and peaks at a pressure of ${OPEN.tap.pressure} Pa`]);
+    expect([CLOSED.decay, CLOSED.damping]).toEqual([OPEN.decay, OPEN.damping]);
+    expectWords(rowOf('about', 4, 2), [`弦の ${STRING.decay} 秒と、管の ${OPEN.decay} 秒`, `弦の ${STRING.damping} と、管の ${OPEN.damping}`], [`${STRING.decay} s for the string and ${OPEN.decay} s for the pipe`, `${STRING.damping} for the string and ${OPEN.damping} for the pipe`]);
+    // 見どころが変わらないことは、outcomes.test.ts（TST-03）で確かめている
+    expectWords(noteTextOf('about', 4), ['どれも 20% ずつ増減', '4 つの実験'], ['raised or lowered by 20%', 'the 4 experiments']);
+  },
+};
+
+/** 計算や決まりと関わらない、数の入った言い回し */
+const USUAL: Readonly<Record<Language, RegExp>> = {
+  ja: /三角|倍音|倍率|\[1 区間\]|整数倍|何倍か|もう一度|一度|一緒|一字|半径|1 つずつ/g,
+  en: /from the first screen|another experiment first|down first|one at a time|\bone you play|change one while|Press one|the louder one|the previous one|\bboth of|second press/gi,
+};
+const NUMBER: Readonly<Record<Language, RegExp>> = {
+  ja: /[0-9]|[一二三四五六七八九十半倍]/,
+  en: /[0-9]|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|half|halve|once|twice|both)\b/i,
+};
+const restOf = (language: Language, text: string, words: readonly string[]): string => words.reduce((now, word) => now.replaceAll(word, ''), text).replace(USUAL[language], '');
+
+describe('案内に書いた数（HLP-04）', () => {
+  /** 済んだ確かめ。1 つだけ選んで動かしても、最後の確かめが成り立つようにする */
+  const done = new Set<string>();
+  const run = (name: string): void => {
+    if (!done.has(name)) CHECKS[name]!();
+    done.add(name);
+  };
+  it.each(Object.keys(CHECKS))('%s は、計算と決まりから求めた値と同じ', run);
+
+  it('確かめていない数と、数の言葉が、文に残っていない', () => {
+    Object.keys(CHECKS).forEach(run);
+    for (const language of BOTH) {
+      const left = stringsOf(HELP_TEXTS[language]).flatMap(([path, text]) => {
+        const rest = restOf(language, text, told[language].filter(([whole]) => whole.includes(text)).map(([, word]) => word));
+        return NUMBER[language].test(rest) ? [`${path}: ${rest}`] : [];
+      });
+      expect(left).toEqual([]);
+    }
+  });
+});

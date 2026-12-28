@@ -1,0 +1,203 @@
+import type { HelpTexts } from './help';
+
+// 使い方の案内（英語）。形と、書く決まりは help-ja.ts と同じ。
+
+export const helpEn: HelpTexts = {
+  open: 'Help',
+  title: 'How to use Acoustic Lens',
+  close: 'Close',
+  tabList: 'Help topics',
+  tabs: { start: 'Start here', screen: 'The screen', moving: 'Moving in time', words: 'Sound terms', about: 'About the calculation' },
+  readme: 'More details (README)',
+  newTab: '(opens in a new tab)',
+  start: {
+    intro: 'Acoustic Lens lets you step the waves inside a string or a pipe forward and back, and see and hear how they set the pitch and the tone. It calculates an ideal string with no stiffness and an ideal pipe with no width, so it does not reproduce the sound of a real instrument.',
+    before: '[▶ Pluck] and [▶ Tap] make a sound. If you wear headphones, turn the volume of your device down first. You can follow these steps from the first screen. If you have already moved [Standard string], choose another experiment first.',
+    steps: [
+      ['Choose [Standard string] under [Experiment], set [Speed] to [1x], and press [▶ Pluck].', 'A tone of 220.0 Hz (A3) starts, gets quieter, and ends after 4 seconds. The swing is too fast to see, so the figure shows it in slow motion.'],
+      ['Press [▶ Pluck] again, and press [⏸ Pause] while it is sounding.', 'The sound stops, and you see the shape of the string at that moment. Press [▶ Resume] in the same place to hear the rest.'],
+      ['Press [Reset], choose [1/8] under [Section], and press [Step ▶] twice.', 'The string was pulled into a triangle. Now it splits into a wave going right and a wave going left. On the second press, the crest going left reaches the left end and comes back as a trough.'],
+      ['Press [Step ▶] 5 more times.', 'This time the crest going right reaches the right end and comes back as a trough. The ends of the string cannot move, so at both ends a crest returns as a trough, and a trough as a crest.'],
+      ['Press [1st trip] under [Go to].', 'The waves have made one round trip, and the string is back in its triangle. Only 4.55 ms have passed. This happens 220.0 times a second, and that makes a tone of 220.0 Hz.'],
+      ['Press [◀ Step Back], then [Step ▶].', 'You go back one mark, and then arrive at the same triangle. Every value is the same, even after going back.'],
+      ['Choose [Open & closed pipes] under [Experiment], and compare [♪ Before] and [♪ After].', '“Before” is a pipe open at both ends, at 440.0 Hz. “After” is a pipe with its left end closed, at 220.0 Hz. They are equally long, yet “after” sounds one octave lower.'],
+      ['Press [♪ Before], then [Reset], and press [Step ▶] 4 times.', 'The tap has just ended, and [What is happening] says “Count from here”. Remember the shape of the pressure curve at the bottom of [String/pipe]. Press 16 more times, and the shape comes back, a little smaller and rounder.'],
+      ['Press [♪ After], then [Reset], press [Step ▶] 4 times, and count from there in the same way.', 'After 16 presses, the shape has its sign reversed. The first shape comes back at press 32. At the closed end, the wave returns without changing its sign. It takes twice as long to repeat, so the tone is one octave lower.'],
+      ['Choose [Harmonics] above the figure, and [Before and after] in the values panel.', 'In the closed pipe, even harmonics such as 2, 4 and 6 are [about 0], while odd harmonics such as 1, 3 and 5 remain. In the open pipe, both kinds sound. This is why the two pipes differ in tone.'],
+      ['Choose [Standard string] under [Experiment], move [Length] to 0.325 m, and press [▶ Pluck].', 'Half the length gives twice the frequency: 440.0 Hz (A4), one octave higher. Press [Restore] under [Changed values] to put the length back.'],
+    ],
+    experiments: {
+      heading: 'What to look for in the 4 experiments',
+      rows: [
+        ['[Standard string]', 'A string 0.65 m long is pulled at a point 23% from the left end, and let go.', 'Look for: the triangle splits into 2 waves, and is a triangle again after one round trip. Harmonics 1–12 all sound.'],
+        ['[Open & closed pipes]', 'The left end of a pipe 0.39 m long is tapped. “Before” is open at both ends, and “after” has only its left end closed.', 'Look for: closing the end lowers the tone by one octave and takes away the even harmonics. With [End correction] on in both pipes, the difference shrinks to 1,173 cents, because the correction lengthens 2 ends of the open pipe but only 1 of the closed pipe.'],
+        ['[Where you pluck]', 'The same string is plucked near the end (10%) “before”, and in the middle (50%) “after”.', 'Look for: plucked in the middle, the string has no even harmonics and sounds soft. Plucked near the end, it has stronger high harmonics and sounds bright. The [Spectral centroid], a guide to brightness, is 687 Hz “before” and 347 Hz “after”. “Before” lacks only harmonic 10, because the string is plucked at a node of harmonic 10.'],
+        ['[Beats]', 'Two strings at 440.0 Hz and 443.0 Hz are plucked together.', 'Look for: the sound gets louder and quieter 3 times a second. Set the length of [Waveform] to [1 second] to see it too. Change [Tension 2] under [Rebuild], and the beats get faster or slower.'],
+      ],
+      note: 'When you choose an experiment, it is stopped at the start of the sound. If it has a “before” and an “after”, you see “after”.',
+    },
+    notes: [
+      'The sound and the motion do not stop while this help is open. Close it, try something, and open it again to read on from the same place.',
+      'On a narrow screen, press [More controls] to find [Reset], [Section], [Speed], [Go to] and [Time].',
+      'If your device is set to reduce motion, the swinging shape at [1x] and the movement during [Step ▶] are not shown.',
+    ],
+  },
+  screen: [
+    {
+      heading: 'Explanation and figures',
+      rows: [
+        ['[What is happening]', 'Puts what is going on now into words, using the calculated values. With [Step ▶], it tells you at which end a wave bounced, and how. At [1x], it tells you the pitch, and why some harmonics are weak.'],
+        ['[String/pipe]', 'A string is drawn as its shape. A pipe is drawn as a cross-section, with the pressure curve below it. The orange line is [Going →], the dotted teal line is [← Returning], and the white line is their [Sum].', 'In the cross-section, red is high pressure, blue is low, and the dots move as the air moves. The side blocked by a thick upright line is a [closed end]. The side with nothing drawn is an [open end].'],
+        ['[Overlay harmonic]', 'Choose from harmonics 1–5 to lay the shape of that harmonic over [String/pipe] as a dashed line. A filled circle is a [node], and a hollow circle is an [antinode].'],
+        ['[Waveform]', 'The shape of the sound you hear. [3 periods] shows the shape of each swing. [1 second] shows how the sound fades, and the beats.'],
+        ['[Harmonics]', 'Bars show the levels of harmonics 1–12, with the largest as 0 dB. A harmonic below −50 dB has no bar, and is marked [about 0].'],
+      ],
+      note: 'Choose one figure to see large. The other two are shown small (not on a narrow screen). The swing of the string and the moves of the air are tiny, so they are drawn larger. Below the figure you can read how many times larger. While it moves at [1x], shapes from the last period are shown in turn, so that they look like 1 swing a second. That is not the real speed.',
+    },
+    {
+      heading: 'Values',
+      rows: [
+        ['[Changed values]', 'Lists everything that differs from the standard string or pipe. [Restore] puts them back to standard one at a time.'],
+        ['[Readings]', '[Fundamental], [Note (A4=440 Hz)], [Wave speed], [Wavelength], [Spectral centroid] and [Energy left], at the same moment as the figures. With 2 strings, the note is replaced by how the two pitches differ, such as [Beats per second].'],
+        ['[Values]', 'The energy left, as the share of each harmonic. It also gives the frequencies and the sound scale. For an open pipe, it gives the [Flow through the pipe] too.'],
+        ['[Rebuild]', 'Changes the kind of string or pipe, and its length, tension, plucking point, temperature, radius and decay time. The range you can enter is shown beside each value.'],
+        ['[Before and after]', 'Puts the pitch, wavelength, centroid and harmonics before and after a change side by side, at the same moment.'],
+      ],
+    },
+  ],
+  moving: [
+    {
+      heading: 'Sounding and stopping',
+      rows: [
+        ['[▶ Pluck] and [▶ Tap]', 'Move from the start of the sound. A string has [▶ Pluck], and a pipe has [▶ Tap]. Pressing it while it moves starts over.'],
+        ['[⏸ Pause] and [▶ Resume]', 'Stop, and go on from the time shown now. They take turns in the same place.'],
+        ['[Speed]', '[1x] is the real speed, and it makes a sound. [1/200x] and [1/1000x] let your eyes follow the waves, and are silent.'],
+        ['[Volume] and [Mute]', 'The volume is −12 dB when the page opens. A louder setting is not remembered, so that the next visit does not start with a sudden loud sound.'],
+        ['The end of the sound', 'The sound ends when the fundamental has dropped by 60 dB. That takes 4 s for the standard string and 0.5 s for the standard pipe. With [No decay], it ends at 10 s.'],
+      ],
+    },
+    {
+      heading: 'Going forward and back',
+      rows: [
+        ['[Step ▶] and [◀ Step Back]', 'Go on to the next mark of the length chosen under [Section], or back to the previous one. After going back, every value is the same as before.'],
+        ['[Section]', '[1/8] is an eighth of the time a wave takes from end to end. 16 of them make one round trip. You can also choose [Round trip] or [0.1 s].'],
+        ['[Go to]', 'Moves to [Start], [1st trip] or [End] without showing what is in between.'],
+        ['[Time]', 'The slider moves to any time up to the end of the sound. The arrow keys move it by the smallest step.'],
+        ['[Reset]', 'Goes back to the start of the sound and stops. Values you have changed stay as they are.'],
+      ],
+    },
+    {
+      heading: 'Rebuilding and comparing',
+      rows: [
+        ['[Length], [Plucked at] and [Left end]', 'These are among the controls. [Plucked at] is there for a string, and [Left end] for a pipe. If you change one while it sounds, it plays again from the start when you finish.'],
+        ['[Rebuild]', 'Changes the other values. Enter a number and press [Set]. It goes back to the start of the sound with that value.'],
+        ['Before and after', 'When you change a value, what you had becomes “before”, and what you made becomes “after”. While you keep changing the same value, “before” stays what it was when you began.'],
+        ['[♪ Before] and [♪ After]', 'Play each from the start at [1x]. Between strings, or between pipes, you also hear the difference in loudness as it is. The figures and values switch to the one you play.'],
+        ['[Restore]', 'Puts one of the [Changed values] back to standard. For a closed pipe, restoring [Left end] makes it an open pipe.'],
+      ],
+    },
+    {
+      heading: 'When you hear nothing',
+      rows: [
+        ['This screen', 'Check that [Speed] is [1x], that [Mute] is not pressed, and that [Volume] is not too low. If the page cannot make a sound, the reason appears beside [Volume].'],
+        ['Your device', 'Check the volume of the computer or phone. An iPhone may make no sound in silent mode.'],
+        ['Headphones', 'If you use wireless headphones or speakers, check which device they are connected to.'],
+        ['After switching to another tab or app', 'The sound and the motion stop. Come back and press [▶ Resume] to hear the rest.'],
+      ],
+      note: 'Sound reaches wireless headphones late, so the time where you press [⏸ Pause] may differ from what you heard. Even if your device cannot make a sound, the figures, values and explanation work in the same way.',
+    },
+    {
+      heading: 'Showing it to someone',
+      rows: [['[Copy URL]', 'Copies a URL that opens the string or pipe you see, at the same time. On a narrow screen, it is the button with a chain. The “before” string or pipe, the chosen figure and the length of [Section] are the same too. The language, [Speed] and [Volume] stay as the other person has set them. Opening it does not make a sound.']],
+    },
+    {
+      heading: 'What is lost on reload',
+      rows: [
+        ['After a reload', 'If you close or reload the page, it goes back to the start of [Standard string]. If you opened a shared URL and have not chosen an experiment or changed a value since, it goes back to the time in that URL. To keep something, make a URL with [Copy URL].'],
+        ['Kept without a URL', 'English or Japanese. It is remembered if your browser allows it.'],
+      ],
+    },
+  ],
+  words: [
+    {
+      heading: 'Waves and ends',
+      rows: [
+        ['Going wave, returning wave', 'A wave moving right, and a wave moving left. The shape you see is always the sum of these 2.'],
+        ['Reflection', 'A wave turning back at an end. At a fixed end of a string and at an open end of a pipe, it returns with its sign reversed. At a closed end of a pipe, the pressure returns with the same sign.'],
+        ['Round trip, period', 'A round trip is a wave going from end to end and back. A period is the time until the shape repeats: 1 round trip for a string or an open pipe, and 2 for a closed pipe.'],
+        ['Standing wave', 'A going wave and a returning wave added together, which seems to swing in place without moving along.'],
+        ['Node, antinode', 'For one harmonic alone, the places that do not move, and the places that move the most.'],
+        ['Open pipe, closed pipe', 'A pipe open at both ends, and a pipe closed at one end. Here, it is the left end that is closed.'],
+        ['Pressure', 'The change that sound makes in the pressure of the air, measured from the usual pressure.'],
+      ],
+    },
+    {
+      heading: 'Pitch',
+      rows: [
+        ['Frequency (Hz)', 'How many times something repeats in 1 second. The more often, the higher the sound.'],
+        ['Fundamental, harmonics', 'The lowest part of a sound is the fundamental. The parts at 2 times, 3 times that frequency and so on are harmonic 2, harmonic 3 and so on. The fundamental also counts as harmonic 1.'],
+        ['Note names', 'A is the name of a note, and the number tells you which octave it is in. A4 is 440 Hz.'],
+        ['Octave, cent', 'Doubling the frequency raises the pitch by one octave. A cent is a small unit of pitch: 100 cents make a semitone, and 1,200 cents make one octave.'],
+        ['Beats', 'Two sounds of slightly different pitch get louder and quieter together. The number of beats in 1 second is the difference between their frequencies.'],
+        ['End correction', 'At an open end, a wave goes a little way out of the pipe before it turns back. The pipe therefore sounds as if it were longer than it is.'],
+      ],
+    },
+    {
+      heading: 'Tone and loudness',
+      rows: [
+        ['Tone', 'What makes two sounds of the same pitch seem different. It depends on which harmonics are mixed in, and how strongly.'],
+        ['Spectral centroid', 'The average frequency of the harmonics, weighted by their strength. The higher it is, the brighter the sound.'],
+        ['dB (decibel)', 'A way to write ratios of size. −20 dB is 1/10, and −60 dB is 1/1,000.'],
+        ['Decay time', 'How many seconds the fundamental takes to drop by 60 dB. Higher harmonics fade faster.'],
+        ['The sound you hear', 'For a string, it is the changing force on the left end. For a pipe, it is the sound that comes out of the open right end.'],
+      ],
+    },
+  ],
+  about: [
+    {
+      heading: 'What is calculated',
+      rows: [
+        ['Two waves', 'The string or pipe is divided into small cells. The going wave and the returning wave move 1 cell at a time, and turn back at the ends. The pitch and the harmonics come out of this.'],
+        ['One calculation for everything', 'The figures, the values and the sound you hear all come from the same waves. No separately made sounds are used.'],
+        ['Wave speed', 'For a string, it comes from the tension and the weight of 1 m of string. For a pipe, it comes from the temperature.'],
+        ['Decay', 'As the waves move, they are made a little smaller and rounder each time. This is why higher parts fade faster.'],
+      ],
+      note: 'The state at any time is worked out directly from the start of the sound. Whatever order you move in, the values at the same time are the same.',
+    },
+    {
+      heading: 'What is not calculated',
+      rows: [
+        ['Stiffness and thickness of the string', 'Stiffness makes the high harmonics of a real string a little higher than whole multiples. Here, they are exact multiples.'],
+        ['The body and the room', 'You hear a real string through the body of the instrument. Here, neither the body nor the echo of the room is calculated.'],
+        ['The width of a finger or nail', 'The string is pulled at a single point and let go in an instant.'],
+        ['Stretching, and the direction of the swing', 'The rise in tension during a large swing is not included, nor is the difference between swinging up and down and swinging sideways.'],
+        ['Where the sound is lost', 'What leaves through the ends of the string or the open ends of the pipe is treated as if it were lost evenly along the whole length.'],
+        ['Details at the ends of a pipe', 'The end correction changing for higher sounds, the effect of open ends on each other, and the sound from the left end are not included.'],
+        ['Blowing', 'A pipe is sounded by tapping its left end 1 time. The sound of blowing into it is not calculated.'],
+      ],
+    },
+    {
+      heading: 'How loudness is set',
+      rows: [
+        ['Sound scale', 'It is chosen so that, with [Volume] at 0 dB, the highest peak of the calculated sound is half of the most the device can put out. You can see it under [Values].'],
+        ['Before and after', 'Between strings, or between pipes, the scale set by the louder one is used for both, so you can compare how loud they are. For a string and a pipe it is set separately, so their loudness cannot be compared.'],
+      ],
+    },
+    {
+      heading: 'Values with a source',
+      rows: [
+        ['Air', 'The ratio of specific heats 1.4, the gas constant 287.053 J/(kg·K) and the pressure 101,325 Pa are the values for dry air in U.S. Standard Atmosphere, 1976.'],
+        ['End correction', 'For each open end, 0.6127 times the radius of the pipe. This is the theoretical value of Levine and Schwinger (1948). Their paper gave 0.6133, and it is corrected here as pointed out in a preprint of 2026.'],
+      ],
+    },
+    {
+      heading: 'Placeholder values',
+      rows: [
+        ['String', 'The weight of 1 m of string, 0.986 g (worked out as a steel wire 0.4 mm thick), the standard tension of 80.65 N (which gives 220 Hz), and the 3 mm it is pulled.'],
+        ['Pipe', 'The tap, which lasts 0.5 ms and peaks at a pressure of 100 Pa.'],
+        ['Decay', 'The standard 4 s for the string and 0.5 s for the pipe. How much faster the higher parts fade: 0.06 for the string and 0.1 for the pipe.'],
+      ],
+      note: 'Placeholder values were chosen only to be of the right size. They were not measured on real things. When each of them was raised or lowered by 20%, what to look for in the 4 experiments did not change.',
+    },
+  ],
+};

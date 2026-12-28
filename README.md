@@ -2,49 +2,73 @@
 
 **See and hear every wave.** — [日本語](README.ja.md)
 
-Acoustic Lens will be a browser teaching tool for the sound of strings and pipes. You step the waves forward and back a little at a time, and see and hear how the pitch and the tone come about. It is a sibling of [Z80 Lens](https://github.com/rex0220/z80-lens), which steps through a Z80 CPU one instruction at a time, [Watch Lens](https://github.com/rex0220/watch-lens), which steps through a mechanical watch one beat at a time, and [Engine Lens](https://github.com/rex0220/engine-lens), which steps through a gasoline engine.
+Acoustic Lens is a teaching tool for the sound of strings and pipes that runs in your browser. Step the waves inside them forward and back, and see and hear how they set the pitch and the tone. It is a sibling of [Z80 Lens](https://github.com/rex0220/z80-lens), which steps through a Z80 CPU one instruction at a time, [Watch Lens](https://github.com/rex0220/watch-lens), which steps through a mechanical watch one beat at a time, [Engine Lens](https://github.com/rex0220/engine-lens), which steps through an engine by crank angle, and [Reactor Lens](https://github.com/rex0220/reactor-lens), which steps through a nuclear reactor.
 
-> **Work in progress.** Only the calculation engine is finished. There is no page to open and nothing to listen to yet. The screen and the sound come next.
+> **It makes sound. If you wear headphones, turn the volume of your device down first.** It stays silent until you press a button. If your device cannot make a sound, the figures, numbers and text show you the same things.
 
-## What the engine does
+**Try it:** <https://rex0220.github.io/acoustic-lens/>
 
-- **Two waves.** It moves one wave to the right and one to the left, and turns them back at the ends. The pitch and the harmonics are not set by hand. They come out of the reflections.
-- **Strings and pipes.** It handles one string, two strings, or a pipe with one closed end or two open ends. You can change the length, the tension, where the string is plucked, the temperature, the end correction and more.
-- **Forward and back.** It works out the state at any moment directly from the start. When you go back, every value is exactly as it was.
-- **One calculation for everything.** The shape, the pressure, the harmonics, the energy and the sound at 48 kHz all come from the same waves.
+![The standard string 0.57 ms after it was plucked: on the left, the string and the two waves that make it, with a trough that has just bounced off the left end; on the right, an explanation that a wave returns upside down at a fixed end, the waveform, bars for the harmonics, and the readings](docs/images/bounce-en.png)
+
+## What you can do
+
+- **Listen.** `▶ Pluck` (or `▶ Tap` for a pipe) plays the sound at its real speed. The swing is too fast to see, so it is shown in slow motion.
+- **Go forward and back.** `Step ▶` goes on to the next mark of the length you choose (1/8, round trip or 0.1 s), and `◀ Step Back` returns, with every value exactly as it was. 1/8 is an eighth of the time a wave takes from end to end. At `1/200x` and `1/1000x`, your eyes can follow the waves.
+- **Read what happened.** A short text built from the calculated values tells you at which end a wave bounced and how, why the pitch is what it is, and why the weak harmonics are weak.
+- **Compare three figures.** The waves inside the string or pipe, the waveform and the bars for the harmonics always show the same moment. You can also lay the shape of a single harmonic, with its nodes and antinodes, over the figure.
+- **Rebuild and compare.** Change the length, the tension, where you pluck, whether an end of the pipe is open or closed, the temperature, the radius, the end correction or the decay time, and see the values before and after side by side, at the same moment. `♪ Before` and `♪ After` let you compare by ear. Values that differ from the standard are always listed, and you can restore them one by one.
+- **Share a moment.** `Copy URL` makes a link that opens the same string or pipe at the same time, in the same view.
+- **Read the guide.** `?` in the top right opens a guide with first steps, an explanation of the screen, sound terms and what is calculated. The sound and the motion go on while you read.
+
+The interface is in English and Japanese.
 
 ## Four experiments
 
-These results were measured from the calculated sound and waves.
-
-| Experiment | What happens |
+| Experiment | What to look for |
 |---|---|
-| Standard string | A 0.65 m string at 220 Hz, plucked 23% of the way along. The triangle splits into two waves, and after one round trip the string is almost back in its first shape. Harmonics 1 to 12 all sound |
-| Open pipe and closed pipe | At the same length, closing one end lowers the pitch by an octave, and the even harmonics disappear. With the end correction (10 mm radius), the difference shrinks to 1173 cents |
-| Where you pluck | At the middle, the even harmonics are missing and the tone is soft. Near the end (10%), high harmonics are stronger and the tone is bright |
-| Beats | Two strings at 440 Hz and 443 Hz get louder and quieter three times a second |
+| Standard string | A 0.65 m string at 220.0 Hz is plucked 23% of the way from the left end. The triangle splits into 2 waves, and is a triangle again after one round trip. Harmonics 1–12 all sound |
+| Open & closed pipes | At the same length, closing the left end lowers the tone by one octave and takes away the even harmonics. With the end correction on in both pipes, the difference shrinks to 1,173 cents |
+| Where you pluck | Plucked in the middle, the string has no even harmonics and sounds soft. Plucked near the end (10%), it has stronger high harmonics and sounds bright |
+| Beats | Two strings at 440.0 Hz and 443.0 Hz get louder and quieter 3 times a second |
+
+![The experiment with open and closed pipes: on the left, bars for the harmonics of the closed pipe, where the odd ones remain and the even ones have no bar and are marked about 0; on the right, an explanation, the cross-section of the pipe, the waveform, and a table comparing the open pipe at 440.0 Hz with the closed pipe at 220.0 Hz](docs/images/harmonics-en.png)
 
 ## What is real and what is not
 
-- Everything is calculated from the speed of the waves and the way they reflect at the ends.
-- The weight of the string, how fast the sound dies away, and the shape of the tap that starts the pipe are **placeholders** of a realistic order of magnitude. They do not reproduce a real instrument.
-- The stiffness of the string, the body of the instrument, the room, and the width of the finger are not calculated.
-- A pipe is tapped once. Blowing into it is planned for a later version.
+- The motion, the numbers and the sound all come from one and the same calculation. It moves a going wave and a returning wave, and turns them back at the ends. No separately made sounds are used.
+- The string has no stiffness and the pipe has no width. They are ideal ones, and do not reproduce the sound of a real instrument.
+- The weight of the string, how fast the sound fades, and the shape of the tap on the pipe are **placeholder values** of the right size. For the list of placeholder values, press `?` and open “About the calculation”.
+- The stiffness and stretching of the string, the difference between swinging up and down and swinging sideways, and the width of the finger are not calculated. In a real string, stiffness makes the high harmonics a little higher than whole multiples.
+- The body of the instrument and the echo of the room are not calculated.
+- The sound that leaves through the ends of the string or the open ends of the pipe is treated as if it were lost evenly along the whole length.
+- A pipe is sounded by tapping its left end 1 time. The sound of blowing into it is not calculated.
+- While it moves at 1x, the figure shows shapes from the last period in turn, so that they look like a slow swing. That is not the real speed. The swing of the string and the moves of the air are drawn larger, and below the figure you can read how many times larger.
 
-So far, the sound has been checked only as numbers, not by ear.
+Everything runs in your browser. Neither the sound nor the settings are sent to a server. Only your choice of language is remembered by the browser. It has been checked in Chrome on macOS.
+
+## Sources of the values
+
+| Values | Source |
+|---|---|
+| The ratio of specific heats, the gas constant and the pressure of air | The values for dry air in [U.S. Standard Atmosphere, 1976](https://ntrs.nasa.gov/citations/19770009539) (NASA-TM-X-74335) |
+| The end correction | The theoretical value of [Levine and Schwinger (1948)](https://link.aps.org/doi/10.1103/PhysRev.73.383). Their paper gave 0.6133, and it is corrected to 0.6127 as pointed out in [a preprint of 2026](https://arxiv.org/abs/2612.01816) |
+
+Every value and the full list of placeholder values are in appendix A.1 of [docs/architecture.md](docs/architecture.md) (in Japanese).
 
 ## Development
 
-You need Node.js 22.12 or later (except 23 and 25).
+You need Node.js 22.12 or later, except 23 and 25.
 
 ```sh
 npm install
+npm run dev        # development server
 npm run typecheck
 npm run lint
 npm test
+npm run build
 ```
 
-The engine in `src/engine/` is TypeScript that does not use the DOM or Web Audio. Strings and pipes are defined in JSON ([`src/samples/`](src/samples/)).
+The calculation in `src/engine/` is TypeScript that uses neither the DOM nor Web Audio, and it also runs in Node.js. Strings and pipes are defined in JSON ([`src/samples/`](src/samples/)).
 
 ```ts
 import { createRun, harmonicsOf, nextMark, parseInstrument, renderSound, shapeOf, stateAt } from './src/engine';
@@ -63,8 +87,8 @@ if (result.ok) {
 renderSound(run, 0, 48_000); // the first second of sound
 ```
 
-The [requirements](docs/requirements.md) and the [design](docs/architecture.md) are written in Japanese.
+The [requirements](docs/requirements.md) and the [design](docs/architecture.md) are both in Japanese.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The licenses of the bundled libraries are on the site ([React](https://rex0220.github.io/acoustic-lens/third-party-licenses.md), [Tailwind CSS](https://rex0220.github.io/acoustic-lens/tailwindcss-license.txt)).

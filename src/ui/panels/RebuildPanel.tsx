@@ -45,7 +45,7 @@ function NumberField({ name, player, act, drafts, text, children }: RebuildPanel
         aria-invalid={wrong !== null}
         aria-describedby={`${id}-range`}
         onChange={({ target }) => drafts.write(name, target.value)}
-        className={`w-16 rounded border bg-raised px-1 text-right font-mono leading-5 tabular-nums ${wrong ? 'border-error' : 'border-line'}`}
+        className={`w-16 rounded border bg-raised px-1 text-right font-mono leading-5 tabular-nums ${wrong ? 'border-changed' : 'border-line'}`}
       />
       <span className="min-w-5 text-muted">{text.settings.units[name]}</span>
       <Button isSubmit isSmall disabled={reason !== undefined} note={reason} name={t.applyName(settingName(name, kindOf(definition), text))}>

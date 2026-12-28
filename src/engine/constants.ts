@@ -2,7 +2,7 @@
 
 /**
  * 乾いた空気の比熱比と気体定数（J/(kg·K)）。管の中の音の速さ `√(γ·R·T)` に使う。
- * U.S. Standard Atmosphere 1976 の値として知られるもの。原典の文書は、まだ確かめていない（設計書 付録 A.1）。
+ * U.S. Standard Atmosphere, 1976（NASA-TM-X-74335）の値。気体定数は、R* 8314.32 ÷ M₀ 28.9644（設計書 付録 A.1）。
  */
 export const AIR_HEAT_RATIO = 1.4;
 export const AIR_GAS_CONSTANT = 287.053;

@@ -63,7 +63,7 @@ const probe = `(async () => {
       if (note && !big && (innerWidth >= 1200 ? innerHeight >= 600 : innerWidth >= 768 && innerHeight >= 680)) { const over = document.documentElement.scrollHeight - innerHeight; if (over > 64) add('知らせの分より、高くなる ' + over, at); }
       if (note === 'manual' && box(one('.notice input')).width < 150) add('URL の欄が狭い ' + Math.round(box(one('.notice input')).width), at);
       if (note && !big && box(one('.notice')).bottom > innerHeight) add('知らせが、窓に入らない', at);
-      { const [a, ...rest] = [one('h1'), ...document.querySelectorAll('header button, header select')].map(box); if (innerWidth >= 375 && !big && rest.some((b) => b.top >= a.bottom)) add('題名の行が 2 段になる', at); }
+      { const [a, ...rest] = [one('h1'), ...document.querySelectorAll('header button, header select')].map(box); if (innerWidth >= (lang === 'ja' ? 320 : 390) && !big && rest.some((b) => b.top >= a.bottom)) add('題名の行が 2 段になる', at); }
       if (document.documentElement.scrollWidth > innerWidth) add('横にはみ出す ' + (document.documentElement.scrollWidth - innerWidth), at);
       const panels = [...document.querySelectorAll('header, .notice, .controls, .story, .figure, .minis > section, .meters-panel, .values, .changes')].filter((e) => box(e).width > 0);
       panels.forEach((a, i) => panels.slice(i + 1).forEach((b) => { if (hit(box(a), box(b))) add('欄が重なる ' + a.className.slice(0, 40) + ' / ' + b.className.slice(0, 40), at); }));

@@ -69,3 +69,29 @@ export async function hear(): Promise<void> {
   if (last?.type !== 'play') throw new Error('音を頼んでいません');
   act(() => context.tell({ type: 'started', id: last.order.id, frame: Math.round(context.currentTime * 48_000) }));
 }
+
+/** 使い方の案内。開いていなければ null */
+export const dialogOrNull = (): HTMLDialogElement | null => document.querySelector('dialog');
+export function dialog(): HTMLDialogElement {
+  const found = dialogOrNull();
+  if (found === null) throw new Error('案内が開いていません');
+  return found;
+}
+/** `?` を押す。クリックではボタンにフォーカスが移らないブラウザーと同じに、フォーカスは動かさない */
+export function openHelp(name = '使い方'): HTMLDialogElement {
+  press(name);
+  return dialog();
+}
+/** Esc。ブラウザーは cancel を出し、止められなければ閉じる */
+export function pressEscape(): void {
+  const element = dialog();
+  act(() => {
+    if (element.dispatchEvent(new Event('cancel', { cancelable: true }))) element.close();
+  });
+}
+/** 案内のほかの画面。自動で付く ID は、案内を開くと番号がずれるので、除く */
+export function background(): string {
+  const page = document.body.cloneNode(true) as HTMLElement;
+  page.querySelector('dialog')?.remove();
+  return page.innerHTML.replace(/_r_[0-9a-z]+_/g, 'id');
+}

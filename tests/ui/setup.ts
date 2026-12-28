@@ -42,6 +42,18 @@ export function frame(milliseconds = 16): void {
   });
 }
 export const isBooked = (): boolean => frames.length > 0;
+/** 時刻を 0 に戻す。1 つのテストの中で、同じ操作を 2 回行って比べるときに使う */
+export function rewind(): void {
+  clock.now = 0;
+  frames = [];
+}
+/** 本物のブラウザーは、`<dialog>` の close の出来事を、閉じた後の別の仕事として届ける。ためておき、`deliverClose` で届ける */
+const closing: HTMLDialogElement[] = [];
+export function deliverClose(): void {
+  act(() => {
+    for (const element of closing.splice(0)) element.dispatchEvent(new Event('close'));
+  });
+}
 
 // happy-dom は、`history.replaceState()` の後にも、遅れて `hashchange` を出す。本物のブラウザーは出さないので、止める。
 // テストが出すのは、ふつうの `Event`
@@ -50,8 +62,7 @@ addEventListener('hashchange', (event) => {
 });
 
 beforeEach(() => {
-  clock.now = 0;
-  frames = [];
+  rewind();
   Object.assign(settings, { isCalm: false, isCoarse: false });
   localStorage.clear();
   history.replaceState(null, '', '/');
@@ -84,10 +95,20 @@ beforeEach(() => {
       return audio.devices.maker();
     }
   });
+  vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement) {
+    if (!this.open) return;
+    this.removeAttribute('open');
+    closing.push(this);
+  });
   vi.spyOn(console, 'error');
 });
 
 afterEach(() => {
+  // 遅れて届いても、案内が開いているかも、フォーカスも変わらない
+  const now = (): readonly unknown[] => [document.querySelector('dialog'), document.activeElement];
+  const before = now();
+  deliverClose();
+  expect(now()).toEqual(before);
   cleanup();
   expect(calmWatchers.size).toBe(0);
   // React の知らせ（鍵の重なりや、誤った入れ子など）が、1 つも無い
