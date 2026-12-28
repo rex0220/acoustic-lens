@@ -4,7 +4,7 @@ import type { Text } from '../../text';
 import { fixed, hertz, joules, letterOf, metres, metresPerSecond, signed } from '../../text/format';
 import type { Player } from '../model/player';
 
-/** 計測（UI-09、5.10）。弦が 2 本なら、音名の代わりに、高さの違いを出す（P17）。波の速さと波長は、1 本目のもの */
+/** 計測（UI-09、5.10）。弦が 2 本なら、音名の代わりに、高さの違いを出す（P17・P20）。波の速さと波長は、1 本目のもの */
 export function MetersPanel({ player: { source, state }, text: { meters: t } }: { readonly player: Player; readonly text: Text }) {
   const { bodies, tapEnd } = source.run;
   const [first, second] = [bodies[0]!, bodies[1]];
@@ -16,7 +16,7 @@ export function MetersPanel({ player: { source, state }, text: { meters: t } }: 
       return [t.note, `${letterOf(note)} ${t.cents(signed(note.cents, 0))}`];
     }
     const { kind, hertz: gap } = gapOf(first.fundamental, second.fundamental);
-    return [t.gaps[kind], kind === 'same' ? t.same : kind === 'beat' ? t.beats(fixed(gap, 1)) : hertz(gap)];
+    return [t.gaps[kind], kind === 'same' || kind === 'near' ? t[kind] : kind === 'beat' ? t.beats(fixed(gap, 1)) : hertz(gap)];
   };
   const rows: readonly (readonly [label: string, value: string])[] = [
     [t.fundamental, second === undefined ? hertz(first.fundamental) : `${fixed(first.fundamental, 1)}/${hertz(second.fundamental)}`],

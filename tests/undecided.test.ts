@@ -71,7 +71,7 @@ describe('スライダーを動かしている間（UI-12、5.11）', () => {
       expect(after(() => player.advance())).toEqual([]);
       expect(player.isGoing).toBe(isMoving(scene));
       clock.now += 1;
-      const decided = after(() => (isHeld ? player.settle() : player.advance()));
+      const decided = after(() => (isHeld ? player.settle('length') : player.advance()));
       const shouldPlay = isMoving(scene) && player.speed === 1;
       expect(decided).toEqual(shouldPlay ? ['play 0'] : []);
       expect([player.motion, player.state.tick, isPlaying(), player.isBusy]).toEqual([isMoving(scene) ? 'move' : 'still', 0, shouldPlay, isMoving(scene)]);
@@ -106,7 +106,7 @@ describe('スライダーを動かしている間（UI-12、5.11）', () => {
     player.begin();
     player.adjust('length', 0.6, true);
     player.adjust('length', 0.65, true);
-    player.settle();
+    player.settle('length');
     expect([player.pair.before, player.pair.after, player.motion, calls]).toEqual([null, STRING, 'move', ['play 0', 'stop', 'play 0']]);
   });
   it('別のスライダーを動かすと、先に前のものを決める。動いていたことは、覚えておく。音は鳴らさない', () => {
@@ -115,18 +115,33 @@ describe('スライダーを動かしている間（UI-12、5.11）', () => {
     player.adjust('length', 0.6, false);
     player.adjust('at', 40, false);
     expect([settingsOf(player.pair.before!.definition).length, settings(player), player.isGoing, calls]).toEqual([0.6, { length: 0.6, tension: 80.65, at: 40, decay: 4 }, true, ['play 0', 'stop']]);
-    player.settle();
+    player.settle('at');
     expect(calls).toEqual(['play 0', 'stop', 'play 0']);
+  });
+  it('指 2 本で 2 つのスライダーを押さえ、先に動かしたほうを離しても、後のほうは決まらない（1C-05）', () => {
+    for (const [first, second] of [['length', 'at'], ['at', 'length']] as const) {
+      const { player, calls, pass, after } = studio();
+      const VALUES = { length: 0.6, at: 40 };
+      player.begin();
+      player.adjust(first, VALUES[first], true);
+      player.adjust(second, VALUES[second], true);
+      expect(after(() => player.settle(first))).toEqual([]);
+      pass(5000);
+      expect([calls, player.motion, player.isGoing, settings(player)]).toEqual([[], 'still', true, { length: 0.6, tension: 80.65, at: 40, decay: 4 }]);
+      expect(player.pair.last).toBe(second);
+      expect(after(() => player.settle(second))).toEqual(['play 0']);
+      expect(after(() => player.settle(second))).toEqual([]);
+    }
   });
   it('弦が 2 本なら、2 本とも変わる。「前」を見ているときに動かしても、見ていたものが「前」になる', () => {
     const { player } = studio(sourceOf(SAMPLES['beats-1'], 'beats-1'));
     player.adjust('length', 0.5, true);
-    player.settle();
+    player.settle('length');
     expect([player.source.definition.bodies.map(({ length }) => length), player.source.base]).toEqual([[0.5, 0.5], 'beats-1']);
     player.listen('before');
     const { source } = player;
     player.adjust('length', 0.8, true);
-    player.settle();
+    player.settle('length');
     expect([player.pair.before, player.pair.side, settings(player).length]).toEqual([source, 'after', 0.8]);
   });
 });
@@ -142,7 +157,7 @@ describe('決まっていないときの操作（AD-22、1R-05）', () => {
     for (const [name, operate] of Object.entries(OPERATIONS)) {
       it(`${scene}・${how} → ${name}: 待って決まった後に操作したのと同じ。音は、多くても 1 回だけ変わる`, () => {
         const [waited, stage] = [begin(), begin()];
-        waited.player.settle();
+        waited.player.settle('length');
         operate(waited.player);
         const calls = stage.after(() => operate(stage.player));
         // 動いている間の Resume は、画面では Pause になっていて、押せない。待たないときは、鳴り始めから動く。どちらも同じ所
@@ -152,7 +167,7 @@ describe('決まっていないときの操作（AD-22、1R-05）', () => {
         expect(calls).toEqual(stage.isPlaying() ? ['play 0'] : []); // 決めたときに止めてあるので、止めることは無い
         // もう決まっている。後から 0.5 秒たっても、離しても、何も起きない
         const now = whole(stage.player);
-        expect(stage.after(() => stage.player.settle())).toEqual([]);
+        expect(stage.after(() => stage.player.settle('length'))).toEqual([]);
         expect(whole(stage.player)).toEqual(now);
       });
     }
@@ -170,7 +185,7 @@ describe('決まっていないときの操作（AD-22、1R-05）', () => {
         player.advance();
         expect(whole(player).motion).toBe('still');
         clock.now += 1;
-        if (isHeld) player.settle();
+        if (isHeld) player.settle('length');
         else player.advance();
         expect([player.motion, player.isBusy]).toEqual(isMoving(scene) ? ['move', true] : ['still', false]);
       });
@@ -250,11 +265,11 @@ describe('「前の音」「後の音」（UI-14）', () => {
   it('聴き比べても、続けての変更は終わらない', () => {
     const { player } = studio();
     player.adjust('length', 0.6, true);
-    player.settle();
+    player.settle('length');
     player.listen('before');
     player.listen('after');
     player.adjust('length', 0.5, true);
-    player.settle();
+    player.settle('length');
     expect(player.pair.before).toBe(STRING);
   });
 });
@@ -297,7 +312,7 @@ describe('でたらめな順（AD-22）', () => {
             const isAt = isString && random(2) === 0;
             player.adjust(isAt ? 'at' : 'length', isAt ? 20 + random(20) : 0.5 + random(20) / 100, random(2) === 0);
           }
-          else player.settle();
+          else player.settle(random(2) === 0 ? 'at' : 'length');
         });
         expect(calls.length).toBeLessThanOrEqual(1);
         const { pair, source, state, shown, motion, speed } = player;

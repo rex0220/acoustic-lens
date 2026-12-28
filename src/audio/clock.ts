@@ -65,11 +65,14 @@ export interface PlayClock {
   read(heard: number): number;
 }
 
-/** 始めの時刻から、鳴り終わりまで。鳴り始めの知らせが届くまでは、始めの時刻のまま */
-export function createPlayClock(from: number, end: number): PlayClock {
+/**
+ * 始めの時刻から、鳴り終わりまで。鳴り始めの知らせが届くまでは、始めの時刻のまま。
+ * from は、初めに出す標本の時刻、asked は、頼んだ時刻。標本に丸めた時刻から刻みを求めると、1 つ前になることがあるので、分けて持つ（1C-02）
+ */
+export function createPlayClock(from: number, end: number, asked: number): PlayClock {
   let began: number | null = null;
-  let shown = from;
-  const read = (heard: number): number => (began === null ? from : Math.min(Math.max(from + heard - began, from), end));
+  let shown = asked;
+  const read = (heard: number): number => (began === null ? asked : Math.min(Math.max(from + heard - began, asked), end));
   return {
     begin(seconds) {
       began = seconds;

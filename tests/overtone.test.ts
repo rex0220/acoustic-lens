@@ -78,28 +78,47 @@ describe('選んだ倍音の、いまの様子（UI-05）', () => {
   });
   it('真ん中を弾くと、偶数の倍音は鳴らず、奇数は鳴る。線は引かないが、節と腹は出す（TST-02）', () => {
     expect(statesOf(MIDDLE, 0)).toEqual(['sounding', 'silent', 'sounding', 'silent', 'sounding']);
-    const [second, third] = [2, 3].map((n) => singleOf(stateOf(MIDDLE, 40), 0, n as 2 | 3)!);
+    const [second, third] = [2, 3].map((n) => singleOf(MIDDLE, stateOf(MIDDLE, 40), 0, n as 2 | 3)!);
     expect([second!.shape, second!.nodes.length, second!.antinodes.length]).toEqual([null, 3, 2]);
     expect([third!.shape === null, third!.nodes.length, third!.antinodes.length]).toEqual([false, 4, 3]);
   });
   it('閉管には、偶数の倍音が無い。奇数はある。開管には、どちらもある', () => {
     expect(statesOf(CLOSED, CLOSED.tapEnd)).toEqual(['sounding', 'absent', 'sounding', 'absent', 'sounding']);
     expect(statesOf(OPEN, OPEN.tapEnd)).toEqual(OVERTONES.map(() => 'sounding'));
-    expect([singleOf(stateOf(CLOSED, 300), 0, 2), singleOf(stateOf(CLOSED, 300), 0, 3)?.nodes.length]).toEqual([null, 2]);
+    expect([singleOf(CLOSED, stateOf(CLOSED, 300), 0, 2), singleOf(CLOSED, stateOf(CLOSED, 300), 0, 3)?.nodes.length]).toEqual([null, 2]);
   });
   it('たたき終わるまでは、「たたいている途中」。弦には、その時間が無い', () => {
     expect(statesOf(CLOSED, 0)).toEqual(['tapping', 'absent', 'tapping', 'absent', 'tapping']);
     expect([overtoneStateOf(CLOSED, stateOf(CLOSED, CLOSED.tapEnd - 1), 1), overtoneStateOf(CLOSED, stateOf(CLOSED, CLOSED.tapEnd), 1)]).toEqual(['tapping', 'sounding']);
   });
+  it('たたいている途中は、線を引かず、節と腹だけを出す。たたき終わった刻みから引く（P19）', () => {
+    for (const run of [OPEN, CLOSED, runOf(pipe({ length: 0.21 }))]) {
+      for (const n of [1, 3, 5] as const) {
+        const [during, after] = [run.tapEnd - 1, run.tapEnd].map((tick) => singleOf(run, stateOf(run, tick), 0, n)!);
+        expect([during!.shape, after!.shape === null]).toEqual([null, false]);
+        expect([during!.nodes, during!.antinodes]).toEqual([after!.nodes, after!.antinodes]);
+        expect(during!.nodes.length).toBeGreaterThan(0);
+      }
+    }
+  });
+  it('短い開管では、途中の形が、たたき終わった後の形より、ずっと大きいことがある（P19 のわけ）', () => {
+    const run = runOf(pipe({ length: 0.21 }));
+    const during = Math.max(...range(0, 200, run.tapEnd / 200).map((tick) => reachOf(harmonicShapeOf(stateOf(run, Math.floor(tick)), 0, 5)!.shape)));
+    expect(during / headOf(run, 5)).toBeGreaterThan(20);
+    // 基音は、途中でも、後より大きくならない
+    const first = Math.max(...range(0, 200, run.tapEnd / 200).map((tick) => reachOf(harmonicShapeOf(stateOf(run, Math.floor(tick)), 0, 1)!.shape)));
+    expect(first / headOf(run, 1)).toBeLessThan(1.05);
+  });
   it('描く形と、節・腹は、エンジンの値のまま', () => {
     const state = stateOf(OPEN, 700);
-    expect(singleOf(state, 0, 3)).toEqual(harmonicShapeOf(state, 0, 3));
+    expect(700).toBeGreaterThan(OPEN.tapEnd);
+    expect(singleOf(OPEN, state, 0, 3)).toEqual(harmonicShapeOf(state, 0, 3));
   });
   it('弦 2 本の片方だけで鳴っているなら、「鳴っている」。鳴っていないほうには、線を引かない', () => {
     const run = runOf(string({ pluck: { at: 50, height: 3 } }), string());
     const state = stateOf(run, 100);
     expect(overtoneStateOf(run, state, 2)).toBe('sounding');
-    expect([singleOf(state, 0, 2)!.shape === null, singleOf(state, 1, 2)!.shape === null]).toEqual([true, false]);
+    expect([singleOf(run, state, 0, 2)!.shape === null, singleOf(run, state, 1, 2)!.shape === null]).toEqual([true, false]);
   });
 });
 

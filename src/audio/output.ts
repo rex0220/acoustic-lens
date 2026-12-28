@@ -1,6 +1,6 @@
 // 音を鳴らす・止める・断られたとき（AUD-01・AUD-05・AUD-06、設計書 5.4）。ここだけが、画面の側から AudioContext に触れる。
 import { type InstrumentDefinition, type Run, SAMPLE_RATE } from '../engine';
-import { catchUp, type ClockSource, createPlayClock, endSampleOf, heardNow, type PlayClock, type Reading, sampleOf } from './clock';
+import { catchUp, type ClockSource, createPlayClock, endSampleOf, type Heard, heardNow, type PlayClock, type Reading, sampleOf } from './clock';
 import { VOLUME, volumeOf } from './level';
 import type { MakerOrder } from './maker';
 import type { Notice, PlayOrder } from './queue';
@@ -24,7 +24,7 @@ export interface Place {
   readonly seconds: number;
   readonly source: ClockSource;
 }
-/** 終わった再生。`isWhole` は、止められずに、鳴り終わりまで出したこと。lack は、足りなかった標本の数 */
+/** 出し終えた再生。聴こえ終わるのは、出口の遅れの分だけ後。`isWhole` は、止められずに、鳴り終わりまで出したこと。lack は、足りなかった標本の数 */
 export interface Report {
   readonly isWhole: boolean;
   readonly played: number;
@@ -39,9 +39,9 @@ export interface Listeners {
 export interface Output {
   /** 鳴らす。人の操作の中から呼ぶ。前の音は、短く下げてから替わる。前に断られていたら、初めからやり直す */
   play(sound: Sound): void;
-  /** 止めて、聴こえていた所を返す。鳴らしていなければ `null` */
+  /** 止めて、聴こえていた所を返す。鳴らしていないか、聴こえ終わっていれば `null` */
   stop(): Place | null;
-  /** 動いている間に見せる時刻。戻らない。鳴らしていなければ `null` */
+  /** 動いている間に見せる時刻。戻らない。鳴らしていないか、聴こえ終わっていれば `null` */
   place(): Place | null;
   setVolume(decibels: number, muted: boolean): void;
 }
@@ -117,8 +117,8 @@ export function createOutput(listeners: Listeners, devices: Devices = BROWSER): 
   /** 用意しているところか、できたもの。断られたら捨てて、次に鳴らすときに作り直す */
   let preparing: Promise<Rig> | null = null;
   let rig: Rig | null = null;
-  /** いま鳴らしている（始まるのを待っている）再生 */
-  let current: { readonly id: number; readonly clock: PlayClock; last: Reading | null } | null = null;
+  /** いま鳴らしている（始まるのを待っているか、出し終えて、聴こえ終わるのを待っている）再生。end は、鳴り終わりの時刻（秒） */
+  let current: { readonly id: number; readonly clock: PlayClock; readonly end: number; stage: 'waiting' | 'sounding' | 'spent'; last: Reading | null } | null = null;
 
   const readClock = (): Reading => {
     const now = performance.now();
@@ -126,12 +126,15 @@ export function createOutput(listeners: Listeners, devices: Devices = BROWSER): 
     const { context } = rig;
     return { heard: heardNow({ currentTime: context.currentTime, baseLatency: context.baseLatency, outputLatency: context.outputLatency, stamp: context.getOutputTimestamp?.(), now }), now };
   };
+  /** 再生の中の時刻にする。もう聴こえ終わっていれば、片付けて `null`。「終わり」の知らせは、出口の遅れの分だけ、先に届く（1C-01） */
+  function locate(playing: NonNullable<typeof current>, how: 'show' | 'read', { seconds: heard, source }: Heard): Place | null {
+    const seconds = playing.clock[how](heard);
+    if (playing.stage !== 'spent' || seconds < playing.end) return { seconds, source };
+    current = null;
+    return null;
+  }
   /** いま聴こえている所。鳴らしていなければ `null` */
-  const whereHeard = (): Place | null => {
-    if (!current) return null;
-    const { seconds, source } = catchUp(readClock(), current.last);
-    return { seconds: current.clock.read(seconds), source };
-  };
+  const whereHeard = (): Place | null => current && locate(current, 'read', catchUp(readClock(), current.last));
 
   /** 初めの `await` までは、人の操作の中で動く。AudioContext を作って動かすのは、そこで済ませる */
   async function prepare(): Promise<Rig> {
@@ -154,6 +157,7 @@ export function createOutput(listeners: Listeners, devices: Devices = BROWSER): 
         throw new Refusal('failed', error);
       });
       await Promise.all([started, loaded]);
+      if (context.state !== 'running') throw new Refusal('interrupted'); // 用意している間に止められた（1C-03）
       try {
         maker = devices.maker();
       } catch (error) {
@@ -184,10 +188,13 @@ export function createOutput(listeners: Listeners, devices: Devices = BROWSER): 
     if (notice.type === 'started') {
       if (!isCurrent) return;
       current!.clock.begin(notice.frame / SAMPLE_RATE);
+      current!.stage = 'sounding';
       listeners.onStart?.();
       return;
     }
-    if (isCurrent) current = null; // 止めた再生は、もう current でない
+    // 止めた再生は、もう current でない。出すものが無かったら、鳴り始めずに終わる
+    if (isCurrent && current!.stage === 'sounding') current!.stage = 'spent';
+    else if (isCurrent) current = null;
     listeners.onEnd?.({ isWhole: isCurrent, played: notice.played, lack: notice.lack });
   }
 
@@ -205,7 +212,7 @@ export function createOutput(listeners: Listeners, devices: Devices = BROWSER): 
       const id = ++lastId;
       const from = sampleOf(run, tick);
       const end = endSampleOf(run);
-      current = { id, clock: createPlayClock(from / SAMPLE_RATE, end / SAMPLE_RATE), last: null };
+      current = { id, clock: createPlayClock(from / SAMPLE_RATE, end / SAMPLE_RATE, tick * run.tickSeconds), end: end / SAMPLE_RATE, stage: 'waiting', last: null };
       preparing ??= prepare();
       const mine = preparing;
       mine.then(
@@ -228,8 +235,7 @@ export function createOutput(listeners: Listeners, devices: Devices = BROWSER): 
     place() {
       if (!current) return null;
       current.last = readClock();
-      const { seconds, source } = current.last.heard;
-      return { seconds: current.clock.show(seconds), source };
+      return locate(current, 'show', current.last.heard);
     },
     setVolume(decibels, muted) {
       level = volumeOf(decibels, muted);

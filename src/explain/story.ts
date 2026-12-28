@@ -29,8 +29,7 @@ export interface Bounce {
 export interface Beat {
   readonly kind: 'adding' | 'parting' | 'cancelling' | 'meeting';
   readonly offset: number;
-  /** 1 秒のうなりの回数 */
-  readonly rate: number;
+  readonly gap: Gap;
 }
 
 /** 場面。時間は秒、往復は 1 本目で数えた回数。`end` と `tenth` では、端数も入る */
@@ -57,7 +56,7 @@ export type Scene =
       readonly time: number;
       readonly trips: number;
       readonly isFading: boolean;
-      /** 音の大きさの、鳴り始めからの差（dB）。弦が 2 本で、うなりと呼べなければ `null` */
+      /** 音の大きさの、鳴り始めからの差（dB）。弦が 2 本で、うなりとも、ほぼ同じ高さとも呼べなければ `null` */
       readonly level: number | null;
       /** 残っているエネルギーの割合 */
       readonly energy: number;
@@ -67,14 +66,14 @@ export type Scene =
   | { readonly kind: 'counting'; readonly isFading: boolean; readonly bounce: Bounce | null }
   /** 管で、数え始めから `trips` 往復した所。`isFlipped` は、正負が逆か */
   | { readonly kind: 'counted'; readonly trips: number; readonly isFlipped: boolean; readonly returned: Returned; readonly bounce: Bounce | null }
-  /** 弦の往復の節目。`other` は、2 本目の 1 往復の時間 */
+  /** 弦の往復の節目。`other` は、2 本目の 1 往復の時間と、高さの違い */
   | {
       readonly kind: 'triangle';
       readonly trips: number;
       readonly returned: Returned;
       readonly tripTime: number;
       readonly fundamental: number;
-      readonly other: { readonly tripTime: number; readonly isSame: boolean } | null;
+      readonly other: { readonly tripTime: number; readonly gap: Gap } | null;
       readonly bounce: Bounce | null;
     }
   /** 管の往復の節目 */

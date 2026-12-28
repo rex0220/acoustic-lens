@@ -26,7 +26,7 @@ function ValueSlider({ name, player, act, text }: Omit<ControlPanelProps, 'stage
   const release = (): void => {
     if (!isHeld.current) return;
     isHeld.current = false;
-    act((p) => p.settle());
+    act((p) => p.settle(name));
   };
   return (
     <label className={LABEL}>

@@ -20,11 +20,12 @@ export function noteOf(frequency: number): Note {
 }
 
 /**
- * 2 本の弦の、高さの違い。`same` は同じ高さ、`beat` はうなりに聴こえる、`apart` は 2 つの音に聴こえるとみなすもの。
+ * 2 本の弦の、高さの違い。`same` はまったく同じ高さ、`near` はほぼ同じで、鳴っている間に 1 回もうなり終わらない、
+ * `beat` はうなりに聴こえる、`apart` は 2 つの音に聴こえるとみなすもの（P17・P20）。
  * hertz は、どちらが高くても正の数
  */
 export interface Gap {
-  readonly kind: 'same' | 'beat' | 'apart';
+  readonly kind: 'same' | 'near' | 'beat' | 'apart';
   readonly hertz: number;
 }
 /** これより小さい差は、書く桁で 0 になる（Hz） */
@@ -35,5 +36,5 @@ const WIDEST = 100 + 1e-6;
 export function gapOf(one: number, other: number): Gap {
   const hertz = Math.abs(other - one);
   const cents = Math.abs(1200 * Math.log2(other / one));
-  return { kind: hertz < LEAST ? 'same' : cents <= WIDEST ? 'beat' : 'apart', hertz };
+  return { kind: hertz === 0 ? 'same' : hertz < LEAST ? 'near' : cents <= WIDEST ? 'beat' : 'apart', hertz };
 }

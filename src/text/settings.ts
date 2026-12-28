@@ -26,8 +26,8 @@ export function readNumber(written: string, { min, max }: Limit): number | null 
   const value = Number(text) + 0; // -0 を 0 にそろえる
   return value >= min && value <= max ? value : null;
 }
-/** 欄に書いてよい文字の数。いまの値を書いた文字のほうが長ければ、それも書き直せるようにする */
-export const longestOf = (now: string): number => Math.max(12, now.length);
+/** 欄に書いてよい文字の数。範囲の中の数は、ふつう 22 文字までで書ける（1E-02）。いまの値を書いた文字のほうが長ければ、それも書き直せるようにする */
+export const longestOf = (now: string): number => Math.max(32, now.length);
 
 /** 値の名前。弦が 2 本なら、張力に、何本目かを付ける */
 export const settingName = (key: SettingKey, kind: Kind, { settings: t }: Text): string => (key === 'tension' && kind === 'strings' ? t.firstTension : t.names[key]);

@@ -3,7 +3,7 @@ import { type InstrumentDefinition, kindOf, LIMITS, parseInstrument } from '../s
 import { type SampleId, SAMPLES } from '../src/samples';
 import { applied, BASES, type Difference, differencesOf, isSameInstrument, KINDS, limitOf, type NumberKey, SETTING_KEYS, settingsOf, standardOf, turned } from '../src/share/settings';
 import { TEXTS } from '../src/text';
-import { readNumber, settingName, settingText, sliderText, writeNumber } from '../src/text/settings';
+import { longestOf, readNumber, settingName, settingText, sliderText, writeNumber } from '../src/text/settings';
 import { pipe, string } from './helpers';
 
 // 組み替えられる値（UI-12・UI-13、DEF-07。設計書 5.11・5.12）
@@ -39,6 +39,21 @@ describe('値の取り出しと当てはめ', () => {
   });
 });
 
+describe('弦 2 本の減り方（1D-03）', () => {
+  it('どう組み替えても、2 本で同じ。鳴り終わりの理由と、減り方の文は、これを前提にしている', () => {
+    const losses = ({ bodies }: InstrumentDefinition): unknown[] => bodies.map(({ decay, damping }) => [decay, damping]);
+    let pairs = 0;
+    for (const id of IDS) for (const first of [sample(id), ...KINDS.map((kind) => turned(sample(id), kind))]) {
+      for (const changes of [{}, { decay: 1 }, { decay: null }, { tension: 20, tension2: 150, decay: 10 }, { length: 0.2, at: 5 }]) {
+        const [one, ...others] = losses(applied(first, changes));
+        for (const other of others) expect(other).toEqual(one);
+        pairs += others.length;
+      }
+    }
+    expect(pairs).toBeGreaterThanOrEqual(5);
+  });
+});
+
 describe('値の範囲（DEF-07）', () => {
   it('画面の範囲の端は、どれも定義の検査に通り、すぐ外は通らない', () => {
     for (const id of ['string-1', 'beats-1', 'open-pipe-1', 'closed-pipe-1'] as const) {
@@ -60,7 +75,7 @@ describe('値の範囲（DEF-07）', () => {
   });
 });
 
-describe('種類の変更（UI-12）', () => {
+describe('種類の変更（UI-12・UI-13）', () => {
   it('開管と閉管の間では、ほかの値を引き継ぐ。弦と管の間では、標準から始める', () => {
     const open = applied(sample('open-pipe-1'), { length: 0.7, temperature: 5, radius: 8, correction: true, decay: null });
     const closed = turned(open, 'closed');
@@ -85,7 +100,7 @@ describe('種類の変更（UI-12）', () => {
   });
 });
 
-describe('標準と違う値（UI-13）', () => {
+describe('標準と違う値（UI-12）', () => {
   it('弦は標準の弦、管は標準の開管と比べる', () => {
     const wanted: Record<SampleId, Difference[]> = { 'string-1': [], 'open-pipe-1': [], 'closed-pipe-1': ['left'], 'pluck-end-1': ['at'], 'pluck-middle-1': ['at'], 'beats-1': ['pair', 'length', 'tension2', 'at'] };
     expect(Object.fromEntries(IDS.map((id) => [id, differencesOf(sample(id))]))).toEqual(wanted);
@@ -115,6 +130,19 @@ describe('値の書き方と読み方（5.11）', () => {
       const value = (Math.sin(i * 12.9898) * 43758.5453) % 1 * 10 ** ((i % 9) - 4);
       expect(readNumber(writeNumber(value), WIDE)).toBe(value);
     }
+  });
+  it('欄には、範囲の中の数が、切れずに入る（1E-02）', () => {
+    expect([longestOf('0.65'), longestOf('0'.repeat(40))]).toEqual([32, 40]);
+    const limits = Object.values(LIMITS).flatMap((each) => Object.values(each));
+    let longest = 0;
+    for (let i = 1; i <= 5000; i++) for (const limit of limits) {
+      const value = limit.min + (limit.max - limit.min) * Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1) ** 3;
+      const written = writeNumber(value);
+      longest = Math.max(longest, written.length);
+      expect(readNumber(written.slice(0, longestOf('1')), limit)).toBe(value);
+    }
+    expect(longest).toBeGreaterThan(17); // 前の 12 文字では、切れて別の数になる
+    expect(longest).toBeLessThanOrEqual(22);
   });
   it('全角の数字と、いろいろな負の符号を読む。数でないものと、範囲の外は読まない', () => {
     const limit = { min: -10, max: 40 };

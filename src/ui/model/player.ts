@@ -80,8 +80,8 @@ export interface Player {
   listen(side: Side): void;
   /** スライダーを動かした。`isHeld` は、指やマウスで押さえている間。離すか、押さえていなければ 0.5 秒たつまで、決めない（5.11） */
   adjust(key: SliderKey, value: number, isHeld: boolean): void;
-  /** スライダーを離した。決まっていない組み替えを、決める */
-  settle(): void;
+  /** スライダーを離した。決まっていない組み替えが、そのスライダーのものなら、決める（1C-05） */
+  settle(key: SliderKey): void;
   /** 値を 1 つ決める。範囲の中の値だけを渡す */
   set<Key extends SettingKey>(key: Key, value: Values[Key]): void;
   /** 値を 1 つ、標準に戻す */
@@ -147,13 +147,18 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
   /** 動きをやめて、いまの刻みを返す。動いていれば、止めた所。`Step` の途中なら、着く先 */
   function halt(): number {
     const was = move;
-    move = null;
+    rest();
     if (was?.kind === 'sound') return tickOf(sounder.stop());
     return was?.kind === 'clock' ? tickOf(secondsOn(was)) : state.tick;
   }
   function cut(): void {
     if (move?.kind === 'sound') sounder.stop();
+    rest();
+  }
+  /** 止まっている間は、図と時刻が、いつも同じ状態を見せる（1C-04） */
+  function rest(): void {
     move = null;
+    shown = state;
   }
   /** 音の側が `null` を返すのは、もう鳴り終わったとき */
   const tickOf = (seconds: number | null): number => (seconds === null ? source.run.end : tickAt(source.run, seconds));
@@ -176,11 +181,6 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
     land(tick, next);
   }
   const isMoving = (): boolean => move !== null && move.kind !== 'step';
-  /** `Step` の途中を見せるのを、やめる */
-  function arrive(): void {
-    move = null;
-    shown = state;
-  }
 
   /** 決まっていない組み替えを、決める。時刻は 0 で、止まったまま。返すのは、始める前に動いていたか。動かすのは、呼んだ側 */
   function conclude(): boolean {
@@ -222,7 +222,7 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
     },
     pause() {
       conclude();
-      if (move?.kind === 'step') arrive();
+      if (move?.kind === 'step') rest();
       else if (move !== null) stay(halt());
     },
     resume() {
@@ -255,7 +255,7 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
         speed = next;
         go(0);
       } else if (move === null || move.kind === 'step') {
-        arrive();
+        rest();
         speed = next;
       } else if (next !== speed) {
         const tick = halt();
@@ -289,13 +289,15 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
         draft = null;
       }
     },
-    settle,
+    settle(key) {
+      if (draft?.key === key) settle();
+    },
     set: (key, value) => change((viewed) => adjusted(viewed, { [key]: value }), key),
     restore: (key) => change((viewed) => adjusted(viewed, { [key]: standardOf(viewed.definition)[key] }), null),
     turnInto: (kind) => change((viewed) => turnedInto(viewed, kind), null),
     setCalm(next) {
       isCalm = next;
-      if (isCalm && move?.kind === 'step') arrive();
+      if (isCalm && move?.kind === 'step') rest();
     },
     silence(seconds) {
       if (move?.kind === 'sound') move = { kind: 'clock', from: seconds, since: now() };
@@ -305,7 +307,7 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
       if (move === null) return;
       if (move.kind === 'step') {
         const share = (now() - move.since) / move.time;
-        if (share >= 1) return arrive();
+        if (share >= 1) return rest();
         const middle = read(source.run, Math.round(move.from + (state.tick - move.from) * Math.max(share, 0)));
         if (middle.ok && middle.state.tick !== shown.tick) shown = middle.state;
         return;

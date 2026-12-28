@@ -67,6 +67,7 @@ export const ja = {
     numbers: { to: '〜', separator: '・' },
     /** 書く桁で 0 になる小さい割合 */
     tiny: '0.1% 未満',
+    tinyGap: '0.001 Hz 未満',
     /** 弦が 2 本のとき、何本目のことかを付ける。`of` は、文を並べる前。`on` は、文の中。`endOf` は、端の名前 */
     of: (order: string, told: string) => `${order} 本目の弦では、${told}`,
     on: (order: string, told: string) => `${order} 本目の弦では、${told}`,
@@ -76,6 +77,7 @@ export const ja = {
       title: (frequency: string, note: string) => `${frequency}、${note} の音です`,
       nearTitle: (frequency: string, note: string) => `${frequency}、${note} に近い音です`,
       sameTitle: (frequency: string) => `2 本とも ${frequency} の音です`,
+      almostTitle: (frequency: string) => `2 本とも、ほぼ ${frequency} の音です`,
       beatTitle: (count: string) => `1 秒に ${count} 回、うなる音です`,
       apartTitle: (one: string, other: string) => `${one} と ${other} の、2 つの音です`,
       /** 高さのわけ。左は、同じ形に戻るまでの時間。右は、1 秒の回数 */
@@ -91,6 +93,7 @@ export const ja = {
       beat: (one: string, other: string, count: string) => `${one} と ${other} の弦を、一緒に鳴らしています。山と山が重なると強め合い、山と谷が重なると打ち消し合うので、音は 1 秒に ${count} 回、大きくなったり小さくなったりします。`,
       each: '1 本ずつの倍音の大きさは、うなりに合わせては変わりません。',
       same: '2 本の高さが同じなので、うなりは起きません。',
+      almost: (gap: string) => `2 本の高さの差は ${gap} です。1 回のうなりに 20 秒より長くかかるので、鳴っている間には 1 回も終わりません。それでも、少しずつずれて、足した音の大きさは変わっていきます。`,
       apart: (gap: string) => `周波数の差は ${gap} です。半音より離れているので、うなりではなく、2 つの高さの音とみなします。`,
     },
     overtones: {
@@ -153,11 +156,13 @@ export const ja = {
       steady: '減らない設定なので、1 往復ごとの波の大きさも、エネルギーも変わりません。',
       energy: { string: (share: string) => `残っているエネルギーは、鳴り始めの ${share} です。`, pipe: (share: string) => `残っているエネルギーは、たたき終わりの ${share} です。` },
       beats: {
-        adding: (offset: string, count: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と山が、ほぼ重なっています。うなりは、1 秒に ${count} 回です。`,
-        parting: (offset: string, count: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と山が重なる所から、山と谷が重なる所へ、移っている途中です。うなりは、1 秒に ${count} 回です。`,
-        cancelling: (offset: string, count: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と谷が、ほぼ重なっています。1 本ずつの弦は揺れていて、足した音だけが小さくなります。うなりは、1 秒に ${count} 回です。`,
-        meeting: (offset: string, count: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と谷が重なる所から、山と山が重なる所へ、移っている途中です。うなりは、1 秒に ${count} 回です。`,
+        adding: (offset: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と山が、ほぼ重なっています。`,
+        parting: (offset: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と山が重なる所から、山と谷が重なる所へ、移っている途中です。`,
+        cancelling: (offset: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と谷が、ほぼ重なっています。1 本ずつの弦は揺れていて、足した音だけが小さくなります。`,
+        meeting: (offset: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と谷が重なる所から、山と山が重なる所へ、移っている途中です。`,
       } satisfies Record<Beat['kind'], unknown>,
+      beatRate: (count: string) => `うなりは、1 秒に ${count} 回です。`,
+      slowBeat: (gap: string) => `2 本の高さの差は ${gap} なので、ずれは、とてもゆっくり進みます。`,
     },
     /** 元の形と比べる（5.9） */
     returned: {
@@ -204,6 +209,7 @@ export const ja = {
       },
       drifting: (time: string) => `2 本目の弦は、1 往復に ${time}かかるので、1 本目とずれていきます。`,
       together: '2 本目の弦も、同じ速さで往復しています。',
+      almostTogether: '2 本目の弦も、ほぼ同じ速さで往復しています。ずれは、とてもゆっくり広がります。',
     },
     bounced: {
       titles: { left: '左の端で返りました', right: '右の端で返りました', both: '両方の端で返りました' },
@@ -291,7 +297,8 @@ export const ja = {
     failed: '計算できない',
     nothing: '—',
     note: '倍音は、それぞれの側の、いちばん大きい倍音を 0 dB とした大きさです。',
-    pairNote: '倍音は、それぞれの側の、2 本の中でいちばん大きい倍音を 0 dB とした大きさです。2 本の値は、「1 本目/2 本目」と並べます。重心と頭の大きさは、2 本を合わせた値です。',
+    /** どちらかの側の弦が 2 本なら、上の文に続ける */
+    pairNote: '弦が 2 本の側では、2 本の中でいちばん大きい倍音を 0 dB とし、値を「1 本目/2 本目」と並べます。重心と頭の大きさは、2 本を合わせた値です。',
   },
   values: {
     title: '詳しい値',
@@ -321,7 +328,7 @@ export const ja = {
     node: '節',
     antinode: '腹',
     times: (times: string) => `この倍音だけ ${times} 倍に大きく描いています。`,
-    tapping: 'まだ、たたいている途中です。',
+    tapping: 'まだ、たたいている途中です。形の線は、たたき終わってから引きます。',
     silent: (n: string) => `${n} 倍音は、鳴っていません。`,
     absent: (n: string) => `この管には、${n} 倍音はありません。`,
   },
@@ -380,8 +387,9 @@ export const ja = {
     note: '音名（A4=440 Hz）',
     cents: (cents: string) => `${cents} セント`,
     /** 弦が 2 本のとき、音名の代わりに出すもの（P17） */
-    gaps: { same: '2 本の高さ', beat: '1 秒のうなり', apart: '周波数の差' } satisfies Record<Gap['kind'], string>,
+    gaps: { same: '2 本の高さ', near: '2 本の高さ', beat: '1 秒のうなり', apart: '周波数の差' } satisfies Record<Gap['kind'], string>,
     same: '同じ高さ',
+    near: 'ほぼ同じ高さ',
     beats: (count: string) => `${count} 回`,
     speed: '波の速さ',
     wavelength: '基音の波長',

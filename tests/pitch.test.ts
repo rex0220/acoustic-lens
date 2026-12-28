@@ -19,10 +19,10 @@ describe('音名とセントのずれ（A4 = 440 Hz の平均律）', () => {
   });
 });
 
-describe('2 本の弦の高さの違い（P17）', () => {
-  it('0.05 Hz より小さければ同じ高さ、100 セントまでならうなり、離れていれば周波数の差。どちらが高くても同じ', () => {
+describe('2 本の弦の高さの違い（P17・P20）', () => {
+  it('同じ高さは、まったく同じときだけ。0.05 Hz より小さければほぼ同じ、100 セントまでならうなり、離れていれば周波数の差。どちらが高くても同じ', () => {
     const kinds = (other: number): readonly string[] => [gapOf(440, other).kind, gapOf(other, 440).kind];
-    expect([440, 440.049, 440.051, 443, 440 * 2 ** (99.9 / 1200), 440 * 2 ** (100.1 / 1200), 219.1].map(kinds)).toEqual([['same', 'same'], ['same', 'same'], ['beat', 'beat'], ['beat', 'beat'], ['beat', 'beat'], ['apart', 'apart'], ['apart', 'apart']]);
+    expect([440, 440 + 1e-12, 440.049, 440.051, 443, 440 * 2 ** (99.9 / 1200), 440 * 2 ** (100.1 / 1200), 219.1].map(kinds)).toEqual([['same', 'same'], ['near', 'near'], ['near', 'near'], ['beat', 'beat'], ['beat', 'beat'], ['beat', 'beat'], ['apart', 'apart'], ['apart', 'apart']]);
     expect([gapOf(440, 443).hertz, gapOf(443, 440).hertz]).toEqual([3, 3]);
   });
   it('張力の比を 2^(1/6) にした、ちょうど 100 セントは、うなりに入れる（1R-09）', () => {

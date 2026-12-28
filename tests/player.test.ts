@@ -362,6 +362,38 @@ describe('計算できないとき（ENG-07）', () => {
       expect([player.motion, player.hasFailed, isPlaying(), calls]).toEqual(['still', true, false, speed === 1 ? ['play 0', 'stop'] : []]);
     }
   });
+  it('Step の途中で、計算できない時刻へ移ろうとしたら、図も、着く先の時刻で止まる（1C-04）', () => {
+    const failing: typeof stateAt = (run, tick) => (tick === 999 ? { ok: false, reason: 'not-finite' } : stateAt(run, tick));
+    const { player, pass } = studio(STRING, { read: failing });
+    player.setUnit('round-trip');
+    player.step();
+    pass(150);
+    const { state } = player;
+    expect(player.shown.tick).toBeGreaterThan(0);
+    expect(player.shown.tick).toBeLessThan(state.tick);
+    player.seek(999);
+    expect([player.motion, player.state, player.shown, player.hasFailed]).toEqual(['still', state, state, true]);
+  });
+  it('どの場面のどの操作でも、止まっているなら、図と時刻は同じ状態。計算できないときも（1C-04）', () => {
+    const OPERATIONS: readonly ((player: Player) => void)[] = [
+      (p) => p.pause(), (p) => p.resume(), (p) => p.begin(), (p) => p.step(), (p) => p.stepBack(), (p) => p.jump('trip'), (p) => p.jump('end'), (p) => p.seek(999), (p) => p.seek(1500), (p) => p.setSpeed(1), (p) => p.setSpeed(1000), (p) => p.setCalm(true),
+      (p) => p.set('length', 0.4), (p) => p.adjust('length', 0.4, true), (p) => p.adjust('at', 40, true), (p) => p.settle('at'), (p) => p.open(CLOSED), (p) => p.listen('after'), (p) => p.turnInto('closed'), (p) => p.advance(),
+    ];
+    let failures = 0;
+    for (const enter of Object.values(SCENES)) for (const isBroken of [false, true]) for (const operate of OPERATIONS) {
+      let breaks = false;
+      const stage = studio(STRING, { read: (run, tick) => (breaks ? { ok: false, reason: 'not-finite' } : stateAt(run, tick)) });
+      enter(stage);
+      breaks = isBroken;
+      for (const change of [() => operate(stage.player), () => stage.pass(32), () => stage.pass(2000, 100)]) {
+        change();
+        if (stage.player.motion === 'still') expect(stage.player.shown).toBe(stage.player.state);
+        else if (stage.player.motion === 'move') expect(stage.player.shown).toBe(stage.player.state);
+        if (stage.player.hasFailed) failures += 1;
+      }
+    }
+    expect(failures).toBeGreaterThan(50);
+  });
   it('計算できない定義は、開かない', () => {
     const { player } = studio(STRING, { read: (run, tick) => (run === CLOSED.run ? { ok: false, reason: 'not-finite' } : stateAt(run, tick)) });
     player.seek(77);

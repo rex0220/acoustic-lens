@@ -81,11 +81,12 @@ function tenth({ definition, run, state }: Situation): Scene {
   const energyAt = (at: State): number => bodies.reduce((sum, _, index) => sum + energyOf(at, index).total, 0);
   const [one, other] = bodies;
   const gap = other === undefined ? null : gapOf(one!.fundamental, other.fundamental);
+  const isBeating = gap?.kind === 'near' || gap?.kind === 'beat';
   return {
     kind: 'tenth', time: state.seconds, trips: state.tick / roundTrip, isFading: isFadingIn(definition),
-    level: gap === null || gap.kind === 'beat' ? levelAt(run, state.seconds, 1 / one!.fundamental) : null,
+    level: gap === null || isBeating ? levelAt(run, state.seconds, 1 / one!.fundamental) : null,
     energy: energyAt(state) / energyAt(stateIn(run, tapEnd)),
-    beat: gap?.kind === 'beat' ? beatAt(gap.hertz, state.seconds) : null,
+    beat: isBeating ? beatAt(gap, state.seconds) : null,
   };
 }
 
@@ -118,7 +119,7 @@ function returned(situation: Situation): Scene {
   return {
     kind: 'triangle', trips, tripTime, fundamental, bounce,
     returned: returnedOf(shapeOf(stateIn(run, 0), 0).total, shapeOf(state, 0).total, { isFading: definition.bodies[0].decay !== null }),
-    other: other === undefined ? null : { tripTime: tripTimeOf(other), isSame: gapOf(fundamental, other.fundamental).kind === 'same' },
+    other: other === undefined ? null : { tripTime: tripTimeOf(other), gap: gapOf(fundamental, other.fundamental) },
   };
 }
 

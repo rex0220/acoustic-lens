@@ -1,5 +1,5 @@
 import type { Kind } from '../engine';
-import type { Bounce, Head, Overtones, Scene, Story, Voiced } from '../explain';
+import type { Beat, Bounce, Head, Overtones, Scene, Story, Voiced } from '../explain';
 import * as f from './format';
 import type { Text } from './index';
 
@@ -50,10 +50,11 @@ function overtonesText({ voices, course }: Overtones, text: Text): string {
 }
 
 function playingStory(kind: Kind, { fundamentals, note, gap: apart, tripTime, hasCorrection, overtones }: SceneOf<'playing'>, text: Text): ToldStory {
-  const { story: { playing: t, gap } } = text;
+  const { story: { playing: t, tinyGap, gap } } = text;
   const [one = '', other = ''] = fundamentals.map((value) => f.hertz(value));
   const title = (): string => {
     if (apart?.kind === 'same') return t.sameTitle(one);
+    if (apart?.kind === 'near') return t.almostTitle(one);
     if (apart?.kind === 'beat') return t.beatTitle(f.fixed(apart.hertz, 1));
     if (apart?.kind === 'apart') return t.apartTitle(one, other);
     return Math.round(note.cents) === 0 ? t.title(one, f.letterOf(note)) : t.nearTitle(one, f.letterOf(note));
@@ -63,6 +64,7 @@ function playingStory(kind: Kind, { fundamentals, note, gap: apart, tripTime, ha
     if (apart?.kind === 'beat') return [t.beat(one, other, f.fixed(apart.hertz, 1)), t.each];
     if (apart?.kind === 'apart') return [t.apart(f.hertz(apart.hertz))];
     if (apart?.kind === 'same') return [why(), t.same];
+    if (apart?.kind === 'near') return [why(), t.almost(f.smallGap(apart.hertz, tinyGap))];
     return kind === 'closed' && !hasCorrection ? [why(), t.octave] : [why()];
   };
   const ideal = isString(kind) ? t.idealString : hasCorrection ? t.corrected : t.idealPipe;
@@ -98,7 +100,7 @@ function startStory(kind: Kind, scene: SceneOf<'pulled' | 'tap'>, text: Text): T
 }
 
 function tenthStory(kind: Kind, { time, trips, isFading, level, energy, beat }: SceneOf<'tenth'>, text: Text): ToldStory {
-  const { story: { tenth: t, byFirst, tiny, gap } } = text;
+  const { story: { tenth: t, byFirst, tiny, tinyGap, gap } } = text;
   const [how, form] = [kind === 'open' || kind === 'closed' ? 'pipe' : kind, isString(kind) ? 'string' : 'pipe'] as const;
   const quieter = level === null ? null : Math.round(-level);
   const told = [
@@ -107,9 +109,11 @@ function tenthStory(kind: Kind, { time, trips, isFading, level, energy, beat }: 
     ...(quieter === null || (!isFading && beat === null) ? [] : [quieter <= 0 ? t.same : t.quieter[how](`${count(quieter)} dB`)]),
     isFading ? t.energy[form](f.share(energy, tiny)) : t.steady,
   ];
+  const beating = ({ kind: phase, offset, gap: { kind: how, hertz } }: Beat): string =>
+    [t.beats[phase](`${count(offset * 100)}%`), how === 'near' ? t.slowBeat(f.smallGap(hertz, tinyGap)) : t.beatRate(f.fixed(hertz, 1))].join(gap);
   return {
     title: beat !== null ? t.beatTitles[beat.kind] : trips < 0.95 ? t.earlyTitle : t.title(trips1(trips)),
-    paragraphs: [told.join(gap), ...(beat === null ? [] : [t.beats[beat.kind](`${count(beat.offset * 100)}%`, f.fixed(beat.rate, 1))])],
+    paragraphs: [told.join(gap), ...(beat === null ? [] : [beating(beat)])],
   };
 }
 
@@ -144,7 +148,7 @@ function triangleStory(kind: Kind, { trips, returned: { kind: how, share }, trip
   const told = [
     capital(other === null ? again : on(count(1), again)),
     t.pitch.string(f.moment(tripTime, text.time), f.fixed(fundamental, 1)),
-    ...(other === null ? [] : [other.isSame ? t.together : t.drifting(f.moment(other.tripTime, text.time))]),
+    ...(other === null ? [] : [other.gap.kind === 'same' ? t.together : other.gap.kind === 'near' ? t.almostTogether : t.drifting(f.moment(other.tripTime, text.time))]),
   ];
   const isChanged = how === 'changed';
   const title = other === null ? (isChanged ? t.placeTitle : t.title) : isChanged ? t.firstPlaceTitle : t.firstTitle;

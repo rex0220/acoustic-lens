@@ -1,4 +1,4 @@
-// ブラウザーで、値・途切れ・時計を確かめる（TST-05、AUD-05、AUD-08）。音は消してある。結果は付録 C.7
+// ブラウザーで、値・途切れ・時計を確かめる（TST-05、AUD-05、AUD-08）。音は消してある。結果は付録 C.7・B.8
 import { endSampleOf, sampleOf } from '../../../src/audio/clock';
 import { BROWSER, connect, createOutput, loadSpeaker, type Place, type Report } from '../../../src/audio/output';
 import type { Notice } from '../../../src/audio/queue';
@@ -37,6 +37,11 @@ async function live() {
   }
   { const ended = reports.length, before = starts; for (let i = 0; i < 12; i += 1) { output.play(soundOf('string')); await wait(i % 3 ? 3 : 60); } await wait(200); output.stop(); await until(() => reports.length === ended + 12, 1_000); result['12 回の弾き直し'] = { 終わり: reports.length - ended, 鳴り始めた: starts - before, 足りなかった標本: reports.slice(ended).reduce((sum, { lack }) => sum + lack, 0) }; }
   { const ended = reports.length; output.play(soundOf('closed')); await until(() => reports.length > ended, 2_000); result['閉管の鳴り終わりまで'] = reports.at(-1); }
+  // 標本を出し終えた知らせから、聴こえ終わるまで。見せる時刻が飛ばず、その間に止めた時刻も飛ばない（1C-01）
+  { const ending = async (halt: boolean) => { const ended = reports.length; output.play(soundOf('closed')); let last = { now: 0, seconds: 0 }, jump = 0; const look = () => { const place = output.place(), now = performance.now(); if (place) { if (last.now && last.seconds) jump = Math.max(jump, (place.seconds - last.seconds) * 1000 - (now - last.now)); last = { now, seconds: place.seconds }; } return place; };
+      await until(() => { look(); return reports.length > ended; }, 2_000); const told = performance.now(), left = 500 - last.seconds * 1000; if (halt) { const stopped = output.stop(), now = performance.now(); return { 残り: round(left), 止めた時刻の飛び: stopped && round((stopped.seconds - last.seconds) * 1000 - (now - last.now)) }; }
+      while (look() && performance.now() - told < 1_000) await wait(2); return { 残り: round(left), 聴こえ終わるまで: round(performance.now() - told), いちばん大きい飛び: round(jump), 終わりに見せた時刻: round(last.seconds * 1000) }; };
+    result['出し終えた後、最後まで'] = await ending(false); await wait(100); const halts: unknown[] = []; for (let i = 0; i < 4; i += 1) { halts.push(await ending(true)); await wait(60); } result['出し終えた後に、止める（4 回）'] = halts; }
   { const list: number[] = []; for (let i = 0; i < 10; i += 1) { const before = starts; output.play(soundOf('string')); await until(() => starts > before, 1_000); await wait(150 + 37 * i); const place = output.place()!, stopped = output.stop()!; list.push(round((stopped.seconds - place.seconds) * 1000)); await wait(40); } result['見せていた時刻と、止めた時刻の差（10 回）'] = list; }
   return { ...result, 断られた: troubles };
 }

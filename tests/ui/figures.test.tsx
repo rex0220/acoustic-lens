@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { gainOf } from '../../src/audio/level';
@@ -130,9 +130,12 @@ describe('波形（UI-07）', () => {
     press('1 秒');
     expect(note()).not.toContain('2 本の高さが違う');
   });
-  it('同じ高さの 2 本では、「形は変わっていきます」と書かない', () => {
+  it('同じ高さの 2 本では、「形は変わっていきます」と書かない。ほぼ同じ高さなら書く（P20）', () => {
     showAlone([string(), string()], { figure: 'wave' });
     expect(note()).not.toContain('2 本の高さが違う');
+    cleanup();
+    showAlone([string(), string({ tension: 80.66 })], { figure: 'wave' });
+    expect(note()).toContain('2 本の高さが違う');
   });
   it('「視差効果を減らす」の 1x では、3 周期の線を動かさず、薄くもしない（UI-15）', async () => {
     show();
@@ -281,8 +284,9 @@ describe('倍音 1 つだけの形（UI-05、P15）', () => {
     choose('open-closed');
     press('▶ たたく');
     await hear();
-    pass(4);
-    const { source, shown } = pipeAt(0.064);
+    pass(7); // 文は、0.2 秒ごとに書き換わる。1 回書き換わって、「途中」でなくなった後
+    const { source, shown } = pipeAt(0.112);
+    expect(slowState(source.run, shown, 0).tick).toBeGreaterThan(source.run.tapEnd);
     const wall = parts('wall')[0]!.getAttribute('d')!.match(/M([\d.]+) ([\d.]+)H([\d.]+)/)!.slice(1).map(Number);
     check(slowState(source.run, shown, 0), (wall[2]! - wall[0]!) / source.run.bodies[0]!.length, wall[1]! + Math.min(360 * 0.36, 110) / 2);
   });
@@ -306,10 +310,28 @@ describe('倍音 1 つだけの形（UI-05、P15）', () => {
     }
     press('3');
     slide('時刻', CLOSED.tapEnd - 1);
-    expect(note()).toContain('まだ、たたいている途中です。');
+    expect(note()).toMatch(/節腹 まだ、たたいている途中です。形の線は、たたき終わってから引きます。$/);
+    expect(marks()).toEqual([0, 2, 2]); // 線だけが無い（P19）
     slide('時刻', CLOSED.tapEnd);
     expect(note()).not.toContain('途中');
     expect(marks()).toEqual([1, 2, 2]);
+  });
+  it('短い開管でも、線は断面からはみ出さない。たたいている途中のどの時刻でも、線を引かない（P19）', () => {
+    const bodies = [pipe({ length: 0.21 })];
+    const { run: short } = sourceOf(instrument(bodies));
+    showAlone(bodies, { overtone: 5 });
+    const [top, bottom] = parts('wall').flatMap((each) => [...each.getAttribute('d')!.matchAll(/M[\d.]+ ([\d.]+)H/g)].map((found) => Number(found[1]))) as [number, number];
+    expect(bottom - top).toBeGreaterThan(40);
+    for (let tick = 0; tick < short.tapEnd; tick += Math.ceil(short.tapEnd / 23)) {
+      seek(tick);
+      expect(marks()[0]).toBe(0);
+    }
+    for (const tick of [short.tapEnd, ...Array.from({ length: 40 }, (_, i) => short.tapEnd + Math.round((i * short.roundTrip) / 97))]) {
+      seek(tick);
+      const heights = parts('overtone')[0]!.getAttribute('d')!.split(/[ML]/).filter(Boolean).map((point) => Number(point.split(' ')[1]));
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(top);
+      expect(Math.max(...heights)).toBeLessThanOrEqual(bottom);
+    }
   });
   it('弦が 2 本なら、両方に重ねる。1x で「視差効果を減らす」なら、線だけを省く（UI-15）', async () => {
     show();

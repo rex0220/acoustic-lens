@@ -140,7 +140,27 @@ describe('時刻と、終わり（AUD-05）', () => {
     context.tell({ type: 'started', id: 2, frame: 900 });
     context.tell({ type: 'ended', id: 2, frame: 192_901, played: 192_001, lack: 0 });
     expect(reports).toEqual([{ isWhole: false, played: 900, lack: 3 }, { isWhole: true, played: 192_001, lack: 0 }]);
-    expect(output.place()).toBeNull();
+    // 出し終えても、聴こえ終わるまでは、鳴っている（1C-01）。遅れは、まねた出口の 0.02 秒
+    context.currentTime = 192_901 / 48_000 + 0.019;
+    expect(output.place()!.seconds).toBeCloseTo(192_001 / 48_000 - 0.001, 9);
+    context.currentTime += 0.002;
+    expect([output.place(), output.stop()]).toEqual([null, null]);
+    expect(ordersTo(context.orders)).not.toContain('stop 2');
+  });
+
+  it('終わりの時刻を過ぎても、知らせが届くまでは片付けない。遅れて届いても、鳴り終わりまで出したと分かる', async () => {
+    const { output, context, reports } = await playing();
+    context.tell({ type: 'started', id: 1, frame: 0 });
+    context.currentTime = 5;
+    expect(output.place()!.seconds).toBe(192_001 / 48_000);
+    context.tell({ type: 'ended', id: 1, frame: 192_001, played: 192_001, lack: 0 });
+    expect([output.place(), reports]).toEqual([null, [{ isWhole: true, played: 192_001, lack: 0 }]]);
+  });
+
+  it('出すものが無く、鳴り始めずに終わったら、もう鳴っていない', async () => {
+    const { output, context, reports } = await playing();
+    context.tell({ type: 'ended', id: 1, frame: 480, played: 0, lack: 0 });
+    expect([output.place(), output.stop(), reports]).toEqual([null, null, [{ isWhole: true, played: 0, lack: 0 }]]);
   });
 
   it('止めた後に届いた「始まり」は、数えない', async () => {

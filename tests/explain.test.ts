@@ -135,8 +135,8 @@ describe('戻った形（UI-10、1B-02・1B-10・1R-04）', () => {
       }
     }
     const { run, sceneAt } = scenesOf(...pair());
-    expect(sceneAt('triangle', run.roundTrip).other).toEqual({ tripTime: expect.closeTo(1 / 443, 5), isSame: false });
-    expect(scenesOf(...pair({}, { tension: 80.65 })).sceneAt('triangle', run.roundTrip).other).toMatchObject({ isSame: true });
+    expect(sceneAt('triangle', run.roundTrip).other).toEqual({ tripTime: expect.closeTo(1 / 443, 5), gap: { kind: 'beat', hertz: expect.closeTo(3, 1) } });
+    expect(scenesOf(...pair({}, { tension: 80.65 })).sceneAt('triangle', run.roundTrip).other).toMatchObject({ gap: { kind: 'same', hertz: 0 } });
   });
 });
 
@@ -265,10 +265,11 @@ describe('0.1 秒ごとの場面（UI-10）', () => {
   });
 
   it('強め合いは、周波数の差と時刻で決まる。境目の両側', () => {
-    const kinds = [0, 0.12, 0.13, 0.37, 0.38, 0.5, 0.62, 0.63, 0.87, 0.88, 1].map((seconds) => beatAt(1, seconds));
+    const kinds = [0, 0.12, 0.13, 0.37, 0.38, 0.5, 0.62, 0.63, 0.87, 0.88, 1].map((seconds) => beatAt({ kind: 'beat', hertz: 1 }, seconds));
     expect(kinds.map(({ kind }) => kind)).toEqual(['adding', 'adding', 'parting', 'parting', 'cancelling', 'cancelling', 'cancelling', 'meeting', 'meeting', 'adding', 'adding']);
     kinds.forEach(({ offset }, i) => expect(offset).toBeCloseTo([0, 0.12, 0.13, 0.37, 0.38, 0.5, 0.38, 0.37, 0.13, 0.12, 0][i]!, 12));
-    expect(beatAt(3, 7.5)).toEqual({ kind: 'cancelling', offset: 0.5, rate: 3 });
+    const gap = { kind: 'beat', hertz: 3 } as const;
+    expect(beatAt(gap, 7.5)).toEqual({ kind: 'cancelling', offset: 0.5, gap });
   });
 
   it('強め合いと打ち消し合いが、実際の音の大きさと合う（真ん中を弾いた 2 本）', () => {

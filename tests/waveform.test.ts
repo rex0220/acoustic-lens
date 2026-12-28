@@ -251,6 +251,34 @@ describe('1 秒ぶん（UI-07）', () => {
     });
     expect(step).toBeCloseTo(1.348, 6);
   });
+  it('同じ時刻なら、先にどの時刻を見ていても、同じ線になる（1D-04、AD-20）', () => {
+    let count = 0;
+    for (const id of ['string-1', 'beats-1', 'open-pipe-1', 'closed-pipe-1'] as const) {
+      const [fresh, used] = [sourceOf(SAMPLES[id]).run, sourceOf(SAMPLES[id]).run];
+      const times = [0.05, 1.05, 1.1, 1.1000058, 1.2, 2.01].filter((seconds) => seconds < endOf(fresh));
+      for (const seconds of range(0, 12).map((i) => i / 3)) if (seconds < endOf(used)) fillAll(used, seconds);
+      for (const now of times) {
+        // 初めて見る定義で、この時刻だけを作る
+        const { run } = sourceOf(SAMPLES[id]);
+        for (const across of [300, 600, 1000]) {
+          const [first, second] = [run, used].map((each) => secondPath(each, fillAll(each, now), secondAt(now), now, across, y));
+          expect(first).toEqual(second);
+          count += 1;
+        }
+      }
+    }
+    expect(count).toBeGreaterThan(30);
+  });
+  it('うなりで大きくなっていく所では、右の端も、先に見ていた時刻で変わらない（1D-04）', () => {
+    const pair = (): Run => make(string({ length: 0.5, tension: 80.65, decay: null }), string({ length: 0.5, tension: 90, decay: null })).run;
+    const used = pair();
+    for (const seconds of [1.05, 1.65, 2.05]) fillAll(used, seconds);
+    // 0.1 秒の区切りのすぐ手前。端の線が見る 1 周期ぶんが、区切りを越える
+    for (const now of [1.2996, 1.5996, 1.6996, 1.7996, 1.8996]) {
+      const [first, second] = [pair(), used].map((each) => secondPath(each, fillAll(each, now), secondAt(now), now, 1000, y));
+      expect(first).toEqual(second);
+    }
+  });
   it('音の無い所も、細い線として残る。まだ作っていない所は、空ける', () => {
     const { run } = make(pipe({ decay: 0.2 }));
     const { past } = secondPath(run, fillAll(run, 0.2), secondAt(0.2), 1, 1000, y);

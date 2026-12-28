@@ -6,7 +6,7 @@ import type { Notice } from '../../src/audio/queue';
 import type { SpeakerOrder } from '../../src/audio/speaker';
 
 /** まねたブラウザー。`plan` で、断り方を決める */
-export function createBrowser(plan: { sampleRate?: number; throws?: boolean; stuck?: boolean; unloadable?: boolean } = {}) {
+export function createBrowser(plan: { sampleRate?: number; throws?: boolean; stuck?: boolean; unloadable?: boolean; loading?: () => Promise<void> } = {}) {
   const contexts: FakeContext[] = [];
   const makers: FakeMaker[] = [];
   class FakeContext {
@@ -20,7 +20,7 @@ export function createBrowser(plan: { sampleRate?: number; throws?: boolean; stu
     readonly destination = {};
     readonly orders: SpeakerOrder[] = [];
     readonly node = { port: { postMessage: (order: SpeakerOrder) => this.orders.push(order), onmessage: null as ((event: { data: Notice }) => void) | null }, connect: (next: unknown) => next, onprocessorerror: null as (() => void) | null };
-    readonly audioWorklet = { addModule: async () => (plan.unloadable ? Promise.reject(new Error('404')) : undefined) };
+    readonly audioWorklet = { addModule: async () => (plan.unloadable ? Promise.reject(new Error('404')) : plan.loading?.()) };
     getOutputTimestamp = () => this.stamp;
     resume(): Promise<void> {
       if (plan.stuck) return new Promise(() => {});

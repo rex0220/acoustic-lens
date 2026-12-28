@@ -1,6 +1,6 @@
 // 解説の文（UI-10、設計書 5.9）。場面と値の選び方は explain.test.ts で確かめる。
 import { describe, expect, it } from 'vitest';
-import { arrivalsOf, energyOf, harmonicsOf, type InstrumentDefinition, nextMark, pressureOf, type Run, shapeOf, type StepUnit } from '../src/engine';
+import { arrivalsOf, energyOf, harmonicsOf, type InstrumentDefinition, nextMark, pressureOf, renderSound, type Run, shapeOf, type StepUnit } from '../src/engine';
 import { explain, type Scene } from '../src/explain';
 import { type Language, tellStory, TEXTS } from '../src/text';
 import { createPlayer, type Player, type Speed } from '../src/ui/model/player';
@@ -23,7 +23,7 @@ function book(...bodies: readonly Json[]) {
 describe('すべての場面の文（UI-10）', () => {
   const books: [string, readonly Json[]][] = [
     ['標準の弦', [string()]], ['端の近くで弾いた弦', [string(pluck(5))]], ['減らない弦', [string({ decay: null, ...pluck(49.99) })]],
-    ['うなり', beats()], ['同じ高さの 2 本', beats(80.65, 23)], ['離れた 2 本', beats(20, 23)], ['弾く位置の違う 2 本', [string(), string(pluck(50))]],
+    ['うなり', beats()], ['同じ高さの 2 本', beats(80.65, 23)], ['ほぼ同じ高さの 2 本', beats(80.667, 23)], ['もっと近い 2 本', beats(80.6501)], ['離れた 2 本', beats(20, 23)], ['弾く位置の違う 2 本', [string(), string(pluck(50))]],
     ['開管', [pipe()]], ['閉管', [pipe({ left: 'closed' })]], ['補正を入れた、早く減る長い管', [pipe({ length: 1.5, decay: 0.2, endCorrection: true })]], ['減らない短い閉管', [pipe({ length: 0.2, left: 'closed', decay: null })]],
   ];
   it.each(books)('%s で、どの場面でも、両方の言語の題と、1 つか 2 つの段落が出る', (_, bodies) => {
@@ -160,6 +160,36 @@ describe('文の中の数と、計算の値（UI-10）', () => {
     expect(at(0.1).paragraphs[1]).toContain('1 秒に 3.0 回');
     expect(at(0.5).paragraphs[0]).toMatch(/2 本を足した音は、鳴り始めより [34]\d dB 小さくなっています。残っているエネルギーは、鳴り始めの 15\.\d% です。/);
     for (const tension of [80.65, 20]) expect(book(...beats(tension)).text(tickAt(0.5), 'ja', 'tenth')).not.toMatch(/dB|うなり|強め合|打ち消し/);
+  });
+
+  it('ほぼ同じ高さの 2 本では、うなりが起きないとは書かず、差と、ゆっくりずれていくことを書く（P20、1D-02）', () => {
+    const [low, high] = beats(80.667) as [Json, Json];
+    const { run, tell, text, tickAt, eighth } = book({ ...low, decay: null }, { ...high, decay: null });
+    const [one, other] = run.bodies.map(({ fundamental }) => fundamental) as [number, number];
+    const gap = `${(other - one).toFixed(3)} Hz`;
+    expect(gap).toBe('0.046 Hz');
+    const playing = tell(0, 'ja', 'eighth', 1);
+    expect(playing.title).toBe('2 本とも、ほぼ 440.0 Hz の音です');
+    expect(playing.paragraphs[0]).toContain(`2 本の高さの差は ${gap} です。`);
+    expect(tell(0, 'en', 'eighth', 1).paragraphs[0]).toContain(gap);
+    expect(text(16 * eighth)).toContain('2 本目の弦も、ほぼ同じ速さで往復しています。');
+    // 減らない設定でも、足した音は、10 秒の間に、ほんとうに小さくなる
+    const late = tell(tickAt(9.9), 'ja', 'tenth');
+    expect(late.title).toBe('2 本の基音が、打ち消し合っています');
+    expect(late.paragraphs[1]).toContain(`2 本の基音のずれは、1 周期の ${Math.round((other - one) * 990)}% です。`);
+    expect(late.paragraphs[1]).toContain(`2 本の高さの差は ${gap} なので、ずれは、とてもゆっくり進みます。`);
+    const [first, last] = [0, 9.9].map((seconds) => Math.hypot(...renderSound(run, Math.round(seconds * 48_000), 436))) as [number, number];
+    expect(late.paragraphs[0]).toContain(`${Math.round(20 * Math.log10(first / last))} dB 小さくなっています`);
+    expect(first / last).toBeGreaterThan(3);
+    for (const seconds of [0.1, 1, 5, 9.9]) for (const written of [tell(tickAt(seconds), 'ja', 'tenth'), tell(tickAt(seconds), 'ja', 'eighth', 1)]) expect([written.title, ...written.paragraphs].join('')).not.toMatch(/うなりは起きません|1 秒に 0\.0 回|2 本の高さが同じ/);
+  });
+  it('同じ高さは、ちょうど同じときだけ。0.001 Hz より小さい差は、数で書かない（P20）', () => {
+    const now = (tension: number) => book(...beats(tension)).tell(0, 'ja', 'eighth', 1);
+    expect([now(80.65).title, now(80.6501).title]).toEqual(['2 本とも 440.0 Hz の音です', '2 本とも、ほぼ 440.0 Hz の音です']);
+    expect(now(80.65).paragraphs[0]).toContain('2 本の高さが同じなので、うなりは起きません。');
+    expect(now(80.6501).paragraphs[0]).toContain('2 本の高さの差は 0.001 Hz 未満 です。');
+    const { text, eighth } = book(...beats(80.65));
+    expect(text(16 * eighth)).toContain('2 本目の弦も、同じ速さで往復しています。');
   });
 
   it('1x では、高さと音名と、そのわけを書く。理想の計算であることも書く（UI-09）', () => {

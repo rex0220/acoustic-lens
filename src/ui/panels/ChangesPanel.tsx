@@ -9,7 +9,7 @@ import { Button } from './Button';
 
 type ChangesPanelProps = Pick<PlayerHandle, 'player' | 'act'> & { readonly text: Text };
 
-/** 標準と違う値と、1 つずつ戻すボタン（UI-13）、「前の音」「後の音」（UI-14）。違う値が無くても、場所を取っておく */
+/** 標準と違う値と、1 つずつ戻すボタン（UI-12）、「前の音」「後の音」（UI-14）。違う値が無くても、場所を取っておく */
 export function ChangesPanel({ player, act, text }: ChangesPanelProps) {
   const row = useRef<HTMLElement>(null);
   const { changes: t, settings: s } = text;

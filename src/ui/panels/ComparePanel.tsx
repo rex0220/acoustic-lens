@@ -39,13 +39,15 @@ function momentRows({ before, after }: Comparison, text: Text): readonly Row[] {
     const cell = ({ state }: Moment): ReactNode => (typeof state === 'string' ? t.nothing : write(state));
     return [name, cell(before), cell(after)];
   };
-  const level = ({ levels }: BodyHarmonics, i: number): string => (isSilent(levels[i]!) ? bars.silent : fixed(levels[i]!, 1));
+  /** 1 本ずつの大きさ。単位は、数のうち、いちばん後のものに付ける */
+  const levels = (bodies: readonly BodyHarmonics[], i: number): readonly string[] => {
+    const values = bodies.map((body) => body.levels[i]!);
+    const last = values.map(isSilent).lastIndexOf(false);
+    return values.map((value, index) => (isSilent(value) ? bars.silent : `${fixed(value, 1)}${index === last ? ' dB' : ''}`));
+  };
   return [
     both(m.centroid, (state) => hertz(harmonicsOf(state).centroid, 0)),
-    ...Array.from({ length: 12 }, (_, i) => both(i === 0 ? values.fundamental : values.overtone(String(i + 1)), (state) => {
-      const written = harmonicsOf(state).bodies.map((body) => level(body, i));
-      return joined(written, isSilent(harmonicsOf(state).bodies.at(-1)!.levels[i]!) ? '' : ' dB');
-    })),
+    ...Array.from({ length: 12 }, (_, i) => both(i === 0 ? values.fundamental : values.overtone(String(i + 1)), (state) => joined(levels(harmonicsOf(state).bodies, i)))),
   ];
 }
 /** その側の値について、書き添えること */
@@ -105,7 +107,7 @@ export function ComparePanel({ player, text }: { readonly player: Player; readon
           {momentRows(comparison, text).map(write)}
         </tbody>
       </table>
-      <p className="mt-1 text-muted">{[before, after].some(({ source }) => source.run.bodies.length > 1) ? t.pairNote : t.note}</p>
+      <p className="mt-1 text-muted">{[t.note, ...([before, after].some(({ source }) => source.run.bodies.length > 1) ? [t.pairNote] : [])].join(text.story.gap)}</p>
     </>
   );
 }

@@ -1,4 +1,4 @@
-// スライダーでの組み替えを、本物のブラウザーの入力（マウス・指・キー）で動かし、決まる時と、描き替えの間を調べる（UI-12、設計書 5.11・5.14、付録 C.11）。
+// スライダーでの組み替えを、本物のブラウザーの入力（マウス・指・キー）で動かし、決まる時と、描き替えの間を調べる。数の欄の Enter と貼り付けも（UI-12、設計書 5.11・5.14、付録 C.11・B.8）。
 // 使い方: check-screen.mjs と同じように配ってから、node prototypes/phase1/check-drag.mjs
 import { launch } from './chrome.mjs';
 const page = await launch({ text: 16 });
@@ -56,5 +56,16 @@ try {
     await mouse('mouseReleased', x + w * 0.98, y);
     say(`描き替えの間 ${id} 図 ${figure}`, await page.run(`(() => { const g = gaps.slice(3); gaps = null; g.sort((a, b) => a - b); return { 回数: g.length, 中央: +g[g.length >> 1].toFixed(1), '95%': +g[Math.floor(g.length * 0.95)].toFixed(1), 最大: +g.at(-1).toFixed(1) }; })()`));
   }
+  // 数の欄。本物の Enter・ボタン・貼り付け（1E-02・1E-07）
+  await choose('string');
+  await page.run(`[...document.querySelectorAll('[role=group]')].find((e) => e.getAttribute('aria-label') === '詳しい値').children[1].click()`); await wait(80);
+  const field = (n) => `document.querySelector('[data-field=${n}] input')`;
+  const type = async (n, t) => { await page.run(`${field(n)}.focus(), ${field(n)}.select()`); await page.send('Input.insertText', { text: t }); await wait(60); };
+  const enter = async () => { await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }); await wait(80); };
+  const see = async (what) => say(what, await page.run(`({ 長さの欄: ${field('length')}.value, 誤り: ${field('length')}.getAttribute('aria-invalid'), 違う値: [...document.querySelectorAll('[data-change]')].map((e) => e.textContent.replace('戻す', '').trim()).join('・') })`));
+  await type('length', '0.5'); await see('書いただけ'); await enter(); await see('Enter');
+  await type('length', '9'); await enter(); await see('範囲の外で Enter');
+  await type('length', '0.65000000000000013'); await enter(); await see('19 文字を貼り付けて Enter');
+  await type('tension', '40'); await page.run(`document.querySelector('[data-field=tension] button').click()`); await wait(80); await see('張力 40 を「この値にする」');
   console.log('誤り', page.errors);
 } finally { await page.close(); }

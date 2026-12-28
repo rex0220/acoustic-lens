@@ -40,7 +40,7 @@ export function StringFigure({ handle, size, isSmall, look: { overtone }, text }
   const draw = (lane: Lane, index: number) => {
     const { fundamental, length } = run.bodies[index]!;
     const state = isFast ? slowState(run, shown, index) : shown;
-    const single = overtone === null ? null : singleOf(state, index, overtone);
+    const single = overtone === null ? null : singleOf(run, state, index, overtone);
     return (
       <g key={index} data-part="string">
         <path d={`M${x(0)} ${lane.middle}H${right}`} stroke="var(--color-line)" />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isLanguage, languageFor, TEXTS } from '../src/text';
-import { decibels, fixed, hertz, joules, letterOf, metres, metresPerSecond, millimetres, millimetresPerSecond, moment, numbersText, percent, secondsText, share, signed, significant, times, unbroken, waveHeight, wavePressure, widthText } from '../src/text/format';
+import { decibels, fixed, hertz, joules, letterOf, metres, metresPerSecond, millimetres, millimetresPerSecond, moment, numbersText, percent, secondsText, share, signed, significant, smallGap, times, unbroken, waveHeight, wavePressure, widthText } from '../src/text/format';
 import { range, runOf, string } from './helpers';
 
 // 数の書き方と、2 つの言語の文（UI-09・UI-10。設計書 5.10）
@@ -30,8 +30,9 @@ describe('数の書き方（UI-09）', () => {
     expect([0.00148, -0.00148, 0.0001, 0.0000998, -0.00000298].map(waveHeight)).toEqual(['+1.48 mm', '−1.48 mm', '+0.100 mm', '+99.8 µm', '−2.98 µm']);
     expect([98.24, -93.9, 100, 0.1, 0.0453, -0.000612].map(wavePressure)).toEqual(['+98.2 Pa', '−93.9 Pa', '+100 Pa', '+0.100 Pa', '+45.3 mPa', '−0.612 mPa']);
   });
-  it('小さい割合は、0.0% と書かない。番号は、3 つ以上続けば縮める（UI-10）', () => {
-    expect([0.978, 1, 0.0005, 0.0004, 0].map((value) => share(value, 'わずか'))).toEqual(['97.8%', '100.0%', '0.1%', 'わずか', '0.0%']);
+  it('0.1% より小さい割合は、数で書かない。境目は、書く桁でなく、値で決める。番号は、3 つ以上続けば縮める（UI-10、1D-05）', () => {
+    expect([0.978, 1, 0.0011, 0.001, 0.00099, 0.0005, 0.0004, 0].map((value) => share(value, 'わずか'))).toEqual(['97.8%', '100.0%', '0.1%', '0.1%', 'わずか', 'わずか', 'わずか', '0.0%']);
+    expect([0.0461, 0.001, 0.00099, 1e-12].map((value) => smallGap(value, 'わずか'))).toEqual(['0.046 Hz', '0.001 Hz', 'わずか', 'わずか']);
     const words = { to: '〜', separator: '・' };
     expect([[1, 3, 5], [9, 10, 11, 12], [1, 2], [1, 2, 4, 5, 6, 8], [7], []].map((numbers) => numbersText(numbers, words))).toEqual(['1・3・5', '9〜12', '1・2', '1・2・4〜6・8', '7', '']);
     expect([secondsText(0.909, TEXTS.ja.time), secondsText(4, TEXTS.en.time)]).toEqual(['0.91 秒', '4.00 s']);

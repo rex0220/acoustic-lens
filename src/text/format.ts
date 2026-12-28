@@ -35,8 +35,10 @@ export function percent(share: number): string {
   const hundredth = share * 100;
   return share > 0 && rounded(hundredth, 2) === 0 ? '< 0.01' : fixed(hundredth, 2);
 }
-/** 小数 1 桁の割合。0 に丸まる小さいものは、`tiny` と書く */
-export const share = (value: number, tiny: string): string => (value > 0 && rounded(value * 100, 1) === 0 ? tiny : `${fixed(value * 100, 1)}%`);
+/** 小数 1 桁の割合。0 でないのに 0.1% より小さければ、`tiny` と書く */
+export const share = (value: number, tiny: string): string => (value > 0 && value < 0.001 ? tiny : `${fixed(value * 100, 1)}%`);
+/** ほぼ同じ高さの、周波数の差。0.001 Hz より小さければ、`tiny` と書く（P20） */
+export const smallGap = (value: number, tiny: string): string => (value < 0.001 ? tiny : hertz(value, 3));
 /** 有効数字 3 桁 */
 export const significant = (value: number): string => fixed(value, Math.max(0, 2 - Math.floor(Math.log10(Math.abs(value) || 1))));
 /** 波の高さや音圧。有効数字 3 桁で、正の数にも「+」を付ける。境目より小さければ、1000 分の 1 の単位で書く */

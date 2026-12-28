@@ -66,7 +66,7 @@ export function limitOf(definition: InstrumentDefinition, key: NumberKey): Limit
   return limits[key]!;
 }
 
-/** 標準の値（UI-13）。管は、開管 */
+/** 標準の値（UI-12）。管は、開管 */
 export function standardOf(definition: InstrumentDefinition): Settings {
   const standard = settingsOf(sampleOf(BASES[isPipe(definition) ? 'open' : 'string']));
   return kindOf(definition) === 'strings' ? { ...standard, tension2: standard.tension! } : standard;

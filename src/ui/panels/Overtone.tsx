@@ -64,7 +64,7 @@ interface NoteProps {
 /** 図の下の説明に足す文 */
 export function OvertoneNote({ run, space: { room, across }, n, state, isLineHidden, text: { overtone: t } }: NoteProps) {
   if (state === 'absent') return t.absent(String(n));
-  const hasLine = state !== 'silent' && !isLineHidden;
+  const hasLine = state === 'sounding' && !isLineHidden;
   return (
     <>
       {hasLine ? <Sample kind="line">{t.shape(String(n))}</Sample> : null}

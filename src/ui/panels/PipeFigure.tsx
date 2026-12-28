@@ -55,7 +55,7 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
   const cells = pressure.total.length;
   const isMoving = !(isFast && isCalm);
   const leftEnd = isClosed ? t.closedEnd : t.openEnd;
-  const single = overtone === null || isSmall ? null : singleOf(state, 0, overtone);
+  const single = overtone === null || isSmall ? null : singleOf(run, state, 0, overtone);
   const scale = overtone === null || single === null ? null : scaleOf(run, overtone, spaceInPipe(player.source, size));
 
   return (

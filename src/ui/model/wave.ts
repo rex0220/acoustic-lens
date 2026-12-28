@@ -141,14 +141,17 @@ export interface Second {
   readonly isWhole: boolean;
 }
 const envelopes = new WeakMap<Run, Map<number, Envelope>>();
-/** 区間の、作ってある分。足りなければ、1 つだけ作り足す。いまの時刻を含む所が先 */
+const longestPeriodOf = ({ bodies }: Run): number => 1 / Math.min(...bodies.map(({ fundamental }) => fundamental));
+/** 区間と、その外で見る分（`secondPath` の `spread`）の、作ってある分。足りなければ、1 つだけ作り足す。いまの時刻を含む所が先 */
 export function fillSecond(run: Run, { from, to }: Stretch, now: number): Second {
   const made = envelopes.get(run) ?? new Map<number, Envelope>();
   envelopes.set(run, made);
   const chunkOf = (seconds: number): number => Math.floor((seconds * SAMPLE_RATE) / BIN / CHUNK + SLACK);
-  const end = Math.min(to, endOf(run));
+  // 外で見る分が、まだ作っていないかどうかで、端の線が変わらないように、先に作る（1D-04）。広がりは、半周期と 1 ミリ秒より狭い
+  const margin = longestPeriodOf(run) / 2 + BIN / SAMPLE_RATE;
+  const [start, end] = [Math.max(from - margin, 0), Math.min(to + margin, endOf(run))];
   const missing: number[] = [];
-  for (let chunk = chunkOf(from); chunk <= chunkOf(end); chunk++) if (!made.has(chunk)) missing.push(chunk);
+  for (let chunk = chunkOf(start); chunk <= chunkOf(end); chunk++) if (!made.has(chunk)) missing.push(chunk);
   if (missing.length > 0) {
     const next = missing.includes(chunkOf(now)) ? chunkOf(now) : missing[0]!;
     made.set(next, makeEnvelope(run, next));
@@ -167,7 +170,7 @@ export function secondPath(run: Run, { envelopes: made }: Second, { from, to }: 
   // 線 1 本は、1 ピクセルより狭くしない。区切りは、時刻 0 から数える
   const bins = Math.max(1, Math.ceil(SAMPLE_RATE / BIN / across));
   const seconds = (bins * BIN) / SAMPLE_RATE;
-  const period = 1 / Math.min(...run.bodies.map(({ fundamental }) => fundamental));
+  const period = longestPeriodOf(run);
   /** 線の左右に、同じだけ広げて見る量 */
   const spread = period * across < NARROW ? Math.max(0, Math.ceil(((period * SAMPLE_RATE) / BIN - bins) / 2)) : 0;
   let [past, future] = ['', ''];

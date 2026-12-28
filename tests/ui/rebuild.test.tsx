@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { gainOf } from '../../src/audio/level';
 import { harmonicsOf, peakOf, tickAt } from '../../src/engine';
@@ -104,6 +104,21 @@ describe('スライダー（UI-12）', () => {
     pass(33);
     expect(isBooked()).toBe(false);
   });
+  it('指 2 本で 2 つのスライダーを押さえ、先に動かしたほうを離しても、鳴らし始めない（1C-05）', async () => {
+    show();
+    press('▶ 弾く');
+    await hear();
+    pass(10);
+    hold('長さ', 0.6);
+    hold('弾く位置', 40);
+    release('長さ');
+    pass(60);
+    await wait();
+    expect([plays(), changes(), tick()]).toEqual([['play 1 0'], ['長さ 0.6 m', '弾く位置 40%'], 0]);
+    release('弾く位置');
+    await wait();
+    expect(plays()).toEqual(['play 1 0', 'play 2 0']);
+  });
   it('決まる前に Pause を押すと、時刻 0 で止まり、鳴らし直さない。ページを離れても同じ（AUD-08）', async () => {
     for (const stop of [() => press('⏸ Pause'), () => void fireEvent(window, new Event('pagehide'))]) {
       show();
@@ -122,7 +137,7 @@ describe('スライダー（UI-12）', () => {
   });
 });
 
-describe('組み替えの欄（UI-12）', () => {
+describe('組み替えの欄（UI-12・UI-13）', () => {
   const open = (id: 'string' | 'open-closed' | 'beats' = 'string'): void => {
     show();
     choose(id);
@@ -137,6 +152,13 @@ describe('組み替えの欄（UI-12）', () => {
     choose('open-closed');
     expect(fields()).toEqual(['長さ 0.39 0.2〜1.5', '気温 20 −10〜40', '管の半径 10 5〜20', '減り方 0.5 0.2〜10']);
     expect(within(screen.getByRole('group', { name: '開口端補正' })).getByRole('button', { pressed: true }).textContent).toBe('無');
+  });
+  it('長い桁の数を貼り付けても、途中で切れない（1E-02）', () => {
+    open();
+    const long = '0.65000000000000013';
+    for (const each of screen.getAllByRole<HTMLInputElement>('textbox')) expect(each.maxLength).toBeGreaterThanOrEqual(22);
+    enter('長さ', long);
+    expect([field('長さ').value, changes()]).toEqual([String(Number(long)), [`長さ ${Number(long)} m`]]);
   });
   it('書いている間は、何も変えない。Enter か「この値にする」で決まる', () => {
     open();
@@ -211,6 +233,11 @@ describe('組み替えの欄（UI-12）', () => {
     const kinds = within(screen.getByRole('group', { name: '種類' }));
     expect(kinds.queryByRole('button', { pressed: true })).toBeNull();
     expect(region('詳しい値').textContent).toContain(T.rebuild.pairNote);
+    // 同じ高さは、ちょうど同じときだけ（P20）
+    enter('2 本目の張力', '80.667');
+    expect([meter('基音の周波数'), meter('2 本の高さ')]).toEqual(['440.0/440.0 Hz', 'ほぼ同じ高さ']);
+    enter('2 本目の張力', '80.65');
+    expect(meter('2 本の高さ')).toBe('同じ高さ');
     enter('2 本目の張力', '90');
     expect(meter('基音の周波数')).toBe(`440.0/${hertz(sample('beats-1', { tension2: 90 }).run.bodies[1]!.fundamental)}`);
     fireEvent.click(kinds.getByRole('button', { name: '弦' }));
@@ -233,7 +260,7 @@ describe('値の欄の送り（UI-11）', () => {
   });
 });
 
-describe('標準と違う値（UI-13）', () => {
+describe('標準と違う値（UI-12）', () => {
   it('無ければ「なし」。1 つずつ戻せる。戻した後も、キーボードの位置を失わない', () => {
     show();
     expect(region('標準と違う値').textContent).toBe('標準と違う値: なし');
@@ -365,7 +392,34 @@ describe('前と後の表（UI-14）', () => {
     expect(row('2 倍音')).toEqual(['ほぼ 0/ほぼ 0', 'ほぼ 0']);
     expect(row('3 倍音')[0]).toMatch(/^−[\d.]+\/−[\d.]+ dB$/);
     expect(row('スペクトルの重心')[0]).toMatch(/^[\d,]+ Hz$/);
-    expect(region('詳しい値').textContent).toContain('2 本の中でいちばん大きい倍音');
+    // 弦が 1 本の側のことも、2 本の側のことも書く（1E-06）
+    expect(region('詳しい値').textContent).toContain('倍音は、それぞれの側の、いちばん大きい倍音を 0 dB とした大きさです。弦が 2 本の側では、2 本の中でいちばん大きい倍音を 0 dB とし、');
+  });
+  it('2 本の片方だけが「ほぼ 0」でも、残ったほうの数に「dB」を付ける。どちらが 1 本目でも同じ（1E-05、TST-02）', () => {
+    const seen = new Set<string>();
+    for (const [first, second] of [[150, 20], [20, 150]] as const) {
+      show();
+      choose('beats');
+      press('組み替え');
+      enter('1 本目の張力', String(first));
+      enter('2 本目の張力', String(second));
+      enter('弾く位置', '23');
+      press('前と後');
+      const { run } = sample('beats-1', { tension: first, tension2: second, at: 23 });
+      for (const at of [1000, 50_000, 90_000, 130_000]) {
+        slide('時刻', at);
+        const { bodies } = harmonicsOf(stateOf(run, at));
+        for (let n = 1; n <= 12; n++) {
+          const levels = bodies.map((body) => body.levels[n - 1]!);
+          const [low, high] = levels.map((level) => (level < -50 ? 'ほぼ 0' : fixed(level, 1))) as [string, string];
+          const kind = levels.map((level) => (level < -50 ? '無' : '有')).join('');
+          expect(row(n === 1 ? '1 倍音（基音）' : `${n} 倍音`)[1]).toBe({ 有有: `${low}/${high} dB`, 有無: `${low} dB/${high}`, 無有: `${low}/${high} dB`, 無無: `${low}/${high}` }[kind]);
+          seen.add(kind);
+        }
+      }
+      cleanup();
+    }
+    expect([...seen].sort()).toEqual(['有有', '有無', '無有', '無無'].sort());
   });
   it('弦と管は、頭の大きさを比べられないと書く', () => {
     show();

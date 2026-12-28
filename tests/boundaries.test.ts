@@ -96,10 +96,10 @@ describe('エンジンの境界（ENG-01・ENG-02）', () => {
 describe('実験・解説・見え方・文・画面のモデルの境界（設計書 5.2）', () => {
   /** 読み込んでよいフォルダーと、型だけを読み込んでよいフォルダー。どれも、React と DOM と Web Audio と時計を使わない */
   const ALLOWED = [
-    [SAMPLES, [ENGINE, SAMPLES], []],
+    [SAMPLES, [SAMPLES], []],
     [EXPLAIN, [ENGINE, EXPLAIN], []],
     [SHARE, [ENGINE, SAMPLES, SHARE], []],
-    [TEXT, [SHARE, TEXT], [ENGINE, SAMPLES, EXPLAIN]],
+    [TEXT, [TEXT], [ENGINE, SAMPLES, EXPLAIN, SHARE]],
     [MODEL, [ENGINE, EXPLAIN, SHARE, MODEL], []],
   ] as const;
   const roots = [ENGINE, ...ALLOWED.map(([root]) => root)];
@@ -116,9 +116,31 @@ describe('実験・解説・見え方・文・画面のモデルの境界（設�
     for (const root of roots) for (const file of filesIn(root)) expect(readFileSync(file, 'utf8')).not.toMatch(/\/\/\/\s*<reference|\bdeclare\b/);
   });
 
-  it('画面のうち、音の側に触れるのは、つなぎの 1 つと、音量の範囲を読む操作の欄だけ', () => {
-    const using = filesIn(folder('ui')).filter((file) => /from\s*'[^']*\/audio\//.test(readFileSync(file, 'utf8')));
-    expect(using.map((file) => relative(folder('ui'), file)).sort()).toEqual(['hooks/stage.ts', 'panels/ControlPanel.tsx']);
+  /**
+   * 音の側を読み込んでいる所。「画面のファイル → 音の側のファイル」。引用符や書き方（`import './x'`・`import('./x')`・`new URL('./x', …)`）が違っても拾えるように、
+   * `./` か `../` で始まる文字列は、すべて読み込み先とみなす（1E-04）
+   */
+  const audioIn = (file: string, source: string): string[] =>
+    [...stripComments(source).matchAll(/(['"`])(\.{1,2}\/(?:(?!\1).)*)\1/g)]
+      .map(({ 2: name = '' }) => relative(AUDIO, resolve(dirname(file), name)).replace(/(?:\.[cm]?[jt]sx?)?(?:\?.*)?$/, ''))
+      .filter((target) => target.split(sep)[0] !== '..')
+      .map((target) => `${relative(folder('ui'), file)} → ${target}`);
+
+  it('画面のうち、音の側に触れるのは、つなぎの 1 つと、音量の範囲を読む操作の欄だけ（1E-04）', () => {
+    const using = filesIn(folder('ui')).flatMap((file) => audioIn(file, readFileSync(file, 'utf8')));
+    expect(using.sort()).toEqual(['hooks/stage.ts → level', 'hooks/stage.ts → output', 'panels/ControlPanel.tsx → level']);
+  });
+
+  it('音の側の読み込みを、どの書き方でも見つけられる（1E-04）', () => {
+    const file = join(folder('ui'), 'panels', 'ControlPanel.tsx');
+    const wanted = ['panels/ControlPanel.tsx → output'];
+    for (const source of [
+      `import { createOutput } from '../../audio/output';`, `import { createOutput } from "../../audio/output";`, `import '../../audio/output';`, `import"../../audio/output.ts";`, `const made = await import('../../audio/output');`,
+      'const made = import(`../../audio/output`);', `export * from '../../audio/output';`, `import type { Output } from '../../audio/output';`, `const url = new URL('../../audio/output.ts', import.meta.url);`, `import url from '../../audio/output.ts?worker&url';`,
+      `import { createOutput } from '../hooks/../../audio/output';`,
+    ]) expect(audioIn(file, source), source).toEqual(wanted);
+    expect(audioIn(file, `import { VOLUME } from '../../audio/level'; import { createOutput } from "../../audio/output";`)).toEqual(['panels/ControlPanel.tsx → level', ...wanted]);
+    expect(audioIn(file, `// import '../../audio/output';\nimport { a } from '../../engine'; const text = '音を audio/output から';`)).toEqual([]);
   });
 
   it('ファイルを見つけていて、違反を見つけられる', () => {
@@ -131,7 +153,7 @@ describe('実験・解説・見え方・文・画面のモデルの境界（設�
 
   it('型だけを読み込んでよいフォルダーから、値を読み込むと、違反になる', () => {
     const file = join(TEXT, 'x.ts');
-    const check = (source: string): string[] => violations(file, source, [SHARE, TEXT], [ENGINE, EXPLAIN]);
+    const check = (source: string): string[] => violations(file, source, [TEXT], [ENGINE, EXPLAIN]);
     expect(check(`import type { State } from '../engine';\nexport type { Note } from '../explain';\nimport type {\n  A,\n} from '../engine';\nimport type Body from '../engine';`)).toEqual([]);
     for (const wrong of [`import { shapeOf } from '../engine';`, `import { type State } from '../engine';`, `import type, { shapeOf } from '../engine';`, `import type from '../engine';`, `export { shapeOf } from '../engine';`, `export * from '../engine';`, `import '../engine';`]) expect(check(wrong), wrong).toEqual(['import ../engine']);
     // 前の文が型の読み込みでも、後の文は別に見る

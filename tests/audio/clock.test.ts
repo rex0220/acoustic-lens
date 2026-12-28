@@ -40,16 +40,24 @@ describe('止めた時刻の、時計の遅れを直す（Firefox。付録 C.7�
 
 describe('再生 1 回ぶんの時計', () => {
   it('鳴り始めの知らせが届くまでは、始めの時刻のまま。止めても、始めの時刻', () => {
-    const clock = createPlayClock(0.5, 2);
+    const clock = createPlayClock(0.5, 2, 0.5);
     expect([clock.show(100), clock.read(100)]).toEqual([0.5, 0.5]);
   });
   it('鳴り始めた所から数え、始めより前と、鳴り終わりより後にはしない', () => {
-    const clock = createPlayClock(0.5, 2);
+    const clock = createPlayClock(0.5, 2, 0.5);
     clock.begin(10);
     expect([9.99, 10, 10.25, 12].map((heard) => clock.read(heard))).toEqual([0.5, 0.5, 0.75, 2]);
   });
+  it('始めの時刻は、出し始める標本の時刻でなく、頼んだ時刻。鳴り始めてからも、それより前にはしない（1C-02）', () => {
+    const [from, asked] = [0.499_99, 0.5];
+    const clock = createPlayClock(from, 2, asked);
+    expect([clock.read(0), clock.show(0)]).toEqual([asked, asked]);
+    clock.begin(10);
+    expect([clock.read(9), clock.read(10), clock.show(10)]).toEqual([asked, asked, asked]);
+    expect(clock.read(10.5)).toBeCloseTo(0.999_99, 12); // 鳴り始めた後は、出している標本の時刻
+  });
   it('動いている間は戻らない。止めた時刻は、待たせた値でなく、時計の値（1A-04）', () => {
-    const clock = createPlayClock(0, 4);
+    const clock = createPlayClock(0, 4, 0);
     clock.begin(10);
     expect([10.5, 10.45, 10.52].map((heard) => clock.show(heard))).toEqual([0.5, 0.5, expect.closeTo(0.52, 12)]);
     expect(clock.read(10.45)).toBeCloseTo(0.45, 12);
