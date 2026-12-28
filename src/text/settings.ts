@@ -19,15 +19,18 @@ export function writeNumber(value: number): string {
 const NUMBER = /^-?(?:\d+(?:\.\d*)?|\.\d+)$/;
 /** 全角の数字と小数点を半角に、負の符号とみなす字を `-` にする。「ー」は、日本語の入力のまま `-` を打つと出る */
 const narrow = (written: string): string => written.replace(/[０-９．]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0)).replace(/^[−－ー]/, '-');
-/** 欄に書いた数を読む。数でないか、範囲の外なら `null` */
-export function readNumber(written: string, { min, max }: Limit): number | null {
+/** 数に使ってよい文字の数。これより長くなるのは、0 に近い気温だけ。長い値が、狭い窓の欄からはみ出さないようにする（1S-02） */
+export const LONGEST = 32;
+/** 決められないわけ。`long` は `LONGEST` より長い、`outside` は数でないか、範囲の外 */
+export type Wrong = 'long' | 'outside';
+/** 欄に書いた数を読む。長くても切らない。切ると、別の値になる */
+export function readNumber(written: string, { min, max }: Limit): number | Wrong {
   const text = narrow(written.trim());
-  if (!NUMBER.test(text)) return null;
+  if (text.length > LONGEST) return 'long';
+  if (!NUMBER.test(text)) return 'outside';
   const value = Number(text) + 0; // -0 を 0 にそろえる
-  return value >= min && value <= max ? value : null;
+  return value >= min && value <= max ? value : 'outside';
 }
-/** 欄に書いてよい文字の数。範囲の中の数は、ふつう 22 文字までで書ける（1E-02）。いまの値を書いた文字のほうが長ければ、それも書き直せるようにする */
-export const longestOf = (now: string): number => Math.max(32, now.length);
 
 /** 値の名前。弦が 2 本なら、張力に、何本目かを付ける */
 export const settingName = (key: SettingKey, kind: Kind, { settings: t }: Text): string => (key === 'tension' && kind === 'strings' ? t.firstTension : t.names[key]);

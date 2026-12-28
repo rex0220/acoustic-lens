@@ -1,4 +1,4 @@
-// スライダーでの組み替えを、本物のブラウザーの入力（マウス・指・キー）で動かし、決まる時と、描き替えの間を調べる。数の欄の Enter と貼り付けも（UI-12、設計書 5.11・5.14、付録 C.11・B.8）。
+// スライダーでの組み替えを、本物のブラウザーの入力（マウス・指・キー）で動かし、決まる時と、描き替えの間を調べる。数の欄の Enter と貼り付けも（UI-12、設計書 5.11・5.14、付録 C.11・B.8・B.9）。
 // 使い方: check-screen.mjs と同じように配ってから、node prototypes/phase1/check-drag.mjs
 import { launch } from './chrome.mjs';
 const page = await launch({ text: 16 });
@@ -33,6 +33,18 @@ try {
     say(`${name} 出来事の順`, await page.run(`log.filter((t, i) => t !== log[i - 1]).join(' → ')`));
   }
   await page.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  // 押さえている間にキーを押してから離す（1S-01）。値が変わらないキーでも、離せば鳴り始める
+  for (const [name, code, to] of [['Shift', 16, 0.5], ['Meta', 91, 0.5], ['ArrowRight', 39, 1]]) {
+    await choose('string'); await begin(); await wait(400);
+    const [x, y, w] = await place('長さ');
+    const at = (share) => x + 8 + (w - 16) * share;
+    await mouse('mousePressed', at(0.35), y);
+    for (let i = 1; i <= 10; i += 1) { await mouse('mouseMoved', at(0.35 + ((to - 0.35) * i) / 10), y); await wait(16); }
+    await key(name, code); await wait(700);
+    say(`押さえて ${name} の 0.7 秒後`, await page.run(look));
+    await mouse('mouseReleased', at(to), y); await wait(700);
+    say(`離して 0.7 秒`, await page.run(look));
+  }
   // キー
   await choose('string'); await begin(); await wait(400);
   await page.run(`[...document.querySelectorAll('.controls label')].find((e) => e.textContent.startsWith('長さ')).querySelector('input').focus()`);
@@ -66,6 +78,9 @@ try {
   await type('length', '0.5'); await see('書いただけ'); await enter(); await see('Enter');
   await type('length', '9'); await enter(); await see('範囲の外で Enter');
   await type('length', '0.65000000000000013'); await enter(); await see('19 文字を貼り付けて Enter');
+  await choose('open-closed');
+  for (const text of ['0.0000000000000000000000000000001', '0.000000000000000000000000000001']) { await type('temperature', text); await enter(); say(`${text.length} 文字の気温で Enter（1S-02）`, await page.run(`[${field('temperature')}.value.length, ${field('temperature')}.getAttribute('aria-invalid'), [...document.querySelectorAll('[data-change=temperature] b')].map((e) => e.textContent).join()]`)); }
+  await choose('string');
   await type('tension', '40'); await page.run(`document.querySelector('[data-field=tension] button').click()`); await wait(80); await see('張力 40 を「この値にする」');
   console.log('誤り', page.errors);
 } finally { await page.close(); }

@@ -106,5 +106,8 @@ export function usePlayer(first: () => Source): PlayerHandle {
   return { stage, player, act, watch };
 }
 
-/** 図に見せる状態。変わるたびに、呼んだ部品だけを描き直す */
-export const useShown = ({ player, watch }: Pick<PlayerHandle, 'player' | 'watch'>): State => useSyncExternalStore(watch, () => player.shown);
+type Watched = Pick<PlayerHandle, 'player' | 'watch'>;
+/** 描き替えのたびに読む値。変わったときに、呼んだ部品だけを描き直す。いつも同じものが返るように、作った配列などは返さない */
+export const useReading = <T,>({ player, watch }: Watched, read: (player: Player) => T): T => useSyncExternalStore(watch, () => read(player));
+/** 図に見せる状態 */
+export const useShown = (handle: Watched): State => useReading(handle, ({ shown }) => shown);

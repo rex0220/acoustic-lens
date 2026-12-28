@@ -112,6 +112,35 @@ describe('鳴り終わり（AUD-05、1C-01）', () => {
     late.context().onstatechange!();
     expect([late.stage.trouble, late.player.motion]).toEqual([null, 'still']);
   });
+  it.each([['届いた後', false], ['届く前', true]] as const)('聴こえ終わってから、「終わり」の知らせが%sに止められても、何も知らせない。次に弾くと、また鳴る（1S-04）', async (_, isLate) => {
+    const opened = open('open-pipe-1');
+    const { stage, player, context, troubles, run, begin, handed, finish, contexts } = opened;
+    player.begin();
+    await wait();
+    begin();
+    await run(handed() - 0.004);
+    if (!isLate) finish();
+    await run(handed() + 0.03);
+    expect([player.motion, player.state.tick]).toEqual(['still', player.source.run.end]);
+    troubles.length = 0;
+    const first = context();
+    first.state = 'interrupted';
+    first.onstatechange!();
+    expect([stage.trouble, troubles, player.motion]).toEqual([null, [], 'still']);
+    player.begin();
+    await wait();
+    expect([contexts.length, player.isSounding, ordersOf(opened)]).toEqual([2, true, ['play 1', 'play 2']]);
+  });
+  it('聴こえ終わる直前なら、「終わり」の知らせの前でも、止められたと知らせる', async () => {
+    const { stage, player, context, run, begin, handed } = open('open-pipe-1');
+    player.begin();
+    await wait();
+    begin();
+    await run(handed() + 0.015); // 遅れは 0.02 秒
+    context().state = 'interrupted';
+    context().onstatechange!();
+    expect([stage.trouble, player.motion]).toEqual(['interrupted', 'move']);
+  });
   it('出し終えて、聴こえ終わるのを待つ間に、もう一度弾いても、前の終わりに引きずられない', async () => {
     const opened = await ended(0.2, true);
     const { player, run, handed } = opened;

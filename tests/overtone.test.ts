@@ -70,7 +70,7 @@ describe('倍音 1 つだけの形の倍率（UI-05、P15）', () => {
 });
 
 describe('選んだ倍音の、いまの様子（UI-05）', () => {
-  const statesOf = (run: typeof STRING, tick: number) => OVERTONES.map((n) => overtoneStateOf(run, stateOf(run, tick), n));
+  const statesOf = (run: typeof STRING, tick: number) => OVERTONES.map((n) => overtoneStateOf(run, run.bodies.map(() => stateOf(run, tick)), n));
   it('標準の弦では、どれも鳴っている。減ると、高い倍音から「鳴っていない」になる', () => {
     expect(statesOf(STRING, 0)).toEqual(OVERTONES.map(() => 'sounding'));
     const last = statesOf(STRING, STRING.end);
@@ -89,7 +89,7 @@ describe('選んだ倍音の、いまの様子（UI-05）', () => {
   });
   it('たたき終わるまでは、「たたいている途中」。弦には、その時間が無い', () => {
     expect(statesOf(CLOSED, 0)).toEqual(['tapping', 'absent', 'tapping', 'absent', 'tapping']);
-    expect([overtoneStateOf(CLOSED, stateOf(CLOSED, CLOSED.tapEnd - 1), 1), overtoneStateOf(CLOSED, stateOf(CLOSED, CLOSED.tapEnd), 1)]).toEqual(['tapping', 'sounding']);
+    expect([CLOSED.tapEnd - 1, CLOSED.tapEnd].map((tick) => overtoneStateOf(CLOSED, [stateOf(CLOSED, tick)], 1))).toEqual(['tapping', 'sounding']);
   });
   it('たたいている途中は、線を引かず、節と腹だけを出す。たたき終わった刻みから引く（P19）', () => {
     for (const run of [OPEN, CLOSED, runOf(pipe({ length: 0.21 }))]) {
@@ -117,7 +117,7 @@ describe('選んだ倍音の、いまの様子（UI-05）', () => {
   it('弦 2 本の片方だけで鳴っているなら、「鳴っている」。鳴っていないほうには、線を引かない', () => {
     const run = runOf(string({ pluck: { at: 50, height: 3 } }), string());
     const state = stateOf(run, 100);
-    expect(overtoneStateOf(run, state, 2)).toBe('sounding');
+    expect(overtoneStateOf(run, [state, state], 2)).toBe('sounding');
     expect([singleOf(run, state, 0, 2)!.shape === null, singleOf(run, state, 1, 2)!.shape === null]).toEqual([true, false]);
   });
 });

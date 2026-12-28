@@ -277,9 +277,9 @@ export const ja = {
     applyName: (name: string) => `${name}: この値にする`,
     range: (min: string, max: string) => `${min}〜${max}`,
     wrong: (min: string, max: string) => `${min}〜${max} の数にしてください`,
+    long: (most: number) => `${most} 文字までの数にしてください`,
     /** 押せないわけ */
-    same: 'いまと同じ値です。',
-    outside: '範囲の中の数を書いてください。',
+    reasons: { same: 'いまと同じ値です。', outside: '範囲の中の数を書いてください。', long: '数が長すぎます。' },
     note: '値を変えると、鳴り始めに戻ります。減り方は、基音が 60 dB 小さくなるまでの時間です。',
   },
   compare: {

@@ -5,7 +5,7 @@ import type { Size } from '../hooks/use-size';
 import { singleOf } from '../model/overtone';
 import { grainPath, grainsOf, grainTimesOf, pressureBand, pressureLines, pressureReach, ROWS, tintsOf } from '../model/pipe';
 import type { Source } from '../model/source';
-import { rangesAt, slowState } from '../model/slow';
+import { drawnState, rangesAt } from '../model/slow';
 import { Chart, type FigureProps, fontFor, RANGE_FILL, WavePaths, widthOf } from './chart';
 import { OvertoneMarks, scaleOf, type Space } from './Overtone';
 
@@ -33,7 +33,7 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
   const t = text.body;
   const pipe = definition.bodies[0] as PipeDefinition;
   const isClosed = pipe.left === 'closed';
-  const state = isFast ? slowState(run, shown, 0) : shown;
+  const state = drawnState(run, shown, 0, isFast);
   const [shape, pressure] = [shapeOf(state, 0), pressureOf(state, 0)!];
 
   const { height } = size;

@@ -251,8 +251,8 @@ export const en: Text = {
     applyName: (name) => `Set ${name}`,
     range: (min, max) => `${min} to ${max}`,
     wrong: (min, max) => `Enter a number from ${min} to ${max}`,
-    same: 'This is the value now.',
-    outside: 'Enter a number within the range.',
+    long: (most) => `Use at most ${most} characters`,
+    reasons: { same: 'This is the value now.', outside: 'Enter a number within the range.', long: 'The number is too long.' },
     note: 'Changing a value goes back to the start of the sound. Decay time is how long the fundamental takes to drop by 60 dB.',
   },
   compare: {

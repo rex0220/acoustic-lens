@@ -17,6 +17,9 @@ export function slowState(run: Run, state: State, index: number): State {
   return result.ok ? result.state : state;
 }
 
+/** 図に描く状態。1x で動いている間は、ゆっくり動いて見えるように選んだもの、ほかは、見せているもの */
+export const drawnState = (run: Run, shown: State, index: number, isFast: boolean): State => (isFast ? slowState(run, shown, index) : shown);
+
 /** 弦の範囲を求め直す間隔（秒）。どの弦の 1 周期（最大 21 ミリ秒）よりも長い */
 const INTERVAL = 0.05;
 /** 動いた範囲を求める刻み。弦は、いちばん早く減るものでも、間に 3 dB しか変わらないので、0.05 秒ごとにする。管は早く減るので、毎回求める */

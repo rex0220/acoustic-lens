@@ -126,11 +126,14 @@ export function createOutput(listeners: Listeners, devices: Devices = BROWSER): 
     const { context } = rig;
     return { heard: heardNow({ currentTime: context.currentTime, baseLatency: context.baseLatency, outputLatency: context.outputLatency, stamp: context.getOutputTimestamp?.(), now }), now };
   };
-  /** 再生の中の時刻にする。もう聴こえ終わっていれば、片付けて `null`。「終わり」の知らせは、出口の遅れの分だけ、先に届く（1C-01） */
+  /**
+   * 再生の中の時刻にする。もう聴こえ終わっていれば `null`。「終わり」の知らせは、出口の遅れの分だけ、ふつうは先に届く（1C-01）。
+   * まだなら、片付けずに待つ。鳴り終わりまで出したことを、知らせで確かめるため（1S-04）
+   */
   function locate(playing: NonNullable<typeof current>, how: 'show' | 'read', { seconds: heard, source }: Heard): Place | null {
     const seconds = playing.clock[how](heard);
-    if (playing.stage !== 'spent' || seconds < playing.end) return { seconds, source };
-    current = null;
+    if (seconds < playing.end) return { seconds, source };
+    if (playing.stage === 'spent') current = null;
     return null;
   }
   /** いま聴こえている所。鳴らしていなければ `null` */

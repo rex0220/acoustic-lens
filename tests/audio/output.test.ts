@@ -152,7 +152,7 @@ describe('時刻と、終わり（AUD-05）', () => {
     const { output, context, reports } = await playing();
     context.tell({ type: 'started', id: 1, frame: 0 });
     context.currentTime = 5;
-    expect(output.place()!.seconds).toBe(192_001 / 48_000);
+    expect([output.place(), reports]).toEqual([null, []]); // 見せる側には、もう鳴り終わったと答える（1S-04）
     context.tell({ type: 'ended', id: 1, frame: 192_001, played: 192_001, lack: 0 });
     expect([output.place(), reports]).toEqual([null, [{ isWhole: true, played: 192_001, lack: 0 }]]);
   });

@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useId } from 'react';
 import { kindOf } from '../../engine';
 import { KINDS, limitOf, type NumberKey, SETTING_KEYS, settingsOf } from '../../share/settings';
 import type { Text } from '../../text';
-import { longestOf, readNumber, settingName, writeNumber } from '../../text/settings';
+import { LONGEST, readNumber, settingName, writeNumber } from '../../text/settings';
 import type { DraftsHandle } from '../hooks/use-drafts';
 import type { PlayerHandle } from '../hooks/use-player';
 import { Button, Segments } from './Button';
@@ -21,14 +21,15 @@ function NumberField({ name, player, act, drafts, text, children }: RebuildPanel
   const draft = drafts.draftOf(name);
   const limit = limitOf(definition, name);
   const value = draft === undefined ? now : readNumber(draft, limit);
-  const isWrong = draft !== undefined && value === null;
+  const wrong = typeof value === 'string' ? value : null;
   const range = [writeNumber(limit.min), writeNumber(limit.max)] as const;
+  const beside = { long: t.long(LONGEST), outside: t.wrong(...range) };
   /** 押せないわけ。押せるなら無い */
-  const reason = isWrong ? t.outside : value === now ? t.same : undefined;
+  const reason = wrong ? t.reasons[wrong] : value === now ? t.reasons.same : undefined;
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    if (reason === undefined) act((p) => p.set(name, value));
+    if (typeof value !== 'string' && value !== now) act((p) => p.set(name, value));
   };
   return (
     <form onSubmit={submit} className={ROW} data-field={name}>
@@ -40,20 +41,19 @@ function NumberField({ name, player, act, drafts, text, children }: RebuildPanel
         type="text"
         inputMode={limit.min < 0 ? 'text' : 'decimal'} // 数字だけの字盤には、負の符号が無いことがある
         autoComplete="off"
-        maxLength={longestOf(written)}
         value={draft ?? written}
-        aria-invalid={isWrong}
+        aria-invalid={wrong !== null}
         aria-describedby={`${id}-range`}
         onChange={({ target }) => drafts.write(name, target.value)}
-        className={`w-16 rounded border bg-raised px-1 text-right font-mono leading-5 tabular-nums ${isWrong ? 'border-error' : 'border-line'}`}
+        className={`w-16 rounded border bg-raised px-1 text-right font-mono leading-5 tabular-nums ${wrong ? 'border-error' : 'border-line'}`}
       />
       <span className="min-w-5 text-muted">{text.settings.units[name]}</span>
       <Button isSubmit isSmall disabled={reason !== undefined} note={reason} name={t.applyName(settingName(name, kindOf(definition), text))}>
         {t.apply}
       </Button>
       {children}
-      <span id={`${id}-range`} className={isWrong ? 'font-semibold text-changed' : 'text-faint'}>
-        {isWrong ? t.wrong(...range) : t.range(...range)}
+      <span id={`${id}-range`} className={wrong ? 'font-semibold text-changed' : 'text-faint'}>
+        {wrong ? beside[wrong] : t.range(...range)}
       </span>
     </form>
   );

@@ -2,10 +2,12 @@ import type { PipeDefinition } from '../../engine';
 import { FIGURES, type Figure, type Look, OVERTONES, SPANS } from '../../share/look';
 import type { Text } from '../../text';
 import { moment, times } from '../../text/format';
-import type { PlayerHandle } from '../hooks/use-player';
+import { type PlayerHandle, useReading } from '../hooks/use-player';
 import { type Size, useSize } from '../hooks/use-size';
 import { overtoneStateOf, overtoneStatesOf } from '../model/overtone';
 import { grainTimesOf } from '../model/pipe';
+import type { Player } from '../model/player';
+import { drawnState } from '../model/slow';
 import { BarsFigure, BarsNote } from './BarsFigure';
 import { Segments } from './Button';
 import { type FigureProps, Key, Stacked } from './chart';
@@ -68,16 +70,18 @@ function BodyNote({ handle, size, isFast, text }: BodyNoteProps) {
   );
 }
 
-/** 動いている間に替わる文（1x か、選んだ倍音の様子）を、重ねて置く */
+/** 図に描いている状態。共鳴体の順 */
+const drawnStates = ({ source: { run }, shown, isFast }: Player) => run.bodies.map((_, index) => drawnState(run, shown, index, isFast));
+/** 動いている間に替わる文（1x か、選んだ倍音の様子）を、重ねて置く。倍音の様子は、図の線と同じ時に替える（1S-03） */
 function BodyNotes({ handle, size, overtone, text }: Omit<BodyNoteProps, 'isFast'> & Pick<Look, 'overtone'>) {
-  const { source, state, isFast, isCalm } = handle.player;
+  const { source, isCalm } = handle.player;
   const { definition, run } = source;
   const speeds = ['1x', 'slow'] as const;
-  const speed = speeds[isFast ? 0 : 1];
+  const speed = useReading(handle, ({ isFast }) => speeds[isFast ? 0 : 1]);
+  const now = useReading(handle, (player) => (overtone === null ? null : overtoneStateOf(player.source.run, drawnStates(player), overtone)));
   const noteOf = (key: (typeof speeds)[number]) => <BodyNote handle={handle} size={size} isFast={key === '1x'} text={text} />;
-  if (overtone === null) return <Stacked current={speed} choices={speeds.map((key) => ({ key, content: noteOf(key) }))} />;
+  if (overtone === null || now === null) return <Stacked current={speed} choices={speeds.map((key) => ({ key, content: noteOf(key) }))} />;
   const space = (definition.bodies[0].type === 'string' ? spaceInString : spaceInPipe)(source, size);
-  const now = overtoneStateOf(run, state, overtone);
   return (
     <Stacked
       current={`${speed} ${now}`}

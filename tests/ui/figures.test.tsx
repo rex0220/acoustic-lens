@@ -284,8 +284,8 @@ describe('倍音 1 つだけの形（UI-05、P15）', () => {
     choose('open-closed');
     press('▶ たたく');
     await hear();
-    pass(7); // 文は、0.2 秒ごとに書き換わる。1 回書き換わって、「途中」でなくなった後
-    const { source, shown } = pipeAt(0.112);
+    pass(1); // 文も、線と同じ描き替えで替わる（1S-03）
+    const { source, shown } = pipeAt(0.016);
     expect(slowState(source.run, shown, 0).tick).toBeGreaterThan(source.run.tapEnd);
     const wall = parts('wall')[0]!.getAttribute('d')!.match(/M([\d.]+) ([\d.]+)H([\d.]+)/)!.slice(1).map(Number);
     check(slowState(source.run, shown, 0), (wall[2]! - wall[0]!) / source.run.bodies[0]!.length, wall[1]! + Math.min(360 * 0.36, 110) / 2);
@@ -315,6 +315,47 @@ describe('倍音 1 つだけの形（UI-05、P15）', () => {
     slide('時刻', CLOSED.tapEnd);
     expect(note()).not.toContain('途中');
     expect(marks()).toEqual([1, 2, 2]);
+  });
+  describe('線と、下の文は、どの描き替えでも合う（1S-03）', () => {
+    /** 線の数と、倍率・途中・無音のどれを書いているか */
+    const seen = (): string => `${marks()[0]} ${note().endsWith('倍に大きく描いています。') ? '倍率' : note().includes('たたいている途中') ? '途中' : note().includes('鳴っていません') ? '無音' : '？'}`;
+    /** 描き替えのたびに見たものを、替わったときだけ並べる */
+    function watch(frames: number, milliseconds: number): string[] {
+      const all = [seen()];
+      for (let count = 0; count < frames; count += 1) {
+        frame(milliseconds);
+        if (seen() !== all.at(-1)) all.push(seen());
+      }
+      return all;
+    }
+    it.each([['1 往復', 0, 70], ['1/8', CLOSED.tapEnd - 1, 25]] as const)('`Step`（%s）で、たたき終わりをまたぐとき', (unit, from, frames) => {
+      show();
+      choose('open-closed');
+      press('3');
+      slide('時刻', from);
+      press(unit);
+      press('Step ▶');
+      expect(tick()).toBeGreaterThanOrEqual(CLOSED.tapEnd); // 着く先は、たたき終わった後
+      expect(watch(frames, 16)).toEqual(['0 途中', '1 倍率']);
+      expect(isBooked()).toBe(false);
+    });
+    it('1x の鳴り始め。見せる形は、1 周期たつまで、たたいている途中のもの', async () => {
+      show();
+      choose('open-closed');
+      press('3');
+      press('▶ たたく');
+      await hear();
+      expect(watch(200, 0.1)).toEqual(['0 途中', '1 倍率']);
+    });
+    it('1x で、高い倍音が「ほぼ 0」になるとき', async () => {
+      show();
+      press('5');
+      slide('時刻', tickAt(run, 1.515));
+      expect(seen()).toBe('1 倍率');
+      press('▶ Resume');
+      await hear();
+      expect(watch(40, 1)).toEqual(['1 倍率', '0 無音']);
+    });
   });
   it('短い開管でも、線は断面からはみ出さない。たたいている途中のどの時刻でも、線を引かない（P19）', () => {
     const bodies = [pipe({ length: 0.21 })];

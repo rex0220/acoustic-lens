@@ -4,7 +4,7 @@ import { type PlayerHandle, useShown } from '../hooks/use-player';
 import type { Size } from '../hooks/use-size';
 import { singleOf } from '../model/overtone';
 import type { Source } from '../model/source';
-import { rangesAt, slowState } from '../model/slow';
+import { drawnState, rangesAt } from '../model/slow';
 import { type Lane, linesOf, rangeBand, stringFrame } from '../model/string';
 import { Chart, type FigureProps, fontFor, RANGE_FILL, WavePaths } from './chart';
 import { OvertoneMarks, scaleOf, type Space } from './Overtone';
@@ -39,7 +39,7 @@ export function StringFigure({ handle, size, isSmall, look: { overtone }, text }
 
   const draw = (lane: Lane, index: number) => {
     const { fundamental, length } = run.bodies[index]!;
-    const state = isFast ? slowState(run, shown, index) : shown;
+    const state = drawnState(run, shown, index, isFast);
     const single = overtone === null ? null : singleOf(run, state, index, overtone);
     return (
       <g key={index} data-part="string">

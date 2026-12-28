@@ -19,12 +19,13 @@ type ControlPanelProps = Pick<PlayerHandle, 'stage' | 'player' | 'act'> & { read
 const STEPS: Readonly<Record<SliderKey, number>> = { length: 0.005, at: 1 };
 /** 値のスライダー（UI-12）。押さえている間は、鳴り始めの形だけを見せ、離したとき（キーなら少し待ってから）に決まる */
 function ValueSlider({ name, player, act, text }: Omit<ControlPanelProps, 'stage'> & { readonly name: SliderKey }) {
+  /** 指やマウスで押さえているか。`isKeyed` は、最後に動かしたのがキーか（1S-01） */
   const isHeld = useRef(false);
+  const isKeyed = useRef(false);
   const { definition } = player.source;
   const value = settingsOf(definition)[name]!;
   const written = sliderText(name, value, text);
   const release = (): void => {
-    if (!isHeld.current) return;
     isHeld.current = false;
     act((p) => p.settle(name));
   };
@@ -37,11 +38,15 @@ function ValueSlider({ name, player, act, text }: Omit<ControlPanelProps, 'stage
         step={STEPS[name]}
         value={value}
         aria-valuetext={written}
-        onPointerDown={() => void (isHeld.current = true)}
+        onPointerDown={({ button }) => {
+          isHeld.current = button === 0; // 右のボタンでは、つまみは動かない
+          isKeyed.current = false;
+        }}
+        onPointerMove={() => void (isKeyed.current = false)}
         onPointerUp={release}
         onPointerCancel={release}
-        onKeyDown={() => void (isHeld.current = false)}
-        onChange={({ target }) => act((p) => p.adjust(name, Number(target.value), isHeld.current))}
+        onKeyDown={() => void (isKeyed.current = true)}
+        onChange={({ target }) => act((p) => p.adjust(name, Number(target.value), isHeld.current && !isKeyed.current))}
         className="w-20 accent-accent"
       />
       {/* 桁が変わっても、隣がずれない幅 */}

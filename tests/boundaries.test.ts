@@ -118,11 +118,11 @@ describe('実験・解説・見え方・文・画面のモデルの境界（設�
 
   /**
    * 音の側を読み込んでいる所。「画面のファイル → 音の側のファイル」。引用符や書き方（`import './x'`・`import('./x')`・`new URL('./x', …)`）が違っても拾えるように、
-   * `./` か `../` で始まる文字列は、すべて読み込み先とみなす（1E-04）
+   * `./`・`../`・`/src/`（Vite の、プロジェクトの根からの書き方）で始まる文字列は、すべて読み込み先とみなす（1E-04・1S-05）。名前を式で組み立てたものは、拾えない
    */
   const audioIn = (file: string, source: string): string[] =>
-    [...stripComments(source).matchAll(/(['"`])(\.{1,2}\/(?:(?!\1).)*)\1/g)]
-      .map(({ 2: name = '' }) => relative(AUDIO, resolve(dirname(file), name)).replace(/(?:\.[cm]?[jt]sx?)?(?:\?.*)?$/, ''))
+    [...stripComments(source).matchAll(/(['"`])((?:\.{1,2}|\/src)\/(?:(?!\1).)*)\1/g)]
+      .map(({ 2: name = '' }) => relative(AUDIO, name.startsWith('/') ? folder(`..${name}`) : resolve(dirname(file), name)).replace(/(?:\.[cm]?[jt]sx?)?(?:\?.*)?$/, ''))
       .filter((target) => target.split(sep)[0] !== '..')
       .map((target) => `${relative(folder('ui'), file)} → ${target}`);
 
@@ -131,13 +131,20 @@ describe('実験・解説・見え方・文・画面のモデルの境界（設�
     expect(using.sort()).toEqual(['hooks/stage.ts → level', 'hooks/stage.ts → output', 'panels/ControlPanel.tsx → level']);
   });
 
-  it('音の側の読み込みを、どの書き方でも見つけられる（1E-04）', () => {
+  it('画面の側では、`import.meta.glob` を使わない。何を読むかが、書いた名前だけでは分からない（1S-05）', () => {
+    const GLOB = /import\s*\.\s*meta\s*\.\s*glob/;
+    for (const file of filesIn(folder('ui'))) expect(stripComments(readFileSync(file, 'utf8')), file).not.toMatch(GLOB);
+    expect(`const all = import.meta.glob('../../**/*.ts');`).toMatch(GLOB);
+  });
+
+  it('音の側の読み込みを、文字列で書いてあれば、どの書き方でも見つけられる（1E-04・1S-05）', () => {
     const file = join(folder('ui'), 'panels', 'ControlPanel.tsx');
     const wanted = ['panels/ControlPanel.tsx → output'];
     for (const source of [
       `import { createOutput } from '../../audio/output';`, `import { createOutput } from "../../audio/output";`, `import '../../audio/output';`, `import"../../audio/output.ts";`, `const made = await import('../../audio/output');`,
       'const made = import(`../../audio/output`);', `export * from '../../audio/output';`, `import type { Output } from '../../audio/output';`, `const url = new URL('../../audio/output.ts', import.meta.url);`, `import url from '../../audio/output.ts?worker&url';`,
       `import { createOutput } from '../hooks/../../audio/output';`,
+      `import { createOutput } from '/src/audio/output';`, `const url = new URL("/src/audio/output.ts", import.meta.url);`, 'const made = import(`/src/audio/output.ts`);',
     ]) expect(audioIn(file, source), source).toEqual(wanted);
     expect(audioIn(file, `import { VOLUME } from '../../audio/level'; import { createOutput } from "../../audio/output";`)).toEqual(['panels/ControlPanel.tsx → level', ...wanted]);
     expect(audioIn(file, `// import '../../audio/output';\nimport { a } from '../../engine'; const text = '音を audio/output から';`)).toEqual([]);

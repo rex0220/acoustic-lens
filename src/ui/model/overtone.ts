@@ -34,14 +34,14 @@ export const overtoneTimes = (run: Run, n: Overtone, room: number, across: numbe
 
 /**
  * いまの、その倍音。`absent` は、この管には無い（閉管の偶数倍音）。`silent` は、鳴っていない（「ほぼ 0」）。
- * `tapping` は、まだたたいている途中
+ * `tapping` は、まだたたいている途中。`drawn` は、図に描いている状態を、共鳴体の順に並べたもの（1S-03）
  */
 export type OvertoneState = 'absent' | 'silent' | 'tapping' | 'sounding';
 const isSilentIn = (state: State, index: number, n: Overtone): boolean => isSilent(harmonicsOf(state).bodies[index]!.levels[n - 1]!);
-export function overtoneStateOf(run: Run, state: State, n: Overtone): OvertoneState {
-  if (harmonicShapeOf(state, 0, n) === null) return 'absent';
-  if (run.bodies.every((_, index) => isSilentIn(state, index, n))) return 'silent';
-  return state.tick < run.tapEnd ? 'tapping' : 'sounding';
+export function overtoneStateOf(run: Run, drawn: readonly State[], n: Overtone): OvertoneState {
+  if (harmonicShapeOf(drawn[0]!, 0, n) === null) return 'absent';
+  if (drawn.every((state, index) => isSilentIn(state, index, n))) return 'silent';
+  return drawn[0]!.tick < run.tapEnd ? 'tapping' : 'sounding';
 }
 
 /** 時刻が進むと替わりうる様子。説明の文の場所を、先に取っておくために使う */

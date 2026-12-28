@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useReducer } from 'react';
 import type { Span } from '../../share/look';
 import { fixed, widthText } from '../../text/format';
 import { useShown } from '../hooks/use-player';
-import { slowState } from '../model/slow';
+import { drawnState } from '../model/slow';
 import { fillSecond, longWidth, periodsAt, secondAt, secondPath, shortWidth, splitPath, type Stretch } from '../model/wave';
 import { Chart, fontFor, type FigureProps, Key, widthOf } from './chart';
 
@@ -77,7 +77,7 @@ function Periods(props: FigureProps) {
   const shown = useShown(props.handle);
   const { source, isFast, isCalm } = player;
   // 1x の間は、弦や管の図と同じ時刻で描く（5.8）。実際の時刻では、いまの線が毎秒 60 回、違う所へ跳ぶ
-  const { seconds } = isFast ? slowState(source.run, shown, 0) : shown;
+  const { seconds } = drawnState(source.run, shown, 0, isFast);
   const periods = periodsAt(source.run, seconds);
   const isHidden = isFast && isCalm;
   return (

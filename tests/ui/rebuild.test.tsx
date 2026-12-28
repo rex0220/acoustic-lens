@@ -119,6 +119,79 @@ describe('スライダー（UI-12）', () => {
     await wait();
     expect(plays()).toEqual(['play 1 0', 'play 2 0']);
   });
+  describe('押さえている間に、キーを押したとき（1S-01）', () => {
+    const key = (name: string): void => void fireEvent.keyDown(slider('長さ'), { key: name });
+    async function begin(): Promise<void> {
+      show();
+      press('▶ 弾く');
+      await hear();
+      pass(10);
+    }
+    it.each([['Shift', 0.6], ['Meta', 0.6], ['ArrowRight', 1.5]] as const)('%s で値が変わらなければ（長さ %s m）、離すまで決まらず、離すと決まる', async (name, value) => {
+      await begin();
+      hold('長さ', 0.7, value);
+      key(name);
+      pass(60);
+      await wait();
+      expect([plays(), tick(), isBooked()]).toEqual([['play 1 0'], 0, false]);
+      release('長さ');
+      await wait();
+      expect(plays()).toEqual(['play 1 0', 'play 2 0']);
+    });
+    it('キーの後も指を動かせば、離すまで決まらない', async () => {
+      await begin();
+      hold('長さ', 0.6);
+      key('Shift');
+      fireEvent.pointerMove(slider('長さ'));
+      slide('長さ', 0.7);
+      pass(60);
+      await wait();
+      expect(plays()).toHaveLength(1);
+      release('長さ');
+      await wait();
+      expect([plays().length, changes()]).toEqual([2, ['長さ 0.7 m']]);
+    });
+    it('キーで値を変えたら、0.5 秒で決まる。すぐ離せば、そのときに決まる。鳴らすのは 1 回', async () => {
+      for (const isLong of [true, false]) {
+        await begin();
+        hold('長さ', 0.6);
+        key('ArrowRight');
+        slide('長さ', 0.605);
+        pass(isLong ? 33 : 5);
+        await wait();
+        expect(plays()).toHaveLength(isLong ? 2 : 1);
+        release('長さ');
+        pass(60);
+        await wait();
+        expect([plays().length, changes()]).toEqual([2, ['長さ 0.605 m']]);
+        cleanup();
+        sound.contexts.length = 0;
+      }
+    });
+    it('離した後に、読み上げソフトなどが、キーを使わずに値を変えても、0.5 秒で決まる（UI-15）', async () => {
+      await begin();
+      hold('長さ', 0.6);
+      release('長さ');
+      await hear();
+      slide('長さ', 0.61);
+      pass(33);
+      await wait();
+      expect([plays().length, changes()]).toEqual([3, ['長さ 0.61 m']]);
+    });
+    it('離した知らせが届かなくても、右のボタンを押した後でも、キーで動かせば、0.5 秒で決まる', async () => {
+      for (const button of [0, 2]) {
+        await begin();
+        fireEvent.pointerDown(slider('長さ'), { button });
+        key('ArrowRight');
+        slide('長さ', 0.655);
+        pass(33);
+        await wait();
+        expect(plays()).toHaveLength(2);
+        cleanup();
+        sound.contexts.length = 0;
+      }
+    });
+  });
   it('決まる前に Pause を押すと、時刻 0 で止まり、鳴らし直さない。ページを離れても同じ（AUD-08）', async () => {
     for (const stop of [() => press('⏸ Pause'), () => void fireEvent(window, new Event('pagehide'))]) {
       show();
@@ -156,9 +229,18 @@ describe('組み替えの欄（UI-12・UI-13）', () => {
   it('長い桁の数を貼り付けても、途中で切れない（1E-02）', () => {
     open();
     const long = '0.65000000000000013';
-    for (const each of screen.getAllByRole<HTMLInputElement>('textbox')) expect(each.maxLength).toBeGreaterThanOrEqual(22);
+    for (const each of screen.getAllByRole('textbox')) expect(each.hasAttribute('maxlength')).toBe(false);
     enter('長さ', long);
     expect([field('長さ').value, changes()]).toEqual([String(Number(long)), [`長さ ${Number(long)} m`]]);
+  });
+  it('長すぎる数は、決めずに、わけを出す。別の値にしない（1S-02）', () => {
+    open('open-closed');
+    for (const wrong of [`0.${'0'.repeat(30)}1`, `20.${'0'.repeat(30)} 度`]) {
+      enter('気温', wrong);
+      expect([changes(), field('気温').value, beside('気温'), field('気温').getAttribute('aria-invalid'), button(apply('気温')).title]).toEqual([['左の端 閉'], wrong, '32 文字までの数にしてください', 'true', '数が長すぎます。']);
+    }
+    enter('気温', `0.${'0'.repeat(29)}1`);
+    expect([changes(), beside('気温')]).toEqual([['左の端 閉', `気温 0.${'0'.repeat(29)}1 ℃`], '−10〜40']);
   });
   it('書いている間は、何も変えない。Enter か「この値にする」で決まる', () => {
     open();

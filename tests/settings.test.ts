@@ -3,7 +3,7 @@ import { type InstrumentDefinition, kindOf, LIMITS, parseInstrument } from '../s
 import { type SampleId, SAMPLES } from '../src/samples';
 import { applied, BASES, type Difference, differencesOf, isSameInstrument, KINDS, limitOf, type NumberKey, SETTING_KEYS, settingsOf, standardOf, turned } from '../src/share/settings';
 import { TEXTS } from '../src/text';
-import { longestOf, readNumber, settingName, settingText, sliderText, writeNumber } from '../src/text/settings';
+import { LONGEST, readNumber, settingName, settingText, sliderText, writeNumber } from '../src/text/settings';
 import { pipe, string } from './helpers';
 
 // 組み替えられる値（UI-12・UI-13、DEF-07。設計書 5.11・5.12）
@@ -131,24 +131,32 @@ describe('値の書き方と読み方（5.11）', () => {
       expect(readNumber(writeNumber(value), WIDE)).toBe(value);
     }
   });
-  it('欄には、範囲の中の数が、切れずに入る（1E-02）', () => {
-    expect([longestOf('0.65'), longestOf('0'.repeat(40))]).toEqual([32, 40]);
+  it('範囲の中の数は、ふつう 22 文字までで書ける（1E-02）', () => {
     const limits = Object.values(LIMITS).flatMap((each) => Object.values(each));
     let longest = 0;
     for (let i = 1; i <= 5000; i++) for (const limit of limits) {
       const value = limit.min + (limit.max - limit.min) * Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1) ** 3;
       const written = writeNumber(value);
       longest = Math.max(longest, written.length);
-      expect(readNumber(written.slice(0, longestOf('1')), limit)).toBe(value);
+      expect(readNumber(written, limit)).toBe(value);
     }
     expect(longest).toBeGreaterThan(17); // 前の 12 文字では、切れて別の数になる
     expect(longest).toBeLessThanOrEqual(22);
+  });
+  it('32 文字より長い数は、切らずに断る。0 に近い気温だけが、そうなる（1S-02）', () => {
+    const { temperature } = LIMITS.pipe;
+    expect([1e-30, 1e-31, -1e-30, 1.2345678901234567e-14].map((value) => [writeNumber(value).length, readNumber(writeNumber(value), temperature)])).toEqual([[32, 1e-30], [33, 'long'], [33, 'long'], [32, 1.2345678901234567e-14]]);
+    // 前後の空白は数えない。途中で切ると、別の値になるもの
+    expect([`${' '.repeat(40)}20 `, `${'0'.repeat(30)}20`, `${'0'.repeat(31)}20`, `20.${'0'.repeat(29)}`, `20.${'0'.repeat(30)}`, `20.${'0'.repeat(30)} 度`].map((written) => readNumber(written, temperature))).toEqual([20, 20, 'long', 20, 'long', 'long']);
+    expect(LONGEST).toBe(32);
+    // ほかの値は、範囲が 0 を含まない
+    expect(Object.values(LIMITS).flatMap((each) => Object.entries(each)).filter(([, { min, max }]) => min <= 0 && max >= 0).map(([name]) => name)).toEqual(['temperature']);
   });
   it('全角の数字と、いろいろな負の符号を読む。数でないものと、範囲の外は読まない', () => {
     const limit = { min: -10, max: 40 };
     expect(['２０．５', ' 7 ', '−3', '－3', 'ー3', '-3', '.5', '5.', '-0'].map((written) => readNumber(written, limit))).toEqual([20.5, 7, -3, -3, -3, -3, 0.5, 5, 0]);
     expect(Object.is(readNumber('-0', limit), 0)).toBe(true);
-    expect(['', ' ', '-', '.', '1e1', '1,0', '20℃', 'NaN', 'Infinity', '0x10', '+5', '1 2', '40.0000001', '-10.1'].map((written) => readNumber(written, limit))).toEqual(Array(14).fill(null));
+    expect(['', ' ', '-', '.', '1e1', '1,0', '20℃', 'NaN', 'Infinity', '0x10', '+5', '1 2', '40.0000001', '-10.1'].map((written) => readNumber(written, limit))).toEqual(Array(14).fill('outside'));
     expect([readNumber('40', limit), readNumber('-10', limit)]).toEqual([40, -10]);
   });
   it('名前と単位を付ける。弦が 2 本なら、張力に、何本目かを付ける', () => {
