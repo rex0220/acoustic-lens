@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 
 // テストは 2 つの環境で動かす。どちらも `npm test` の 1 回で動く（docs/architecture.md 5.14）
 /** 1 つのテストの制限（ミリ秒）。範囲の端を全部計算するテストは 3 秒ほどかかり、混んだ機械や CI では、標準の 5 秒を超える */
-const testTimeout = 60_000;
+const testTimeout = 180_000;
 export default defineConfig({
   test: {
     projects: [

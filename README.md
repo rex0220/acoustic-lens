@@ -55,6 +55,12 @@ Everything runs in your browser. Neither the sound nor the settings are sent to 
 
 Every value and the full list of placeholder values are in appendix A.1 of [docs/architecture.md](docs/architecture.md) (in Japanese).
 
+## Other tools
+
+There are other tools for the waves and the sound of strings. If you want to pluck or bow a string and play all kinds of sounds, try [Luthier](https://cjros.itch.io/luthier). If you want to watch the harmonics live while you pluck, try [Plucked Strings](https://www.emergentmind.com/visualizations/plucked-strings). If you want to change how the ends of a string are held and watch it move slowly, try [Vibration Playground](https://soundscrapers.github.io/VibrationPlayground/string.html). They all run in the browser.
+
+Acoustic Lens is not for playing music. It is for finding out why a sound has its pitch and its tone: you step the waves inside a string or a pipe forward and back, watch how they bounce at the ends, and compare by ear before and after you rebuild it.
+
 ## Development
 
 You need Node.js 22.12 or later, except 23 and 25.

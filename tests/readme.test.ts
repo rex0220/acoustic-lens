@@ -17,7 +17,7 @@ import { adjusted } from '../src/ui/model/rebuild';
 import { type Source, sourceOf } from '../src/ui/model/source';
 import { stateOf } from './helpers';
 
-// README と LICENSE（REL-02、GEN-04〜07、HLP-04）。docs/architecture.md 5.13。
+// README と LICENSE（REL-02、GEN-04〜06、HLP-04）。docs/architecture.md 5.13。
 
 const BOTH = Object.keys(LANGUAGES) as Language[];
 const README: Readonly<Record<Language, string>> = { ja: 'README.ja.md', en: 'README.md' };
@@ -31,7 +31,7 @@ const sectionOf = (language: Language, index: number): string => readme(language
 /** 画面の文字。関数の文は入れない */
 const stringsOf = (value: unknown): readonly string[] => (typeof value === 'string' ? [value] : typeof value === 'object' && value !== null ? Object.values(value).flatMap(stringsOf) : []);
 
-describe('README（GEN-04〜07）', () => {
+describe('README（GEN-04〜06）', () => {
   it('2 つの言語で、組み立てと、リンクの先がそろう', () => {
     expect(shapeOf(readme('ja'))).toEqual(shapeOf(readme('en')));
     expect(shapeOf(readme('en')).length).toBeGreaterThan(30);
@@ -78,6 +78,16 @@ describe('README（GEN-04〜07）', () => {
     // 出典のリンクは、値の表に 3 つ。案内の出典と同じ
     expect(new Set(links(sectionOf('ja', 4)).filter((link) => link.startsWith('https:'))).size).toBe(3);
     for (const name of ['U.S. Standard Atmosphere, 1976', 'Levine', 'Schwinger', '1948', '0.6133']) for (const language of BOTH) for (const text of [sectionOf(language, 4), stringsOf(HELP_TEXTS[language].about[3]).join()]) expect(text).toContain(name);
+  });
+
+  it('ほかの教材を名前とリンクで挙げ、何のための教材かだけを書く。ほかに無いとは書かない（REL-02、要件 A.4）', () => {
+    for (const [language, title, purpose] of [['ja', 'ほかの教材', '演奏を楽しむためのものではありません'], ['en', 'Other tools', 'not for playing music']] as const) {
+      const section = sectionOf(language, 5);
+      expect(section.split('\n')[0]).toBe(title);
+      expect([...section.matchAll(/\[([^\]]+)\]\((https:[^)]+)\)/g)].map(([, name, link]) => [name, new URL(link!).host])).toEqual([['Luthier', 'cjros.itch.io'], ['Plucked Strings', 'www.emergentmind.com'], ['Vibration Playground', 'soundscrapers.github.io']]);
+      expect(section).toContain(purpose);
+      expect(section).not.toMatch(/ほかに(?:は|ない|無い|あり ?ません)|だけにしか|違って|できません|unlike|no other|nothing else|nobody|cannot|can't/i);
+    }
   });
 });
 

@@ -55,6 +55,12 @@ Acoustic Lens は、ブラウザーで動く、弦と管の音の教材です。
 
 値の一つ一つと、仮の値の一覧は、[docs/architecture.md](docs/architecture.md) の付録 A.1 にあります。
 
+## ほかの教材
+
+弦の波と音を扱うものは、ほかにもあります。弦を弾いたり、弓でこすったりして、いろいろな音を鳴らしたいときは [Luthier](https://cjros.itch.io/luthier)、弦を弾きながら、倍音をその場で見たいときは [Plucked Strings](https://www.emergentmind.com/visualizations/plucked-strings)、弦の端の留め方を替えて、ゆっくりした動きを見たいときは [Vibration Playground](https://soundscrapers.github.io/VibrationPlayground/string.html) があります。どれも、ブラウザーで動きます。
+
+Acoustic Lens は、演奏を楽しむためのものではありません。聴こえる高さと音色のわけを追うために、弦や管の中の波を少しずつ進めて・戻し、端での返り方を見て、組み替える前と後を耳で比べます。
+
 ## 開発
 
 Node.js 22.12 以上（23 と 25 を除く）が要ります。
