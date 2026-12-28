@@ -88,7 +88,7 @@
     gap: 0.5rem;
   }
   .story {
-    max-height: 14rem;
+    height: clamp(11rem, 26svh, 14rem); /* 文の長さで変えない。変えると、Step のたびに、下の図が動く */
     flex-shrink: 0;
   }
   .figure {
@@ -125,7 +125,7 @@
     flex: 3 1 0;
   }
   .story {
-    max-height: none;
+    height: auto;
     flex: 2 1 0;
   }
   .figure-note {

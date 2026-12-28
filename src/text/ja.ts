@@ -1,4 +1,4 @@
-import type { Gap } from '../explain';
+import type { Beat, Gap, Returned, Weakness } from '../explain';
 import type { Experiment } from '../samples';
 import type { Figure, Span, Tab } from '../share/look';
 
@@ -62,6 +62,184 @@ export const ja = {
     /** 消音の設定の案内（P13） */
     tip: '音が聴こえないときは、消音の設定と音量を確かめてください。',
     close: '閉じる',
+    /** 文と文の間 */
+    gap: '',
+    numbers: { to: '〜', separator: '・' },
+    /** 書く桁で 0 になる小さい割合 */
+    tiny: '0.1% 未満',
+    /** 弦が 2 本のとき、何本目のことかを付ける。`of` は、文を並べる前。`on` は、文の中。`endOf` は、端の名前 */
+    of: (order: string, told: string) => `${order} 本目の弦では、${told}`,
+    on: (order: string, told: string) => `${order} 本目の弦では、${told}`,
+    endOf: (order: string, end: string) => `${order} 本目の弦の${end}`,
+    byFirst: '往復は、1 本目の弦で数えています。',
+    playing: {
+      title: (frequency: string, note: string) => `${frequency}、${note} の音です`,
+      nearTitle: (frequency: string, note: string) => `${frequency}、${note} に近い音です`,
+      sameTitle: (frequency: string) => `2 本とも ${frequency} の音です`,
+      beatTitle: (count: string) => `1 秒に ${count} 回、うなる音です`,
+      apartTitle: (one: string, other: string) => `${one} と ${other} の、2 つの音です`,
+      /** 高さのわけ。左は、同じ形に戻るまでの時間。右は、1 秒の回数 */
+      why: {
+        string: (time: string, count: string) => `波が 1 往復（${time}）するたびに、弦は同じ形に戻ります。だから、1 秒に ${count} 回揺れます。`,
+        open: (time: string, count: string) => `波が 1 往復（${time}）するたびに、同じ形に戻ります。だから、1 秒に ${count} 回くり返します。`,
+        closed: (time: string, count: string) => `左の端が閉じているので、波が 2 往復（${time}）しないと、同じ形に戻りません。だから、くり返すのは 1 秒に ${count} 回です。`,
+      },
+      octave: '同じ長さの開管より、ちょうど 1 オクターブ低い音です。',
+      idealString: '曲げにくさの無い、理想の弦の計算です。',
+      idealPipe: '理想の管の計算です。実物の管では、開いた端の外の空気も一緒に揺れるので、少し低くなります。',
+      corrected: '開いた端の外の空気が一緒に揺れるぶん（開口端補正）も、入れた高さです。',
+      beat: (one: string, other: string, count: string) => `${one} と ${other} の弦を、一緒に鳴らしています。山と山が重なると強め合い、山と谷が重なると打ち消し合うので、音は 1 秒に ${count} 回、大きくなったり小さくなったりします。`,
+      each: '1 本ずつの倍音の大きさは、うなりに合わせては変わりません。',
+      same: '2 本の高さが同じなので、うなりは起きません。',
+      apart: (gap: string) => `周波数の差は ${gap} です。半音より離れているので、うなりではなく、2 つの高さの音とみなします。`,
+    },
+    overtones: {
+      all: '1〜12 倍音が、どれも鳴っています。',
+      sounding: (numbers: string) => `鳴っているのは、${numbers} 倍音です。`,
+      /** 鳴り終わりでの書き方 */
+      allLeft: '1〜12 倍音が、どれも残っています。',
+      left: (numbers: string) => `残っているのは、${numbers} 倍音です。`,
+      strongest: (number: string, gap: string) => `いま、いちばん強いのは ${number} 倍音で、基音は、それより ${gap} 小さい音です。`,
+      fading: '高い倍音ほど早く減るので、音は、だんだん柔らかくなります。',
+      steady: '減らない設定なので、この音色のまま続きます。',
+      /** 弱い倍音のわけ（5.9）。右は、弾く位置 */
+      weak: {
+        absent: (numbers: string, _at: string) => `${numbers} 倍音は、この管にはありません。片方の端が閉じていると、1 往復で正負が逆になるので、奇数倍だけになります。`,
+        node: (numbers: string, at: string) => `${numbers} 倍音は、鳴りません。弾いた ${at} の所が、その倍音の節（動かない所）に当たるからです。`,
+        near: (numbers: string, at: string) => `${numbers} 倍音は、初めから、ほぼ 0 です。弾いた ${at} の所が、その倍音の節（動かない所）に近いからです。`,
+        untapped: (numbers: string, _at: string) => `${numbers} 倍音は、初めから、ほぼ 0 です。たたいた波に、その高さの成分が、ほとんどありません。`,
+        faded: (numbers: string, _at: string) => `${numbers} 倍音は、鳴っている間に減って、ほぼ 0 になりました。高い倍音ほど、早く減ります。`,
+      } satisfies Record<Weakness, unknown>,
+    },
+    slow: {
+      title: (trip: string) => `${trip} 往復めです`,
+      pace: (time: string, speed: string, seen: string) => `波は、1 往復に ${time}かかります。いまは ${speed} の速さなので、${seen}で 1 往復して見えます。`,
+      ends: {
+        string: '両端は固定されていて、動けません。だから、波は、端に着くたびに、正負が逆になって返ります。1 往復で 2 回逆になるので、元の向きに戻ります。',
+        open: '両端が開いているので、波は、端に着くたびに、音圧の正負が逆になって返ります。1 往復で 2 回逆になるので、元の向きに戻ります。',
+        closed: '開いた右の端では、音圧の正負が逆になって返り、閉じた左の端では、同じ正負のまま返ります。1 往復しても逆のままなので、元に戻るには、2 往復かかります。',
+      },
+    },
+    end: {
+      title: '鳴り終わりです',
+      faded: '基音が 60 dB 小さくなりました。大きさは、初めの 1000 分の 1 です。',
+      stopped: '減らない設定で、いつまでも鳴り続けるので、ここで止めました。',
+      trips: (time: string, trips: string) => `ここまでの ${time}で、波は ${trips} 往復しました。`,
+    },
+    start: {
+      titles: { string: '弦を、三角に引っぱった所です', strings: '2 本の弦を、三角に引っぱった所です', open: '管の左の端を、たたき始める所です', closed: '管の左の端を、たたき始める所です' },
+      pulled: (at: string, height: string) => `左の端から ${at} の所を、${height} 引っぱりました。`,
+      bothPulled: (at: string, height: string) => `どちらも、左の端から ${at} の所を、${height} 引っぱりました。`,
+      split: (half: string) => `この三角は、高さ ${half} の、行きの波と帰りの波の足し算です。放すと、行きの波は右へ、帰りの波は左へ進みます。`,
+      tap: {
+        open: (pressure: string, time: string) => `左の開いた端から、頭が ${pressure} の圧力の波を、${time}かけて送り込みます。管の中には、まだ波がありません。`,
+        closed: (pressure: string, time: string) => `左の閉じた端から、頭が ${pressure} の圧力の波を、${time}かけて送り込みます。管の中には、まだ波がありません。`,
+      },
+      idealPipe: '太さの無い、理想の管の計算です。',
+      corrected: '理想の管に、開口端補正を入れた計算です。',
+      guide: (step: string, begin: string) => `「${step}」で、波の進みを少しずつ追えます。「${begin}」で動き続け、速さが 1x なら、音が出ます。`,
+    },
+    tenth: {
+      title: (trips: string) => `${trips} 往復しました`,
+      earlyTitle: 'まだ、1 往復していません',
+      beatTitles: { adding: '2 本の基音が、強め合っています', parting: '打ち消し合うほうへ、移っています', cancelling: '2 本の基音が、打ち消し合っています', meeting: '強め合うほうへ、移っています' } satisfies Record<Beat['kind'], string>,
+      passed: (time: string, trips: string) => `鳴り始めから ${time}で、波は ${trips} 往復しました。`,
+      quieter: {
+        string: (level: string) => `音の大きさは、鳴り始めより ${level} 小さくなりました。`,
+        strings: (level: string) => `2 本を足した音は、鳴り始めより ${level} 小さくなっています。`,
+        pipe: (level: string) => `音の大きさは、たたき終わりより ${level} 小さくなりました。`,
+      },
+      same: '音の大きさは、まだ、ほとんど変わっていません。',
+      steady: '減らない設定なので、1 往復ごとの波の大きさも、エネルギーも変わりません。',
+      energy: { string: (share: string) => `残っているエネルギーは、鳴り始めの ${share} です。`, pipe: (share: string) => `残っているエネルギーは、たたき終わりの ${share} です。` },
+      beats: {
+        adding: (offset: string, count: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と山が、ほぼ重なっています。うなりは、1 秒に ${count} 回です。`,
+        parting: (offset: string, count: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と山が重なる所から、山と谷が重なる所へ、移っている途中です。うなりは、1 秒に ${count} 回です。`,
+        cancelling: (offset: string, count: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と谷が、ほぼ重なっています。1 本ずつの弦は揺れていて、足した音だけが小さくなります。うなりは、1 秒に ${count} 回です。`,
+        meeting: (offset: string, count: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と谷が重なる所から、山と山が重なる所へ、移っている途中です。うなりは、1 秒に ${count} 回です。`,
+      } satisfies Record<Beat['kind'], unknown>,
+    },
+    /** 元の形と比べる（5.9） */
+    returned: {
+      countingTitle: 'ここから数えます',
+      title: (time: string) => `元の形に戻りました（${time} 回め）`,
+      placeTitle: (time: string) => `同じ所に戻りました（${time} 回め）`,
+      /** 弦が 2 本のとき */
+      firstTitle: (time: string) => `1 本目の弦が、元の形に戻りました（${time} 回め）`,
+      firstPlaceTitle: (time: string) => `1 本目の弦が、同じ所に戻りました（${time} 回め）`,
+      flippedTitle: '正負が逆の形になりました',
+      flippedPlaceTitle: '正負が逆の向きになりました',
+      frontTitle: '波の先頭が、左の端に戻りました',
+      counting: 'たたき終わった所です。図の下の、音圧の曲線の形を、覚えておいてください。',
+      /** 1/8 の `Step` の回数 */
+      count: {
+        open: (steps: string, _twice: string) => `1 往復（1/8 の Step で ${steps} 回）ごとに、この形をくり返します。`,
+        closed: (steps: string, twice: string) => `左の端が閉じているので、1 往復（1/8 の Step で ${steps} 回）で正負が逆の形になり、2 往復（${twice} 回）ごとに、この形をくり返します。`,
+      },
+      shrinking: 'くり返すたびに、少しずつ小さく、丸くなります。',
+      /** 左は、数え始めからの往復の数。右は、振れ幅の割合 */
+      pressure: {
+        exact: (trips: string, _share: string) => `数え始めから ${trips} 往復して、音圧の曲線が、まったく同じ形に戻りました。減らない設定なので、大きさも同じです。`,
+        near: (trips: string, share: string) => `数え始めから ${trips} 往復して、音圧の曲線が、元の形に戻りました。減ったぶん、小さく、少し丸くなっています。振れ幅は、数え始めの ${share} です。`,
+        changed: (trips: string, share: string) => `数え始めから ${trips} 往復して、波が、同じ所へ、同じ向きで戻りました。高い倍音が先に減ったので、形は、だいぶ丸くなっています。振れ幅は、数え始めの ${share} です。`,
+      } satisfies Record<Returned['kind'], unknown>,
+      flipped: {
+        exact: (trips: string, _share: string) => `数え始めから ${trips} 往復して、音圧の曲線が、正負だけが逆の形になりました。減らない設定なので、大きさは同じです。`,
+        near: (trips: string, share: string) => `数え始めから ${trips} 往復して、音圧の曲線が、正負が逆の形になりました。減ったぶん、小さく、少し丸くなっています。振れ幅は、数え始めの ${share} です。`,
+        changed: (trips: string, share: string) => `数え始めから ${trips} 往復して、波が、同じ所へ、正負が逆の向きで戻りました。高い倍音が先に減ったので、形は、だいぶ丸くなっています。振れ幅は、数え始めの ${share} です。`,
+      } satisfies Record<Returned['kind'], unknown>,
+      again: '左の端が閉じているので、元の向きに戻るには、もう 1 往復かかります。',
+      triangle: {
+        exact: (trips: string, _share: string) => `行きの波と帰りの波が、${trips} 往復して、また同じ所で重なり、初めの三角と、まったく同じ形に戻りました。減らない設定なので、大きさも同じです。`,
+        near: (trips: string, share: string) => `行きの波と帰りの波が、${trips} 往復して、また同じ所で重なり、初めの三角に戻りました。減ったぶん、小さく、少し丸くなっています。振れ幅は、鳴り始めの ${share} です。`,
+        changed: (trips: string, share: string) => `行きの波と帰りの波が、${trips} 往復して、また同じ所で重なりました。高い倍音が先に減ったので、三角は、だいぶ丸くなっています。振れ幅は、鳴り始めの ${share} です。`,
+      } satisfies Record<Returned['kind'], unknown>,
+      front: (time: string) => `たたいた波の先頭が、1 往復して、左の端に戻りました。鳴り始めから ${time}です。`,
+      trips: (trips: string, time: string) => `たたき始めから ${trips} 往復しました。鳴り始めから ${time}です。`,
+      /** 往復の時間から、高さが決まる */
+      pitch: {
+        string: (time: string, count: string) => `1 往復に ${time}かかるので、弦は、1 秒に ${count} 回揺れます。これが、音の高さです。`,
+        open: (time: string, count: string) => `1 往復（${time}）ごとに同じ形をくり返すので、1 秒に ${count} 回です。これが、音の高さです。`,
+        closed: (time: string, count: string) => `左の端が閉じているので、同じ形をくり返すのは 2 往復（${time}）ごとで、1 秒に ${count} 回です。これが、音の高さです。`,
+      },
+      drifting: (time: string) => `2 本目の弦は、1 往復に ${time}かかるので、1 本目とずれていきます。`,
+      together: '2 本目の弦も、同じ速さで往復しています。',
+    },
+    bounced: {
+      titles: { left: '左の端で返りました', right: '右の端で返りました', both: '両方の端で返りました' },
+      /** 波の頭が、ちょうど端にあるとき */
+      turningTitles: { left: '左の端で、返るところです', right: '右の端で、返るところです' },
+      between: (from: string, to: string, told: string) => `${from}から ${to}の間に、${told}。`,
+      joint: '。',
+      ends: { left: '左の端', right: '右の端' },
+      openEnds: { left: '開いた左の端', right: '開いた右の端' },
+      closedEnd: '閉じた左の端',
+      crest: (height: string) => `山（${height}）`,
+      trough: (height: string) => `谷（${height}）`,
+      string: (head: string, end: string, after: string) => `${head}が${end}に着き、${after}になって返りました`,
+      flips: (head: string, end: string, after: string) => `${head}が${end}に着き、正負が逆（${after}）になって返りました`,
+      keeps: (head: string, end: string, after: string) => `${head}が${end}に着き、同じ正負（${after}）のまま返りました`,
+      why: {
+        string: '固定された端では、弦は動けません。行きと帰りを足すと、いつも 0 になるように、波は、正負が逆になって返ります。',
+        open: '開いた端は、外の空気につながっているので、音圧が、いつも、ほぼ 0 です。行きと帰りを足すと 0 になるように、波は、正負が逆になって返ります。',
+        closed: '閉じた端は行き止まりで、空気が動けません。押した空気が、同じ強さで押し返されるので、音圧は、同じ正負のまま返ります。',
+      },
+    },
+    travelling: {
+      title: '波は、途中を進んでいます',
+      heads: {
+        string: { right: { crest: (height: string) => `行きの波の山（${height}）`, trough: (height: string) => `行きの波の谷（${height}）` }, left: { crest: (height: string) => `帰りの波の山（${height}）`, trough: (height: string) => `帰りの波の谷（${height}）` } },
+        pipe: { right: { crest: (pressure: string) => `音圧が高い、行きの波（${pressure}）`, trough: (pressure: string) => `音圧が低い、行きの波（${pressure}）` }, left: { crest: (pressure: string) => `音圧が高い、帰りの波（${pressure}）`, trough: (pressure: string) => `音圧が低い、帰りの波（${pressure}）` } },
+      },
+      moving: {
+        right: (head: string, place: string) => `${head}が、左の端から ${place} の所を、右へ進んでいます。`,
+        left: (head: string, place: string) => `${head}が、左の端から ${place} の所を、左へ進んでいます。`,
+      },
+      next: (time: string, end: string) => `次に端に着くのは、約 ${time}後、${end}です。`,
+      bothEnds: '両方の端',
+      tappingTitle: 'まだ、たたいている途中です',
+      tapping: (place: string, until: string) => `左の端から、圧力の波を送り込んでいます。波の先頭は、左の端から ${place} の所まで進みました。たたくのは、${until}までです。`,
+    },
   },
   changes: { title: '標準と違う値' },
   values: {

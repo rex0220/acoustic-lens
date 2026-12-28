@@ -1,6 +1,6 @@
 // 製品の画面を、窓 38 通りで調べる（設計書 5.14、付録 C.8・C.9）。Reactor Lens の同じ道具から写して直した。
 // 使い方: VITE_BASE_PATH=/acoustic-lens/ npm run build && node prototypes/phase1/serve.mjs dist 4417 を動かしてから、node prototypes/phase1/check-screen.mjs [何組目] [組の数] [文字の大きさ（%）] [写真を置く場所]
-// 直している間は、ONLY=320x480,1200x600 のように、窓を選べる。SILENT=1 なら、音を出せない機械のふりをして、知らせが出ている並びを調べる
+// 直している間は、ONLY=320x480,1200x600 のように、窓を選べる。SILENT=1 なら、音を出せない機械のふりをして、知らせが出ている並びを調べる。BARS=1 なら、送りの棒を出す
 import { launch } from './chrome.mjs';
 const SIZES = [[1920,1080],[1680,1050],[1440,900],[1366,768],[1366,650],[1280,800],[1280,720],[1280,600],[1200,600],[1199,680],[1180,820],[1024,768],[1024,680],[900,700],[820,1180],[768,1024],[768,680],[767,544],[767,543],[844,390],[740,360],[667,375],[640,360],[568,320],[480,544],[480,543],[480,320],[479,544],[430,932],[390,844],[390,667],[390,544],[360,740],[320,568],[320,544],[390,500],[360,480],[320,480]];
 const [part = 0, parts = 1, percent = 100] = process.argv.slice(2, 5).map(Number), only = process.env.ONLY?.split(','), shots = process.argv[5];
@@ -24,6 +24,7 @@ const probe = `(async () => {
     '標準の弦': async () => { await choose('string'); await press(STEP); },
     '閉管': async () => { await choose('open-closed'); for (let i = 0; i < 12; i += 1) await press(STEP); },
     '閉管 1x': async () => { await choose('open-closed'); await press(BEGIN); },
+    'うなり 4 回め': async () => { await choose('beats'); for (let i = 0; i < 4; i += 1) await press(STEP); },
     'うなり 1x': async () => { await choose('beats'); await press(BEGIN); },
     '弾く位置の終わり': async () => { await choose('pluck'); group('移る', 'Go to').children[2].click(); await drawn(); },
   };
@@ -53,6 +54,7 @@ const probe = `(async () => {
       const area = one('.figure .absolute'); if (box(area).height < 120) add('図が小さすぎる', at + ' ' + Math.round(box(area).height));
       if (!big && innerWidth >= 1280 && box(one('.controls')).height > 80 && !one('.controls [role=status]').textContent) add('操作が 3 段になる', at);
       const m = one('.meters-panel'); if (m.scrollHeight > m.clientHeight + 1) add('計測が縦に切れる', at);
+      const tall = Math.round(box(one('.story')).height); if ((heights.story ??= tall) !== tall) add('解説の欄の高さが変わる ' + (tall - heights.story), at);
       if (box(one('.story')).height < 30 || box(one('.values')).height < 40) add('解説か値の欄がつぶれる', at);
       if (box(one('.changes')).height < 17) add('標準と違う値が見えない', at);
       if (promised) { if (document.documentElement.scrollHeight > innerHeight + 1) add('約束した高さで送る ' + (document.documentElement.scrollHeight - innerHeight), at); for (const e of panels) if (box(e).bottom > innerHeight + 1) add('窓の外 ' + e.className.slice(0, 40), at); }

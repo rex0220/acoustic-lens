@@ -35,8 +35,19 @@ export function percent(share: number): string {
   const hundredth = share * 100;
   return share > 0 && rounded(hundredth, 2) === 0 ? '< 0.01' : fixed(hundredth, 2);
 }
+/** 小数 1 桁の割合。0 に丸まる小さいものは、`tiny` と書く */
+export const share = (value: number, tiny: string): string => (value > 0 && rounded(value * 100, 1) === 0 ? tiny : `${fixed(value * 100, 1)}%`);
 /** 有効数字 3 桁 */
 export const significant = (value: number): string => fixed(value, Math.max(0, 2 - Math.floor(Math.log10(Math.abs(value) || 1))));
+/** 波の高さや音圧。有効数字 3 桁で、正の数にも「+」を付ける。境目より小さければ、1000 分の 1 の単位で書く */
+const wave = (value: number, unit: string, small: string): string => {
+  const isSmall = Math.abs(value) < 0.1;
+  return `${value < 0 ? '−' : '+'}${significant(Math.abs(value) * (isSmall ? 1000 : 1))} ${isSmall ? small : unit}`;
+};
+/** 弦の波の高さ。「+1.48 mm」「−2.98 µm」 */
+export const waveHeight = (metres: number): string => wave(metres * 1e3, 'mm', 'µm');
+/** 管の音圧。「+98.2 Pa」「−45.3 mPa」 */
+export const wavePressure = (pascals: number): string => wave(pascals, 'Pa', 'mPa');
 export const millimetres = (value: number): string => `${fixed(value * 1e3, 2)} mm`;
 export const millimetresPerSecond = (value: number): string => `${fixed(value * 1e3, 1)} mm/s`;
 
@@ -48,6 +59,25 @@ export function widthText(width: number, unit: 'N' | 'Pa'): string {
   return `±${fixed(width / size, Math.max(0, -Math.floor(Math.log10(width / size) + 1e-9)))} ${prefix}${unit}`;
 }
 
+export interface NumberWords {
+  /** 続いた番号の間に書く字 */
+  readonly to: string;
+  readonly separator: string;
+}
+/** 番号の並び。3 つ以上続けば「9〜12」と縮める */
+export function numbersText(numbers: readonly number[], { to, separator }: NumberWords): string {
+  const runs: number[][] = [];
+  for (const number of numbers) {
+    const last = runs.at(-1);
+    if (last?.at(-1) === number - 1) last.push(number);
+    else runs.push([number]);
+  }
+  return runs.map((run) => (run.length > 2 ? `${run[0]}${to}${run.at(-1)}` : run.join(separator))).join(separator);
+}
+
+/** 数と、すぐ後の単位や語の間で、行を折らせない。「0.207」と「m」が、2 行に分かれないように */
+export const unbroken = (sentence: string): string => sentence.replace(/(\d) (?=\S)/g, '$1\u00a0');
+
 const LETTERS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'] as const;
 /** 音名。「A3」「C♯4」 */
 export const letterOf = ({ step, octave }: Note): string => `${LETTERS[step]}${octave}`;
@@ -56,6 +86,8 @@ export interface TimeUnits {
   readonly millisecond: string;
   readonly second: string;
 }
+/** 秒で書く時間。小数 2 桁 */
+export const secondsText = (seconds: number, { second }: TimeUnits): string => `${fixed(seconds, 2)} ${second}`;
 /** 鳴り始めからの時刻。1 秒までは「4.55 ミリ秒」、そこから先は「1.23456 秒」。いちばん短い 1/8 の 1 区間（0.06 ミリ秒ほど）でも、数字が変わる桁にする */
 export function moment(seconds: number, { millisecond, second }: TimeUnits): string {
   const milliseconds = seconds * 1000;

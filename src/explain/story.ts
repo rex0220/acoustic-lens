@@ -1,0 +1,91 @@
+// 解説の場面と、書く値（UI-10、docs/architecture.md 5.9）。文字は含まない。文は src/text/story.ts が作る。
+import type { Arrival } from '../engine';
+import type { Head } from './heads';
+import type { Voiced } from './overtones';
+import type { Gap, Note } from './pitch';
+
+/** 鳴らすものの種類。文の言い方が違う */
+export type Kind = 'string' | 'strings' | 'open' | 'closed';
+
+export interface Story {
+  readonly kind: Kind;
+  readonly scene: Scene;
+}
+/** 倍音の段落。弦が 2 本で、1 本ずつ違えば 2 つ */
+export interface Overtones {
+  readonly voices: readonly [Voiced] | readonly [Voiced, Voiced];
+  /** この先の変わり方。鳴り終わりでは `null` */
+  readonly course: 'fading' | 'steady' | null;
+}
+/** 元の形と比べた結果。`near` は少し、`changed` はだいぶ、形が変わった。`share` は、振れ幅の割合（0〜1） */
+export interface Returned {
+  readonly kind: 'exact' | 'near' | 'changed';
+  readonly share: number;
+}
+/** 「この間」に端に着いた波。時刻は秒 */
+export interface Bounce {
+  readonly from: number;
+  readonly to: number;
+  readonly arrivals: readonly Arrival[];
+}
+/** 2 本の基音のずれ。`offset` は、1 周期の中の割合（0〜0.5） */
+export interface Beat {
+  readonly kind: 'adding' | 'parting' | 'cancelling' | 'meeting';
+  readonly offset: number;
+  /** 1 秒のうなりの回数 */
+  readonly rate: number;
+}
+
+/** 場面。時間は秒、往復は 1 本目で数えた回数。`end` と `tenth` では、端数も入る */
+export type Scene =
+  | {
+      readonly kind: 'playing';
+      readonly fundamentals: readonly number[];
+      readonly note: Note;
+      /** 弦が 2 本のときだけ */
+      readonly gap: Gap | null;
+      readonly tripTime: number;
+      readonly hasCorrection: boolean;
+      readonly overtones: Overtones;
+    }
+  /** 遅い速さ。`trip` は、何往復めか。`speed` は、何分の 1 の速さか */
+  | { readonly kind: 'slow'; readonly trip: number; readonly tripTime: number; readonly speed: number }
+  | { readonly kind: 'end'; readonly time: number; readonly trips: number; readonly isFading: boolean; readonly overtones: Overtones }
+  /** 弦の鳴り始め。`at` は %、`height` は m。2 本とも同じなら 1 つ */
+  | { readonly kind: 'pulled'; readonly plucks: readonly { readonly at: number; readonly height: number }[] }
+  /** 管の鳴り始め。たたく波の頭（Pa）と、長さ（秒） */
+  | { readonly kind: 'tap'; readonly pressure: number; readonly duration: number; readonly hasCorrection: boolean }
+  | {
+      readonly kind: 'tenth';
+      readonly time: number;
+      readonly trips: number;
+      readonly isFading: boolean;
+      /** 音の大きさの、鳴り始めからの差（dB）。弦が 2 本で、うなりと呼べなければ `null` */
+      readonly level: number | null;
+      /** 残っているエネルギーの割合 */
+      readonly energy: number;
+      readonly beat: Beat | null;
+    }
+  /** 管の数え始め */
+  | { readonly kind: 'counting'; readonly isFading: boolean; readonly bounce: Bounce | null }
+  /** 管で、数え始めから `trips` 往復した所。`isFlipped` は、正負が逆か */
+  | { readonly kind: 'counted'; readonly trips: number; readonly isFlipped: boolean; readonly returned: Returned; readonly bounce: Bounce | null }
+  /** 弦の往復の節目。`other` は、2 本目の 1 往復の時間 */
+  | {
+      readonly kind: 'triangle';
+      readonly trips: number;
+      readonly returned: Returned;
+      readonly tripTime: number;
+      readonly fundamental: number;
+      readonly other: { readonly tripTime: number; readonly isSame: boolean } | null;
+      readonly bounce: Bounce | null;
+    }
+  /** 管の往復の節目 */
+  | { readonly kind: 'front'; readonly trips: number; readonly time: number; readonly tripTime: number; readonly fundamental: number; readonly bounce: Bounce | null }
+  | { readonly kind: 'bounced'; readonly bounce: Bounce }
+  /** `next` は、次に端に着くまでの時間と、着く端 */
+  | { readonly kind: 'travelling'; readonly heads: readonly [Head, ...Head[]]; readonly next: { readonly index: number; readonly time: number; readonly end: 'left' | 'right' | 'both' } }
+  /** 波の頭が、ちょうど端のマスにある */
+  | { readonly kind: 'turning'; readonly end: 'left' | 'right' }
+  /** 管をたたいている途中。波の先頭の場所（m）と、たたき終わりの時刻 */
+  | { readonly kind: 'tapping'; readonly front: number; readonly until: number };
