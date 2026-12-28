@@ -73,6 +73,63 @@
   grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
 }
 
+/* 組み替えの、数を書く欄 */
+.fields {
+  display: grid;
+  gap: 0.25rem 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr));
+}
+/* 前と後の表。文も入るので、折り返す */
+.compare {
+  border-collapse: collapse;
+}
+.compare :is(th, td) {
+  border-bottom: 1px solid var(--color-raised);
+  padding: 0 0 0 0.5rem;
+  text-align: right;
+  vertical-align: top;
+}
+.compare th {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+.compare td {
+  font-variant-numeric: tabular-nums;
+}
+.compare :is(th, td):first-child {
+  width: 36%;
+  padding-left: 0;
+  text-align: left;
+}
+.compare tbody + tbody > tr:first-child > * {
+  padding-top: 0.375rem;
+}
+/* 1 行に入る字が少なければ、名前を上の行に、値を下の 2 列に置く */
+.values {
+  container-type: inline-size;
+}
+@container (max-width: 17.5rem) {
+  .compare :is(thead, tbody) {
+    display: block;
+  }
+  .compare tr {
+    display: grid;
+    border-bottom: 1px solid var(--color-raised);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .compare :is(th, td) {
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+  .compare td span {
+    white-space: normal;
+  }
+  .compare :is(th, td):first-child {
+    width: auto;
+    grid-column: 1 / -1;
+  }
+}
+
 /* 狭い窓。解説と大きい図をひとまとまりにして、窓の高さに収める。小さい図は出さない */
 @media (max-width: 47.99rem) {
   .page {

@@ -19,6 +19,11 @@ const probe = `(async () => {
   const controls = () => [...one('.controls').querySelectorAll('button')]; const [BEGIN, PAUSE, BACK, STEP] = [0, 1, 2, 3];
   const press = async (i) => { controls()[i].click(); await drawn(); };
   const choose = async (id) => { const s = one('select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, id); s.dispatchEvent(new Event('change', { bubbles: true })); await drawn(); };
+  // React は、押した次の仕事で描き直す。並びが落ち着くまで待つのは、組ごとに、最後の 1 回でよい
+  const flush = () => new Promise((ok) => setTimeout(ok));
+  const tab = async (i) => { group('詳しい値', 'Details').children[i].click(); await drawn(); };
+  const fields = () => [...document.querySelectorAll('.fields input')];
+  const write = async (input, value) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); await drawn(); input.form.requestSubmit(); await drawn(); };
   // 動いている間の並びは、音の無い遅い速さと、1x の両方で見る。1x は、鳴り終わる前に調べ終わらないことがあるので、そのつど鳴らし直す
   const SCENES = {
     '標準の弦': async () => { await choose('string'); await press(STEP); },
@@ -26,29 +31,35 @@ const probe = `(async () => {
     '閉管 1x': async () => { await choose('open-closed'); await press(BEGIN); },
     'うなり 4 回め': async () => { await choose('beats'); for (let i = 0; i < 4; i += 1) await press(STEP); },
     'うなり 1x': async () => { await choose('beats'); await press(BEGIN); },
+    // 値を 6 つ変え、「前の音」「後の音」も出た、いちばん混んだ並び（5.11）
+    '管を組み替え': async () => { await choose('open-closed'); await tab(1); const [length, temperature, radius] = fields(); await write(length, '1.2345'); await write(temperature, '-7.25'); await write(radius, '12.75'); group('開口端補正', 'End correction').children[1].click(); await drawn(); [...document.querySelectorAll('[data-field=decay] button')].at(-1).click(); await drawn(); await press(STEP); },
+    '弦 2 本を組み替え': async () => { await choose('beats'); await tab(1); const [, tension, , , decay] = fields(); await write(tension, '101.25'); await write(decay, '3.125'); group('移る', 'Go to').children[2].click(); await drawn(); },
     '弾く位置の終わり': async () => { await choose('pluck'); group('移る', 'Go to').children[2].click(); await drawn(); },
   };
   if (${Boolean(process.env.SILENT)}) { globalThis.AudioContext = undefined; for (const name of Object.keys(SCENES)) if (!name.endsWith('1x')) delete SCENES[name]; }
   for (const [scene, go] of Object.entries(SCENES)) {
-    await go();
-    for (const lang of ['ja', 'en']) for (const fig of [0, 0.5, 1, 1.5, 2]) for (const open of innerWidth < 48 * rem ? [false, true] : [false]) {
-      one('button[lang=' + lang + ']').click(); await drawn();
+    await tab(0); await go();
+    const isRebuilt = scene.endsWith('組み替え');
+    if (isRebuilt !== (document.querySelectorAll('[data-change]').length === 6 && one('.changes [role=group]') !== null)) add('組み替えが、できていない', scene);
+    for (const lang of ['ja', 'en']) for (const show of isRebuilt ? [1, 2] : [0]) for (const fig of isRebuilt ? [0] : [0, 0.5, 1, 1.5, 2]) for (const open of innerWidth < 48 * rem ? [false, true] : [false]) {
+      one('button[lang=' + lang + ']').click(); await flush();
+      group('詳しい値', 'Details').children[show].click(); await flush();
       // 0.5 は倍音を 1 つ重ねた図、1.5 は 1 秒の波形
-      group('大きく見る図', 'Large figure').children[Math.floor(fig)].click(); await drawn();
+      group('大きく見る図', 'Large figure').children[Math.floor(fig)].click(); await flush();
       if (fig < 1) group('重ねる倍音', 'Overlay harmonic').children[fig ? (scene.length % 5) + 1 : 0].click();
       if (Math.floor(fig) === 1) group('波形の長さ', 'Length of the waveform').children[fig === 1 ? 0 : 1].click();
-      await drawn();
+      await flush();
       const more = one('button[aria-expanded]');
       if ((more.getAttribute('aria-expanded') === 'true') !== open) more.click();
       if (scene.endsWith('1x') && !controls()[PAUSE].textContent.includes('Pause')) controls()[BEGIN].click();
       await drawn(); count += 1;
       if (${Boolean(process.env.SILENT)} !== (one('.controls [role=status]').textContent !== '')) add('知らせが、出るはずと違う', scene);
-      const at = [scene, lang, fig, open ? '開' : ''].join(' ');
+      const at = [scene, lang, fig, show, open ? '開' : ''].join(' ');
       if (document.documentElement.scrollWidth > innerWidth) add('横にはみ出す ' + (document.documentElement.scrollWidth - innerWidth), at);
       const panels = [...document.querySelectorAll('header, .controls, .story, .figure, .minis > section, .meters-panel, .values, .changes')].filter((e) => box(e).width > 0);
       panels.forEach((a, i) => panels.slice(i + 1).forEach((b) => { if (hit(box(a), box(b))) add('欄が重なる ' + a.className.slice(0, 40) + ' / ' + b.className.slice(0, 40), at); }));
       for (const e of [...panels, ...document.querySelectorAll('.scroll-pane')]) if (e.scrollWidth > e.clientWidth + 1) add('中身が横にはみ出す ' + e.className.slice(0, 40) + ' ' + (e.scrollWidth - e.clientWidth), at);
-      for (const e of document.querySelectorAll('.controls button, .controls label, .controls p:not(.sr-only), header button, header h1, .figure button, .figure-note p')) if (box(e).width > 0 && (e.scrollWidth > e.clientWidth + 1 || box(e).right > innerWidth)) add('文字が切れる', at + ' ' + e.textContent.slice(0, 30));
+      for (const e of document.querySelectorAll('.controls button, .controls label, .controls p:not(.sr-only), header button, header h1, .figure button, .figure-note p, .changes button, .changes b, .values button, .values input, .compare :is(th, td)')) if (box(e).width > 0 && (e.scrollWidth > e.clientWidth + 1 || box(e).right > innerWidth)) add('文字が切れる', at + ' ' + e.textContent.slice(0, 30));
       for (const e of document.querySelectorAll('.meters dt, .meters dd')) if (e.scrollWidth > e.clientWidth + 1 || box(e).right > box(one('.meters-panel')).right) add('計測が切れる', at + ' ' + e.textContent);
       if (!big && innerWidth < 768 && (innerWidth >= 480 || innerHeight >= 544)) { const [a, b] = [box(one('.story')), box(one('.figure'))]; const d = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top); if (d > innerHeight) add('解説と図が一度に入らない ' + Math.round(d - innerHeight), at); }
       const area = one('.figure .absolute'); if (box(area).height < 120) add('図が小さすぎる', at + ' ' + Math.round(box(area).height));
@@ -57,6 +68,7 @@ const probe = `(async () => {
       const tall = Math.round(box(one('.story')).height); if ((heights.story ??= tall) !== tall) add('解説の欄の高さが変わる ' + (tall - heights.story), at);
       if (box(one('.story')).height < 30 || box(one('.values')).height < 40) add('解説か値の欄がつぶれる', at);
       if (box(one('.changes')).height < 17) add('標準と違う値が見えない', at);
+      if (one('.changes').scrollHeight > one('.changes').clientHeight + 1) add('標準と違う値が入り切らない ' + (one('.changes').scrollHeight - one('.changes').clientHeight), at);
       if (promised) { if (document.documentElement.scrollHeight > innerHeight + 1) add('約束した高さで送る ' + (document.documentElement.scrollHeight - innerHeight), at); for (const e of panels) if (box(e).bottom > innerHeight + 1) add('窓の外 ' + e.className.slice(0, 40), at); }
       for (const svg of document.querySelectorAll('svg[role=img]')) { const r = box(svg); if (r.width === 0) continue; const texts = [...svg.querySelectorAll('text')]; const boxes = texts.map(box);
         for (const t of texts) if (parseFloat(getComputedStyle(t).fontSize) * svg.getScreenCTM().a < 11.99) add('図の文字が小さい', at);
@@ -65,14 +77,14 @@ const probe = `(async () => {
       if (scene === '標準の弦' && fig === 0 && lang === 'ja' && !open) Object.assign(heights, { page: document.documentElement.scrollHeight, figure: Math.round(box(area).height), values: Math.round(box(one('.values')).height), controls: Math.round(box(one('.controls')).height) });
     }
   }
-  await choose('open-closed'); one('button[lang=ja]').click(); group('大きく見る図', 'Large figure').children[0].click(); for (let i = 0; i < 12; i += 1) await press(STEP);
+  await tab(0); await choose('open-closed'); one('button[lang=ja]').click(); group('大きく見る図', 'Large figure').children[0].click(); for (let i = 0; i < 12; i += 1) await press(STEP);
   return { count, heights, out: Object.entries(out).map(([k, v]) => [k, v.length, v.slice(0, 3)]) };
 })()`;
 const page = await launch({ text: (16 * percent) / 100 }); let total = 0, bad = 0;
 try {
   for (const [i, [w, h]] of SIZES.entries()) {
     if (only ? !only.includes(`${w}x${h}`) : i % parts !== part) continue;
-    await page.size(w, h); await page.open('http://127.0.0.1:4417/acoustic-lens/');
+    await page.size(w, h); await page.open(`http://127.0.0.1:${process.env.PORT ?? 4417}/acoustic-lens/`);
     if (await page.run('parseFloat(getComputedStyle(document.documentElement).fontSize)') !== (16 * percent) / 100) throw new Error('文字の大きさが変わっていません');
     const { count, heights, out } = await page.run(probe); total += count;
     console.log(`${w}×${h} ${JSON.stringify(heights)}`);

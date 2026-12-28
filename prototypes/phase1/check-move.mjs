@@ -2,7 +2,7 @@
 // node check-move.mjs load（読み込むもの）/ keys（キーボード）/ step（Step の時間）/ calm（視差効果を減らす）/ run [実験の id] [body | body3 | wave | second | bars]（描き替えの間隔。大きい図は、弦と管、3 倍音を重ねた図、3 周期、1 秒、倍音）
 import { launch } from './chrome.mjs';
 const [part, id = 'string', view = 'body'] = process.argv.slice(2);
-const URL_ = 'http://127.0.0.1:4417/acoustic-lens/';
+const URL_ = `http://127.0.0.1:${process.env.PORT ?? 4417}/acoustic-lens/`;
 const page = await launch();
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const key = async (name, code, text) => { await page.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key: name, code: name, windowsVirtualKeyCode: code, ...(text ? { text } : {}) }); await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code: name, windowsVirtualKeyCode: code }); };

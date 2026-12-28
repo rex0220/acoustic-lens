@@ -1,24 +1,15 @@
-// 再生: 見ている時刻と、動き（STP-01〜08、UI-02、docs/architecture.md 5.5）。状態は、そのつど `stateAt` で求め、履歴は持たない。
+// 再生: 見ている側と時刻と、動き（STP-01〜08、UI-02・UI-12・UI-14、docs/architecture.md 5.5・5.11）。状態は、そのつど `stateAt` で求め、履歴は持たない。
 // React と DOM は使わない。時計と音は、外から受け取る。
-import { createRun, type InstrumentDefinition, nextMark, parseInstrument, previousMark, type Run, type State, stateAt, type StepUnit, tickAt } from '../../engine';
+import { nextMark, previousMark, type State, stateAt, type StepUnit, tickAt } from '../../engine';
+import { type ChosenKind, type SettingKey, standardOf, type Values } from '../../share/settings';
+import { adjusted, openPair, type Pair, rebuilt, type Side, turnedInto, viewedIn } from './rebuild';
+import type { Source } from './source';
 
 /** 実際の何分の 1 の速さで動かすか。1 だけ、音が出る（AUD-04） */
 export const SPEEDS = [1, 200, 1000] as const;
 export type Speed = (typeof SPEEDS)[number];
 /** 1 区間の長さ。画面で選ぶ順 */
 export const UNITS: readonly StepUnit[] = ['eighth', 'round-trip', 'tenth'];
-
-/** 鳴らすもの。定義と、同じ定義の計算 */
-export interface Source {
-  readonly definition: InstrumentDefinition;
-  readonly run: Run;
-}
-/** 検査の済んだ定義から作る。実験の定義は、どれも通ることを、テストで確かめてある */
-export function sourceOf(definition: unknown): Source {
-  const result = parseInstrument(definition);
-  if (!result.ok) throw new Error(`定義を読めません: ${result.diagnostics.map(({ where, message }) => `${where} ${message}`).join('、')}`);
-  return { definition: definition as InstrumentDefinition, run: createRun(result.instrument) };
-}
 
 /** 音を出す側（hooks/stage.ts が、src/audio/output.ts につなぐ）。時刻は、鳴り始めからの秒 */
 export interface Sounder {
@@ -44,13 +35,23 @@ export type Motion = 'still' | 'move' | 'step';
 export const JUMPS = ['start', 'trip', 'end'] as const;
 export type Jump = (typeof JUMPS)[number];
 
+/** スライダーで変える値 */
+export type SliderKey = 'length' | 'at';
+
 export interface Player {
+  /** 聴き比べる 2 つと、見ている側。決まっていない組み替えがあれば、決めた後のもの */
+  readonly pair: Pair;
+  /** 見ている側 */
   readonly source: Source;
   /** いまの時刻の状態。`Step` の途中では、着く先。時刻・計測・解説は、これで書く */
   readonly state: State;
   /** 図に見せる状態。`Step` の途中だけ、`state` と違う */
   readonly shown: State;
   readonly motion: Motion;
+  /** 動いているか、いまの組み替えが決まったら動き出すか */
+  readonly isGoing: boolean;
+  /** 描き替えのたびに `advance` を呼ぶ要があるか */
+  readonly isBusy: boolean;
   readonly speed: Speed;
   readonly unit: StepUnit;
   /** 1x で動いているか。図は、いまの形の代わりに、動いた範囲と、ゆっくり動かした形を見せる（UI-06） */
@@ -73,8 +74,19 @@ export interface Player {
   seek(tick: number): void;
   setSpeed(speed: Speed): void;
   setUnit(unit: StepUnit): void;
-  /** 別のものを、時刻 0 で止めて見せる */
-  open(source: Source): void;
+  /** 別のものを、時刻 0 で止めて見せる。`before` は、聴き比べる「前」 */
+  open(after: Source, before?: Source | null): void;
+  /** 「前の音」「後の音」。見る側を替えて、1x で時刻 0 から鳴らす */
+  listen(side: Side): void;
+  /** スライダーを動かした。`isHeld` は、指やマウスで押さえている間。離すか、押さえていなければ 0.5 秒たつまで、決めない（5.11） */
+  adjust(key: SliderKey, value: number, isHeld: boolean): void;
+  /** スライダーを離した。決まっていない組み替えを、決める */
+  settle(): void;
+  /** 値を 1 つ決める。範囲の中の値だけを渡す */
+  set<Key extends SettingKey>(key: Key, value: Values[Key]): void;
+  /** 値を 1 つ、標準に戻す */
+  restore(key: SettingKey): void;
+  turnInto(kind: ChosenKind): void;
   setCalm(isCalm: boolean): void;
   /** 音を出せなくなった。最後に聴こえていた所（秒）から、音なしのまま、ふつうの時計で動かす（AUD-06） */
   silence(seconds: number): void;
@@ -91,8 +103,24 @@ type Move =
   | { readonly kind: 'clock'; readonly from: number; readonly since: number }
   | { readonly kind: 'step'; readonly from: number; readonly since: number; readonly time: number };
 
+/** キーで動かしたスライダーを、最後の操作から何ミリ秒で決めるか */
+const SETTLE_TIME = 500;
+/** 決まっていない組み替え（5.11） */
+interface Draft {
+  readonly key: SliderKey;
+  /** 始める前の、2 つと状態 */
+  readonly origin: Pair;
+  readonly state: State;
+  /** 始める前に、動いていたか */
+  readonly wasMoving: boolean;
+  /** 決める時刻（ミリ秒）。押さえている間は `null` */
+  readonly until: number | null;
+}
+
 export function createPlayer(first: Source, { sounder, now, read = stateAt }: PlayerOptions): Player {
+  let pair = openPair(first, null);
   let source = first;
+  let draft: Draft | null = null;
   let state = begun(read(first.run, 0));
   let shown = state;
   let speed: Speed = 1;
@@ -102,14 +130,16 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
   let hasFailed = false;
 
   /** 時刻 tick の状態にする。計算できなければ、見せていたもののままにして `false`（ENG-07） */
-  function land(tick: number, next = source): boolean {
-    const result = read(next.run, tick);
+  function land(tick: number, next = pair): boolean {
+    const result = read(viewedIn(next).run, tick);
     hasFailed = !result.ok;
-    if (result.ok) {
-      source = next;
-      state = shown = result.state;
-    }
+    if (result.ok) show(next, result.state);
     return result.ok;
+  }
+  function show(next: Pair, now: State): void {
+    pair = next;
+    source = viewedIn(next);
+    state = shown = now;
   }
 
   // 1 つの操作で、音を始めるか止めるのは、多くても 1 回にする（AD-22）。
@@ -130,8 +160,8 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
   const secondsOn = ({ from, since }: Extract<Move, { kind: 'clock' }>): number => from + (now() - since) / 1000 / speed;
 
   /** tick から動かす。いま鳴っていれば、その音は、音の側が止める */
-  function go(tick: number): void {
-    if (!land(tick) || tick === source.run.end) {
+  function go(tick: number, next = pair): void {
+    if (!land(tick, next) || tick === source.run.end) {
       cut();
     } else if (speed === 1) {
       move = { kind: 'sound' };
@@ -141,21 +171,44 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
       move = { kind: 'clock', from: state.seconds, since: now() };
     }
   }
-  function stay(tick: number): void {
+  function stay(tick: number, next = pair): void {
     cut();
-    land(tick);
+    land(tick, next);
   }
+  const isMoving = (): boolean => move !== null && move.kind !== 'step';
   /** `Step` の途中を見せるのを、やめる */
   function arrive(): void {
     move = null;
     shown = state;
   }
 
+  /** 決まっていない組み替えを、決める。時刻は 0 で、止まったまま。返すのは、始める前に動いていたか。動かすのは、呼んだ側 */
+  function conclude(): boolean {
+    const wasMoving = draft?.wasMoving === true;
+    draft = null;
+    return wasMoving;
+  }
+  function settle(): void {
+    if (conclude()) go(0);
+  }
+  /** 見ているものを、組み替える。動いていたなら、時刻 0 から動かす */
+  function change(make: (viewed: Source) => Source, key: SettingKey | null): void {
+    const wasUndecided = draft !== null;
+    const wasMoving = conclude() || isMoving();
+    const next = rebuilt(pair, make(source), key);
+    if (next === pair && !wasUndecided) return; // 同じ値なら、鳴っている音も、そのまま
+    if (wasMoving) go(0, next);
+    else stay(0, next);
+  }
+
   return {
+    get pair() { return pair; },
     get source() { return source; },
     get state() { return state; },
     get shown() { return shown; },
     get motion() { return move === null ? 'still' : move.kind === 'step' ? 'step' : 'move'; },
+    get isGoing() { return isMoving() || draft?.wasMoving === true; },
+    get isBusy() { return move !== null || (draft !== null && draft.until !== null); },
     get speed() { return speed; },
     get unit() { return unit; },
     get isFast() { return speed === 1 && move !== null && move.kind !== 'step'; },
@@ -163,29 +216,45 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
     get isCalm() { return isCalm; },
     get hasFailed() { return hasFailed; },
 
-    begin: () => go(0),
+    begin() {
+      conclude();
+      go(0);
+    },
     pause() {
+      conclude();
       if (move?.kind === 'step') arrive();
       else if (move !== null) stay(halt());
     },
     resume() {
+      conclude();
       if (move === null || move.kind === 'step') go(halt());
     },
     step() {
+      conclude();
       const from = halt();
       const middle = read(source.run, from);
       if (!land(nextMark(source.run, from, unit)) || isCalm || STEP_TIMES[unit] === 0 || state.tick === from || !middle.ok) return;
       shown = middle.state;
       move = { kind: 'step', from, since: now(), time: STEP_TIMES[unit] };
     },
-    stepBack: () => stay(previousMark(source.run, halt(), unit)),
+    stepBack() {
+      conclude();
+      stay(previousMark(source.run, halt(), unit));
+    },
     jump(to) {
+      conclude();
       const { roundTrip, end } = source.run;
       stay({ start: 0, trip: roundTrip, end }[to]);
     },
-    seek: stay,
+    seek(tick) {
+      conclude();
+      stay(tick);
+    },
     setSpeed(next) {
-      if (move === null || move.kind === 'step') {
+      if (conclude()) {
+        speed = next;
+        go(0);
+      } else if (move === null || move.kind === 'step') {
         arrive();
         speed = next;
       } else if (next !== speed) {
@@ -195,10 +264,35 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
       }
     },
     setUnit: (next) => void (unit = next),
-    open(next) {
-      cut();
-      land(0, next);
+    open(after, before = null) {
+      if (draft !== null) show(draft.origin, draft.state); // 捨てる
+      draft = null;
+      stay(0, openPair(after, before));
     },
+    listen(side) {
+      conclude();
+      if (side === 'before' && pair.before === null) return;
+      speed = 1;
+      go(0, { ...pair, side });
+    },
+    adjust(key, value, isHeld) {
+      if (draft?.key !== key) {
+        const wasMoving = conclude() || isMoving();
+        cut();
+        draft = { key, origin: pair, state, wasMoving, until: null };
+      }
+      const { origin } = draft;
+      if (land(0, rebuilt(origin, adjusted(viewedIn(origin), { [key]: value }), key))) {
+        draft = { ...draft, until: isHeld ? null : now() + SETTLE_TIME };
+      } else {
+        show(origin, draft.state); // 組み替える前に戻して、止める
+        draft = null;
+      }
+    },
+    settle,
+    set: (key, value) => change((viewed) => adjusted(viewed, { [key]: value }), key),
+    restore: (key) => change((viewed) => adjusted(viewed, { [key]: standardOf(viewed.definition)[key] }), null),
+    turnInto: (kind) => change((viewed) => turnedInto(viewed, kind), null),
     setCalm(next) {
       isCalm = next;
       if (isCalm && move?.kind === 'step') arrive();
@@ -207,6 +301,7 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
       if (move?.kind === 'sound') move = { kind: 'clock', from: seconds, since: now() };
     },
     advance() {
+      if (draft !== null && draft.until !== null && now() >= draft.until) return settle();
       if (move === null) return;
       if (move.kind === 'step') {
         const share = (now() - move.since) / move.time;

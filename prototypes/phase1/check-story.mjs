@@ -27,7 +27,7 @@ const page = await launch();
 try {
   for (const [i, [w, h]] of SIZES.entries()) {
     if (i % parts !== part) continue;
-    await page.size(w, h); await page.open('http://127.0.0.1:4417/acoustic-lens/');
+    await page.size(w, h); await page.open(`http://127.0.0.1:${process.env.PORT ?? 4417}/acoustic-lens/`);
     const { count, fits, heights, pane, worst } = await page.run(probe);
     console.log(`${w}×${h} 欄 ${heights.join('/')}（中 ${pane}） 送らずに読める ${fits}/${count}（${Math.round((fits / count) * 100)}%） ${worst}`);
   }

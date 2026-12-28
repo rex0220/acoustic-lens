@@ -1,4 +1,5 @@
-import type { Bounce, Head, Kind, Overtones, Scene, Story, Voiced } from '../explain';
+import type { Kind } from '../engine';
+import type { Bounce, Head, Overtones, Scene, Story, Voiced } from '../explain';
 import * as f from './format';
 import type { Text } from './index';
 

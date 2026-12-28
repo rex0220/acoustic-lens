@@ -1,22 +1,19 @@
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { type Energy, energyOf, harmonicsOf, shapeOf } from '../../engine';
 import { type Tab, TABS } from '../../share/look';
 import type { Text } from '../../text';
 import { fixed, millimetres, millimetresPerSecond, percent, significant } from '../../text/format';
+import type { DraftsHandle } from '../hooks/use-drafts';
 import type { PlayerHandle } from '../hooks/use-player';
+import { useTop } from '../hooks/use-top';
 import { Segments } from './Button';
+import { ComparePanel } from './ComparePanel';
+import { joined } from './joined';
 import { Panel } from './Panel';
+import { RebuildPanel } from './RebuildPanel';
 
 type Row = readonly [name: string, value: ReactNode, more?: ReactNode];
 type Shares = NonNullable<Energy['shares']>;
-
-/** 値を「/」でつなぐ。2 本の値は長いので、狭ければ「/」の後で折り返す */
-const joined = (values: readonly string[], unit = '') => values.map((value, i) => (
-  <Fragment key={i}>
-    <span className="whitespace-nowrap">{i < values.length - 1 ? `${value}/` : `${value}${unit}`}</span>
-    <wbr />
-  </Fragment>
-));
 
 /** 倍音ごとの周波数とエネルギーの割合、通り抜ける流れ、音の倍率（UI-11、5.10）。弦が 2 本なら、並べて書く */
 function Values({ handle: { player, stage }, text: { values: t } }: { readonly handle: PlayerHandle; readonly text: Text }) {
@@ -54,14 +51,21 @@ interface ValuesProps {
   readonly handle: PlayerHandle;
   readonly tab: Tab;
   readonly onTab: (tab: Tab) => void;
+  readonly drafts: DraftsHandle;
   readonly text: Text;
 }
-/** 詳しい値の欄（UI-11）。「組み替え」と「前と後」は、この後の段で作る（5.15 の 5） */
-export function ValuesPanel({ handle, tab, onTab, text }: ValuesProps) {
+/** 詳しい値の欄（UI-11） */
+export function ValuesPanel({ handle, tab, onTab, drafts, text }: ValuesProps) {
   const { values: t } = text;
+  const body = useTop(tab);
+  const contents = {
+    values: () => <Values handle={handle} text={text} />,
+    rebuild: () => <RebuildPanel {...handle} drafts={drafts} text={text} />,
+    compare: () => <ComparePanel player={handle.player} text={text} />,
+  } satisfies Record<Tab, () => ReactNode>;
   return (
     <Panel title={t.title} area="values" scrolls tools={<Segments label={t.title} current={tab} choices={TABS.map((key) => ({ key, label: t.tabs[key] }))} onChoose={onTab} />}>
-      <div className="text-[0.8125rem] leading-5">{tab === 'values' ? <Values handle={handle} text={text} /> : <p className="text-faint">{text.pending}</p>}</div>
+      <div ref={body} className="text-[0.8125rem] leading-5">{contents[tab]()}</div>
     </Panel>
   );
 }

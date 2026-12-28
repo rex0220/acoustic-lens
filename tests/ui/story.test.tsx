@@ -4,7 +4,7 @@ import { tellStory, TEXTS } from '../../src/text';
 import { explain } from '../../src/explain';
 import type { Experiment } from '../../src/samples';
 import { EXPERIMENTS, SAMPLES } from '../../src/samples';
-import { sourceOf } from '../../src/ui/model/player';
+import { sourceOf } from '../../src/ui/model/source';
 import { stateAt, type StepUnit } from '../../src/engine';
 import { button, choose, hear, orders, pass, press, region, settle, show, slide, slider, tick } from './page';
 

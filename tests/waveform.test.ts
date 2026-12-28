@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderSound, type Run, SAMPLE_RATE } from '../src/engine';
 import { SAMPLES } from '../src/samples';
-import { type Source, sourceOf } from '../src/ui/model/player';
+import { type Source, sourceOf } from '../src/ui/model/source';
 import { reachOf } from '../src/ui/model/plot';
 import { BIN, CHUNK, fillSecond, longWidth, periodAt, periodsAt, secondAt, secondPath, type Second, shortWidth, splitPath, widthFor } from '../src/ui/model/wave';
 import { CORNERS, HARDEST, instrument, type Json, pipe, range, string } from './helpers';

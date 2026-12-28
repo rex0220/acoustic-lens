@@ -1,11 +1,8 @@
 // 解説の場面と、書く値（UI-10、docs/architecture.md 5.9）。文字は含まない。文は src/text/story.ts が作る。
-import type { Arrival } from '../engine';
+import type { Arrival, Kind } from '../engine';
 import type { Head } from './heads';
 import type { Voiced } from './overtones';
 import type { Gap, Note } from './pitch';
-
-/** 鳴らすものの種類。文の言い方が違う */
-export type Kind = 'string' | 'strings' | 'open' | 'closed';
 
 export interface Story {
   readonly kind: Kind;

@@ -1,6 +1,8 @@
+import type { Kind } from '../engine';
 import type { Beat, Gap, Returned, Weakness } from '../explain';
 import type { Experiment } from '../samples';
 import type { Figure, Span, Tab } from '../share/look';
+import type { NumberKey, SettingKey } from '../share/settings';
 
 // 画面の文（docs/architecture.md 5.2）。en.ts は、これと同じ形にする。
 // 数は、書き方をそろえるため、文字にしてから渡す。
@@ -16,8 +18,6 @@ export const ja = {
     pluck: '弾く位置',
     beats: 'うなり',
   } satisfies Record<Experiment['id'], string>,
-  /** まだ作っていない欄 */
-  pending: 'この欄は、まだ作っていません。',
   controls: {
     title: '操作',
     /** 鳴り始めから動かす。弦と管で呼び方が違う */
@@ -58,7 +58,7 @@ export const ja = {
   story: {
     title: '解説',
     /** 計算できなかったとき（ENG-07） */
-    failed: 'この値では計算できないので、最後に計算できた所で止めています。別の時刻か、別の実験を選んでください。',
+    failed: 'この値では計算できないので、最後に計算できた所で止めています。別の時刻か、値か、実験を選んでください。',
     /** 消音の設定の案内（P13） */
     tip: '音が聴こえないときは、消音の設定と音量を確かめてください。',
     close: '閉じる',
@@ -241,7 +241,58 @@ export const ja = {
       tapping: (place: string, until: string) => `左の端から、圧力の波を送り込んでいます。波の先頭は、左の端から ${place} の所まで進みました。たたくのは、${until}までです。`,
     },
   },
-  changes: { title: '標準と違う値' },
+  /** 組み替えられる値（5.11） */
+  settings: {
+    names: { length: '長さ', tension: '張力', tension2: '2 本目の張力', at: '弾く位置', temperature: '気温', radius: '管の半径', correction: '開口端補正', decay: '減り方' } satisfies Record<SettingKey, string>,
+    /** 弦が 2 本のときの `tension` */
+    firstTension: '1 本目の張力',
+    units: { length: 'm', tension: 'N', tension2: 'N', at: '%', temperature: '℃', radius: 'mm', decay: '秒' } satisfies Record<NumberKey, string>,
+    kind: '種類',
+    kinds: { string: '弦', strings: '弦 2 本', open: '開管', closed: '閉管' } satisfies Record<Kind, string>,
+    left: '左の端',
+    ends: { open: '開', closed: '閉' },
+    corrections: { on: '有', off: '無' },
+    noDecay: '減らない',
+  },
+  changes: {
+    title: '標準と違う値',
+    none: 'なし',
+    pair: '弦が 2 本',
+    restore: '戻す',
+    restoreName: (name: string, standard: string) => `${name}を標準（${standard}）に戻す`,
+    standard: (standard: string) => `標準は ${standard}`,
+    listen: '聴き比べる',
+    listens: { before: '♪ 前の音', after: '♪ 後の音' },
+    listenNotes: { before: '「前」を、鳴り始めから 1x で鳴らします。', after: '「後」を、鳴り始めから 1x で鳴らします。' },
+  },
+  rebuild: {
+    pairNote: 'いまは、弦が 2 本です。「弦」を選ぶと、1 本目だけを残します。',
+    apply: 'この値にする',
+    applyName: (name: string) => `${name}: この値にする`,
+    range: (min: string, max: string) => `${min}〜${max}`,
+    wrong: (min: string, max: string) => `${min}〜${max} の数にしてください`,
+    /** 押せないわけ */
+    same: 'いまと同じ値です。',
+    outside: '範囲の中の数を書いてください。',
+    note: '値を変えると、鳴り始めに戻ります。減り方は、基音が 60 dB 小さくなるまでの時間です。',
+  },
+  compare: {
+    noBefore: '比べる「前」が、まだありません。値を変えると、変える前のものが「前」になります。',
+    title: '前と後の値',
+    moment: (time: string) => `どちらも、鳴り始めから ${time}の値です。`,
+    same: '前と後は同じ値です。',
+    columns: { item: '項目', before: '前', after: '後' },
+    viewed: '見ている側',
+    louder: '音の頭の大きさ（前を 0 dB とする）',
+    unlike: '弦は力、管は音圧なので、比べられません',
+    atMoment: 'この時刻の値',
+    struck: 'たたき終わりの値',
+    over: 'もう鳴り終わっている',
+    failed: '計算できない',
+    nothing: '—',
+    note: '倍音は、それぞれの側の、いちばん大きい倍音を 0 dB とした大きさです。',
+    pairNote: '倍音は、それぞれの側の、2 本の中でいちばん大きい倍音を 0 dB とした大きさです。2 本の値は、「1 本目/2 本目」と並べます。重心と頭の大きさは、2 本を合わせた値です。',
+  },
   values: {
     title: '詳しい値',
     tabs: { values: '値', rebuild: '組み替え', compare: '前と後' } satisfies Record<Tab, string>,

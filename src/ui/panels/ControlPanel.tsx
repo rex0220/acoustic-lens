@@ -1,23 +1,65 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { VOLUME } from '../../audio/level';
+import { kindOf } from '../../engine';
+import { limitOf, settingsOf } from '../../share/settings';
 import type { Text } from '../../text';
 import { decibels, moment } from '../../text/format';
+import { sliderText } from '../../text/settings';
 import type { PlayerHandle } from '../hooks/use-player';
-import { JUMPS, SPEEDS, UNITS } from '../model/player';
+import { JUMPS, type SliderKey, SPEEDS, UNITS } from '../model/player';
 import { Actions, Button, Segments } from './Button';
 
 /** 文字を大きくして入らなければ、中で折り返す */
 const LABEL = 'flex max-w-full flex-wrap items-center gap-1.5 text-[0.8125rem] whitespace-nowrap text-muted';
 const VALUE = 'font-mono font-semibold text-ink tabular-nums';
 
-/** 操作（UI-02・AUD-01）。狭い窓では、いつも要るもののほかを畳む（5.6）。 */
-export function ControlPanel({ stage, player, act, text }: Pick<PlayerHandle, 'stage' | 'player' | 'act'> & { readonly text: Text }) {
+type ControlPanelProps = Pick<PlayerHandle, 'stage' | 'player' | 'act'> & { readonly text: Text };
+
+/** スライダーで動くきざみ（5.11） */
+const STEPS: Readonly<Record<SliderKey, number>> = { length: 0.005, at: 1 };
+/** 値のスライダー（UI-12）。押さえている間は、鳴り始めの形だけを見せ、離したとき（キーなら少し待ってから）に決まる */
+function ValueSlider({ name, player, act, text }: Omit<ControlPanelProps, 'stage'> & { readonly name: SliderKey }) {
+  const isHeld = useRef(false);
+  const { definition } = player.source;
+  const value = settingsOf(definition)[name]!;
+  const written = sliderText(name, value, text);
+  const release = (): void => {
+    if (!isHeld.current) return;
+    isHeld.current = false;
+    act((p) => p.settle());
+  };
+  return (
+    <label className={LABEL}>
+      {text.settings.names[name]}
+      <input
+        type="range"
+        {...limitOf(definition, name)}
+        step={STEPS[name]}
+        value={value}
+        aria-valuetext={written}
+        onPointerDown={() => void (isHeld.current = true)}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onKeyDown={() => void (isHeld.current = false)}
+        onChange={({ target }) => act((p) => p.adjust(name, Number(target.value), isHeld.current))}
+        className="w-20 accent-accent"
+      />
+      {/* 桁が変わっても、隣がずれない幅 */}
+      <span aria-hidden="true" className={`${name === 'length' ? 'min-w-15' : 'min-w-9'} ${VALUE}`}>
+        {written}
+      </span>
+    </label>
+  );
+}
+
+/** 操作（UI-02・UI-12・AUD-01）。狭い窓では、いつも要るもののほかを畳む（5.6）。 */
+export function ControlPanel({ stage, player, act, text }: ControlPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
   const t = text.controls;
-  const { state, motion, speed, unit, source } = player;
+  const { state, isGoing, speed, unit, source } = player;
   const { volume, trouble } = stage;
   const { definition, run } = source;
-  const isMoving = motion === 'move';
+  const kind = kindOf(definition);
   const isAtStart = state.tick === 0;
   const isAtEnd = state.tick === run.end;
   const written = moment(state.seconds, text.time);
@@ -30,8 +72,8 @@ export function ControlPanel({ stage, player, act, text }: Pick<PlayerHandle, 's
           {t.begin[definition.bodies[0].type]}
         </Button>
         {/* 字が替わっても、隣がずれない幅 */}
-        <Button className="min-w-24" disabled={!isMoving && isAtEnd} note={isMoving ? undefined : isAtEnd ? t.atEnd : t.resumeNote} onClick={() => act((p) => (isMoving ? p.pause() : p.resume()))}>
-          {isMoving ? t.pause : t.resume}
+        <Button className="min-w-24" disabled={!isGoing && isAtEnd} note={isGoing ? undefined : isAtEnd ? t.atEnd : t.resumeNote} onClick={() => act((p) => (isGoing ? p.pause() : p.resume()))}>
+          {isGoing ? t.pause : t.resume}
         </Button>
         <Button disabled={isAtStart} note={isAtStart ? t.atStart : undefined} onClick={() => act((p) => p.stepBack())}>
           {t.stepBack}
@@ -65,6 +107,15 @@ export function ControlPanel({ stage, player, act, text }: Pick<PlayerHandle, 's
       <p role="status" className={`min-w-0 text-[0.8125rem] text-changed ${trouble === null ? 'sr-only' : ''}`}>
         {trouble === null ? '' : text.troubles[trouble]}
       </p>
+      <ValueSlider name="length" player={player} act={act} text={text} />
+      {kind === 'open' || kind === 'closed' ? (
+        <div className={LABEL}>
+          <span aria-hidden="true">{text.settings.left}</span>
+          <Segments label={text.settings.left} current={kind} choices={(['open', 'closed'] as const).map((key) => ({ key, label: text.settings.ends[key] }))} onChoose={(key) => act((p) => p.turnInto(key))} />
+        </div>
+      ) : (
+        <ValueSlider name="at" player={player} act={act} text={text} />
+      )}
       <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className="rounded border border-line px-2 py-1 text-sm font-semibold hover:bg-raised md:hidden">
         {t.more}
       </button>

@@ -243,7 +243,7 @@ describe('いつ見ても同じ文（UI-10）', () => {
     let since = 0;
     let from = 0;
     const now = (): number => (clock - since) / 1000 + from;
-    const player = createPlayer({ definition, run }, { now: () => clock, sounder: { play: (_, tick) => { since = clock; from = tick * run.tickSeconds; }, stop: now, place: now } });
+    const player = createPlayer({ definition, run, base: 'string-1' }, { now: () => clock, sounder: { play: (_, tick) => { since = clock; from = tick * run.tickSeconds; }, stop: now, place: now } });
     const pass = (milliseconds: number): void => { clock += milliseconds; player.advance(); };
     return { player, pass };
   }

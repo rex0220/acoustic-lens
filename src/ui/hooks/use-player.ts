@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import type { State } from '../../engine';
-import type { Player, Source } from '../model/player';
+import type { Player } from '../model/player';
+import type { Source } from '../model/source';
 import { createStage, type Stage } from './stage';
 
 // ブラウザーの描き替えと、再生をつなぐ（docs/architecture.md 5.5）。
@@ -30,7 +31,7 @@ export function usePlayer(first: () => Source): PlayerHandle {
   const isBooked = useRef(false);
 
   const start = useCallback((): void => {
-    if (isBooked.current || player.motion === 'still') return;
+    if (isBooked.current || !player.isBusy) return;
     isBooked.current = true;
     const mine = (turn.current += 1);
     let written = performance.now();
@@ -38,7 +39,7 @@ export function usePlayer(first: () => Source): PlayerHandle {
       if (mine !== turn.current) return;
       player.advance();
       for (const tell of watchers.current) tell();
-      isBooked.current = player.motion !== 'still';
+      isBooked.current = player.isBusy;
       const now = performance.now();
       if (!isBooked.current || now - written >= REFRESH_INTERVAL) {
         written = now;

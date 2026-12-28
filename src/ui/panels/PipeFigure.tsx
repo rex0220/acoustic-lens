@@ -4,7 +4,7 @@ import { useShown } from '../hooks/use-player';
 import type { Size } from '../hooks/use-size';
 import { singleOf } from '../model/overtone';
 import { grainPath, grainsOf, grainTimesOf, pressureBand, pressureLines, pressureReach, ROWS, tintsOf } from '../model/pipe';
-import type { Source } from '../model/player';
+import type { Source } from '../model/source';
 import { rangesAt, slowState } from '../model/slow';
 import { Chart, type FigureProps, fontFor, RANGE_FILL, WavePaths, widthOf } from './chart';
 import { OvertoneMarks, scaleOf, type Space } from './Overtone';

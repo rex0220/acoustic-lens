@@ -6,7 +6,13 @@ const TONES = {
 } as const;
 
 interface ButtonProps {
-  readonly onClick: () => void;
+  readonly onClick?: () => void;
+  /** 欄に書いた値を決めるボタンか。働きは、欄の側に書く */
+  readonly isSubmit?: boolean;
+  /** 行の中に置く、小さいボタンか */
+  readonly isSmall?: boolean;
+  /** 読み上げの名前。見えている字だけでは、何のボタンか分からないときに付ける */
+  readonly name?: string;
   /** 押せないか。`disabled` にすると、押したばかりのボタンからキーボードの位置が外れ、押せないわけも読めないので、`aria-disabled` にする */
   readonly disabled?: boolean;
   /** 入り切りするボタンの、いまの向き */
@@ -21,16 +27,17 @@ interface ButtonProps {
 }
 
 /** 操作のボタン。形は Engine Lens にそろえる（UI-15）。 */
-export function Button({ onClick, disabled = false, isPressed, tone = 'usual', note, className = '', ref, children }: ButtonProps) {
+export function Button({ onClick, isSubmit = false, isSmall = false, name, disabled = false, isPressed, tone = 'usual', note, className = '', ref, children }: ButtonProps) {
   return (
     <button
       ref={ref}
-      type="button"
+      type={isSubmit ? 'submit' : 'button'}
+      aria-label={name}
       onClick={disabled ? undefined : onClick}
       aria-disabled={disabled || undefined}
       aria-pressed={isPressed}
       title={note}
-      className={`rounded border px-2 py-1 text-sm font-semibold whitespace-nowrap aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:text-faint aria-pressed:bg-here/20 aria-pressed:text-here aria-pressed:underline aria-pressed:underline-offset-4 ${TONES[tone]} ${className}`}
+      className={`rounded border ${isSmall ? 'px-1.5 leading-5' : 'px-2 py-1 text-sm'} font-semibold whitespace-nowrap aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:text-faint aria-pressed:bg-here/20 aria-pressed:text-here aria-pressed:underline aria-pressed:underline-offset-4 ${TONES[tone]} ${className}`}
     >
       {children}
     </button>
@@ -50,8 +57,8 @@ interface Choice<T> {
 interface SegmentsProps<T> {
   readonly label: string;
   readonly choices: readonly Choice<T>[];
-  /** いま選んであるもの */
-  readonly current: T;
+  /** いま選んであるもの。どれでもなければ `null` */
+  readonly current: T | null;
   readonly onChoose: (key: T) => void;
 }
 

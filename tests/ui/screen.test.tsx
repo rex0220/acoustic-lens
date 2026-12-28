@@ -2,14 +2,15 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { gainOf } from '../../src/audio/level';
 import { energyOf, nextMark, peakOf, shapeOf, tickAt } from '../../src/engine';
-import { SAMPLES } from '../../src/samples';
+import { type SampleId, SAMPLES } from '../../src/samples';
 import { FIRST_LOOK } from '../../src/share/look';
 import { TEXTS } from '../../src/text';
 import { joules, moment } from '../../src/text/format';
 import { createStage } from '../../src/ui/hooks/stage';
 import { type PlayerHandle, usePlayer } from '../../src/ui/hooks/use-player';
-import { type Player, sourceOf } from '../../src/ui/model/player';
+import type { Player } from '../../src/ui/model/player';
 import { slowState } from '../../src/ui/model/slow';
+import { sourceOf } from '../../src/ui/model/source';
 import { linesOf } from '../../src/ui/model/string';
 import { FigurePanel } from '../../src/ui/panels/Figures';
 import { StoryPanel } from '../../src/ui/panels/StoryPanel';
@@ -98,12 +99,16 @@ describe('音を出すとき（AUD-01・AUD-04）', () => {
     show();
     const gainsOf = (): number[] => sound.contexts.flatMap(({ orders: sent }) => sent.flatMap((order) => (order.type === 'play' ? [order.order.gain] : [])));
     const wanted: number[] = [];
-    for (const [experiment, sample, begin] of [['string', 'string-1', '▶ 弾く'], ['open-closed', 'closed-pipe-1', '▶ たたく'], ['beats', 'beats-1', '▶ 弾く']] as const) {
+    const loudnessOf = (sample: SampleId) => {
+      const { definition, run: each } = sourceOf(SAMPLES[sample]);
+      return { type: definition.bodies[0].type, peak: peakOf(each) };
+    };
+    // 「前」があり、同じ種類なら、2 つのうち大きいほうの頭で決める
+    for (const [experiment, sample, before, begin] of [['string', 'string-1', null, '▶ 弾く'], ['open-closed', 'closed-pipe-1', 'open-pipe-1', '▶ たたく'], ['beats', 'beats-1', null, '▶ 弾く']] as const) {
       choose(experiment);
       press(begin);
       await wait();
-      const { definition, run: each } = sourceOf(SAMPLES[sample]);
-      wanted.push(gainOf({ type: definition.bodies[0].type, peak: peakOf(each) }));
+      wanted.push(gainOf(loudnessOf(sample), before && loudnessOf(before)));
     }
     expect(gainsOf()).toEqual(wanted);
     expect(new Set(wanted).size).toBe(3);

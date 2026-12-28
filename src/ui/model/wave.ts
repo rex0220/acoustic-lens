@@ -1,6 +1,6 @@
 // 波形（UI-07、docs/architecture.md 5.8）。描く値は、どれも `renderSound` のもの。
 import { peakOf, renderSound, type Run, SAMPLE_RATE } from '../../engine';
-import { type Source, sourceOf } from './player';
+import { type Source, sourceOf } from './source';
 import { reachOf, type Scale } from './plot';
 
 /** 描く区間（鳴り始めからの秒） */

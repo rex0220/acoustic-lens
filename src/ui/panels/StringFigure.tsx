@@ -3,7 +3,7 @@ import { hertz } from '../../text/format';
 import { type PlayerHandle, useShown } from '../hooks/use-player';
 import type { Size } from '../hooks/use-size';
 import { singleOf } from '../model/overtone';
-import type { Source } from '../model/player';
+import type { Source } from '../model/source';
 import { rangesAt, slowState } from '../model/slow';
 import { type Lane, linesOf, rangeBand, stringFrame } from '../model/string';
 import { Chart, type FigureProps, fontFor, RANGE_FILL, WavePaths } from './chart';

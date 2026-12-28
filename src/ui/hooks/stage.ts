@@ -1,7 +1,9 @@
 // 再生（model/player.ts）と、音の側（src/audio/output.ts）をつなぐ（docs/architecture.md 5.4・5.6）。React は使わない。
-import { gainOf, VOLUME } from '../../audio/level';
+import { gainOf, type Loudness, VOLUME } from '../../audio/level';
 import { BROWSER, createOutput, type Devices, type Trouble } from '../../audio/output';
-import { createPlayer, type Player, type Source } from '../model/player';
+import { createPlayer, type Player } from '../model/player';
+import { otherIn, type Pair, viewedIn } from '../model/rebuild';
+import type { Source } from '../model/source';
 import { peakFor } from '../model/wave';
 
 export type { Trouble };
@@ -57,7 +59,8 @@ export function createStage(first: Source, { onChange, devices = BROWSER }: Stag
     sounder: {
       play(source, tick) {
         plays += 1;
-        output.play({ ...source, tick, gain: gainFor(source) });
+        const { definition, run } = source;
+        output.play({ definition, run, tick, gain: gainFor(player.pair) });
       },
       stop: () => output.stop()?.seconds ?? null,
       place: () => output.place()?.seconds ?? null,
@@ -74,8 +77,13 @@ export function createStage(first: Source, { onChange, devices = BROWSER }: Stag
       volume = { ...volume, ...changes };
       output.setVolume(volume.decibels, volume.isMuted);
     },
-    get gain() { return gainFor(player.source); },
+    get gain() { return gainFor(player.pair); },
   };
 }
 
-const gainFor = ({ definition, run }: Source): number => gainOf({ type: definition.bodies[0].type, peak: peakFor(run) });
+const loudnessOf = ({ definition, run }: Source): Loudness => ({ type: definition.bodies[0].type, peak: peakFor(run) });
+/** 「前」と「後」が同じ種類なら、2 つに同じ倍率を使う。大きさの差も、聴き比べられるように（P9） */
+function gainFor(pair: Pair): number {
+  const other = otherIn(pair);
+  return gainOf(loudnessOf(viewedIn(pair)), other && loudnessOf(other));
+}

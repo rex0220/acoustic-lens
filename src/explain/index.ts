@@ -3,4 +3,4 @@ export { explain, type Situation } from './explain';
 export type { Head } from './heads';
 export { type Gap, gapOf, type Note, noteOf } from './pitch';
 export { isSilent, SILENT, type Voiced, type Weak, type Weakness } from './overtones';
-export type { Beat, Bounce, Kind, Overtones, Returned, Scene, Story } from './story';
+export type { Beat, Bounce, Overtones, Returned, Scene, Story } from './story';

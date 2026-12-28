@@ -1,11 +1,11 @@
 // いまの場面を選び、解説に書く値を集める（UI-10、docs/architecture.md 5.9）。
-import { arrivalsOf, energyOf, harmonicsOf, type InstrumentDefinition, nextMark, previousMark, pressureOf, type Run, shapeOf, type State, stateAt, type StepUnit } from '../engine';
+import { arrivalsOf, energyOf, harmonicsOf, type InstrumentDefinition, kindOf, nextMark, previousMark, pressureOf, type Run, shapeOf, type State, stateAt, type StepUnit } from '../engine';
 import { returnedOf } from './compare';
 import { headsOf, turningEndOf } from './heads';
 import { beatAt, levelAt } from './loudness';
 import { voicedOf } from './overtones';
 import { gapOf, noteOf } from './pitch';
-import type { Bounce, Kind, Overtones, Scene, Story } from './story';
+import type { Bounce, Overtones, Scene, Story } from './story';
 
 /** 解説するもの。同じ値からは、いつも同じ解説になる */
 export interface Situation {
@@ -17,7 +17,6 @@ export interface Situation {
   readonly speed: number | null;
 }
 
-const kindOf = ({ bodies: [body, second] }: InstrumentDefinition): Kind => (body.type === 'pipe' ? body.left : second === undefined ? 'string' : 'strings');
 /** 鳴り始めと、たたき終わりの状態は、いつも計算できる */
 function stateIn(run: Run, tick: number): State {
   const result = stateAt(run, tick);

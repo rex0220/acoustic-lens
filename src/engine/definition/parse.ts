@@ -1,4 +1,5 @@
 // 定義の JSON の検査（設計書 3.2）。形と範囲だけを見る。SI 単位への換算は compile.ts で行う。
+import { type Limit, LIMITS } from './limits';
 import type { Diagnostic, InstrumentDefinition, PipeDefinition, StringDefinition } from './types';
 
 export const FORMAT = 'acoustic-lens-instrument';
@@ -27,7 +28,7 @@ const number =
     return check(value);
   };
 /** 範囲。端の値を含む。JSON の単位のまま比べる */
-const between = (min: number, max: number): Check =>
+const between = ({ min, max }: Limit): Check =>
   number((value) => (value >= min && value <= max ? undefined : { kind: 'range', message: `${min} 以上 ${max} 以下にしてください。` }));
 /** 標準の値に固定する項目。後の版で標準の値を変えても、公開した定義の意味が変わらないように、定義には書く */
 const only = (standard: number): Check =>
@@ -55,21 +56,21 @@ const checkName: Check = (value) => {
 
 const STRING: ItemsOf<StringDefinition> = {
   type: word('string'),
-  length: between(0.2, 1.5),
-  tension: between(20, 150),
+  length: between(LIMITS.string.length),
+  tension: between(LIMITS.string.tension),
   density: only(0.986),
-  decay: orNull(between(1, 10)),
+  decay: orNull(between(LIMITS.string.decay)),
   damping: only(0.06),
-  pluck: { at: between(5, 50), height: only(3) },
+  pluck: { at: between(LIMITS.string.at), height: only(3) },
 };
 const PIPE: ItemsOf<PipeDefinition> = {
   type: word('pipe'),
-  length: between(0.2, 1.5),
+  length: between(LIMITS.pipe.length),
   left: word('open', 'closed'),
-  temperature: between(-10, 40),
-  radius: between(5, 20),
+  temperature: between(LIMITS.pipe.temperature),
+  radius: between(LIMITS.pipe.radius),
   endCorrection: flag,
-  decay: orNull(between(0.2, 10)),
+  decay: orNull(between(LIMITS.pipe.decay)),
   damping: only(0.1),
   tap: { duration: only(0.5), pressure: only(100) },
 };

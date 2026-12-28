@@ -3,7 +3,7 @@ import { AIR_STIFFNESS, type PipeDefinition, pressureOf, rangeOf, type Run, shap
 import { SAMPLES } from '../src/samples';
 import { COLUMNS, grainPath, grainsOf, grainTimesOf, pressureBand, pressureLines, pressureReach, restOf, ROWS, tintsOf } from '../src/ui/model/pipe';
 import { bandOf, pathOf, reachOf, timesFor } from '../src/ui/model/plot';
-import { sourceOf } from '../src/ui/model/player';
+import { sourceOf } from '../src/ui/model/source';
 import { rangesAt, rangeTick, slowState, slowTick } from '../src/ui/model/slow';
 import { heightOf, linesOf, rangeBand, stringFrame } from '../src/ui/model/string';
 import { CORNERS, HARDEST, instrument, type Json, pipe, range, stateOf, string } from './helpers';

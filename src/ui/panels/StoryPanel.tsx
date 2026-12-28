@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { explain } from '../../explain';
 import { tellStory, type Text } from '../../text';
 import { unbroken } from '../../text/format';
 import type { PlayerHandle } from '../hooks/use-player';
+import { useTop } from '../hooks/use-top';
 import { Button } from './Button';
 import { Panel } from './Panel';
 
@@ -18,12 +19,7 @@ export function StoryPanel({ stage, player, act, text }: StoryPanelProps) {
   const speed = player.motion === 'move' ? player.speed : null;
   const story = useMemo(() => explain({ ...source, state, unit, speed }), [source, state, unit, speed]);
   const { title, paragraphs } = tellStory(story, text);
-  // 欄の中を送ったまま、別の場面に替わったら、初めから見せる
-  const body = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const pane = body.current?.parentElement;
-    if (pane) pane.scrollTop = 0;
-  }, [title]);
+  const body = useTop(title);
   return (
     <Panel title={t.title} heading={unbroken(title)} isStrong area="story" scrolls>
       <div ref={body} className="text-[0.8125rem] leading-[1.45]">

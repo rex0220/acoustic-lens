@@ -5,7 +5,7 @@ import { OVERTONES } from '../src/share/look';
 import { SAMPLES } from '../src/samples';
 import { barPath, LEVELS, levelScale, placesFor, strideFor } from '../src/ui/model/bars';
 import { headOf, overtoneStateOf, overtoneTimes, singleOf } from '../src/ui/model/overtone';
-import { sourceOf } from '../src/ui/model/player';
+import { sourceOf } from '../src/ui/model/source';
 import { reachOf } from '../src/ui/model/plot';
 import { HARDEST, instrument, type Json, pipe, range, stateOf, string } from './helpers';
 

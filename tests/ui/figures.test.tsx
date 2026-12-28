@@ -8,7 +8,7 @@ import { FIRST_LOOK, type Look } from '../../src/share/look';
 import { TEXTS } from '../../src/text';
 import { millimetres, millimetresPerSecond, percent, significant } from '../../src/text/format';
 import { type PlayerHandle, usePlayer } from '../../src/ui/hooks/use-player';
-import { sourceOf } from '../../src/ui/model/player';
+import { sourceOf } from '../../src/ui/model/source';
 import { slowState } from '../../src/ui/model/slow';
 import { FigurePanel } from '../../src/ui/panels/Figures';
 import { ValuesPanel } from '../../src/ui/panels/ValuesPanel';
@@ -37,7 +37,7 @@ function showAlone(bodies: readonly Json[], look: Partial<Look>): void {
     return (
       <>
         <FigurePanel handle={handle} look={now} onLook={(changes) => setNow({ ...now, ...changes })} text={TEXTS.ja} />
-        <ValuesPanel handle={handle} tab="values" onTab={() => {}} text={TEXTS.ja} />
+        <ValuesPanel handle={handle} tab="values" onTab={() => {}} drafts={{ draftOf: () => undefined, write: () => {}, clear: () => {} }} text={TEXTS.ja} />
       </>
     );
   };
@@ -346,7 +346,7 @@ describe('値の欄（UI-11）', () => {
     settle();
     expect(valueOf('1 倍音（基音）')).toMatch(/^220\.0 Hz[\d.]+%$/);
     expect(within(region('詳しい値')).queryByText('通り抜ける流れ')).toBeNull();
-    expect(valueOf('音の倍率（1 Pa あたり）')).toBe(significant(gainOf({ type: 'pipe', peak: peakOf(CLOSED) })));
+    expect(valueOf('音の倍率（1 Pa あたり）')).toBe(significant(gainOf({ type: 'pipe', peak: Math.max(peakOf(CLOSED), peakOf(sourceOf(SAMPLES['open-pipe-1']).run)) })));
   });
   it('開管では、通り抜ける流れの割合・距離・速さも出す', () => {
     const bodies = [pipe()];
@@ -363,12 +363,12 @@ describe('値の欄（UI-11）', () => {
     expect(valueOf('1 倍音（基音）')).toMatch(/^440\.0\/443\.0 Hz[\d.]+\/[\d.]+%$/);
     expect(region('詳しい値').textContent).toContain('割合は、それぞれの弦の中での割合です。');
   });
-  it('「組み替え」と「前と後」は、まだ作っていないと書く', () => {
+  it('「組み替え」と「前と後」に替えて、「値」に戻せる（UI-11）', () => {
     show();
-    for (const name of ['組み替え', '前と後']) {
-      press(name);
-      expect(region('詳しい値').textContent).toContain(TEXTS.ja.pending);
-    }
+    press('組み替え');
+    expect(screen.getByRole('textbox', { name: '長さ' })).toBeTruthy();
+    press('前と後');
+    expect(region('詳しい値').textContent).toContain(TEXTS.ja.compare.noBefore);
     press('値');
     expect(valueOf('2 倍音')).toContain('440.0 Hz');
   });
