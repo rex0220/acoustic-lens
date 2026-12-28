@@ -218,7 +218,7 @@ describe('dist の確かめ（REL-01・REL-02）', () => {
     ['index.html', PAGE.replace('type="module"', 'type="text/plain"'), ELSEWHERE],
     ['index.html', PAGE.replace('rel="stylesheet"', 'rel="preload"'), ELSEWHERE],
     ['index.html', PAGE.replace('rel="stylesheet"', 'rel="constructor"'), ELSEWHERE],
-    // 種類が違うと、ブラウザーは、読んでも使わない（1F-02）
+    // 種類が違うと、ブラウザーは、読んでも使わない（Reactor Lens の 1F-02）
     ['index.html', PAGE.replace('rel="stylesheet"', 'rel="stylesheet" type="text/plain"'), KIND],
     ['index.html', PAGE.replace('rel="stylesheet"', 'rel="stylesheet" type=""'), KIND],
     ['index.html', PAGE.replace('image/svg+xml', 'text/css'), KIND],
@@ -265,7 +265,16 @@ describe('dist の確かめ（REL-01・REL-02）', () => {
     ['assets/speaker-C.js', 'x', '音の部品 speaker が、ちょうど 1 つ無い'],
     ['assets/index-a_B-1.js', files['assets/index-a_B-1.js'].replace('/acoustic-lens/assets/speaker', '/assets/speaker'), '音の部品 /acoustic-lens/assets/speaker-B-2.js を読んでいない'],
     ['assets/index-a_B-1.js', files['assets/index-a_B-1.js'].replace('maker-A_1', 'maker-A_2'), '音の部品 /acoustic-lens/assets/maker-A_1.js を読んでいない'],
-    ['assets/speaker-B-2.js', 'import{a}from"./index-a_B-1.js"', '音の部品 speaker が、ほかのファイルを読んでいる'],
+    // 前後に余分な文字が付いた場所や、部品の名前が文の中に出てくるだけでは、読んだことにならない（1F-02）
+    ['assets/index-a_B-1.js', files['assets/index-a_B-1.js'].replace('/acoustic-lens/assets/maker', '/wrong/acoustic-lens/assets/maker'), '音の部品 /acoustic-lens/assets/maker-A_1.js を読んでいない'],
+    ['assets/index-a_B-1.js', files['assets/index-a_B-1.js'].replace('speaker-B-2.js', 'speaker-B-2.jsx'), '音の部品 /acoustic-lens/assets/speaker-B-2.js を読んでいない'],
+    ['assets/index-a_B-1.js', `${files['assets/index-a_B-1.js'].replace('maker-A_1', 'maker-A_2')}// /acoustic-lens/assets/maker-A_1.js`, '音の部品 /acoustic-lens/assets/maker-A_1.js を読んでいない'],
+    ['assets/index-a_B-1.js', `${files['assets/index-a_B-1.js']}{`, 'assets/index-a_B-1.js が、JavaScript として読めない'],
+    // どの書き方で読み込んでも、構文が壊れていても、気づく（1F-03）
+    ...['import{a}from"./index-a_B-1.js"', 'import"./a.js"', 'export{x}from"./missing.js"', 'export*from"./missing.js"', 'const a=()=>import("./a.js")', 'self.importScripts("a.js")', 'importScripts("a.js")'].flatMap((code) =>
+      ['maker-A_1', 'speaker-B-2'].map((part): [string, string | null, string] => [`assets/${part}.js`, code, `音の部品 ${part.split('-')[0]} が、ほかのファイルを読んでいる`])),
+    ['assets/maker-A_1.js', '{', '音の部品 maker が、JavaScript として読めない'],
+    ['assets/speaker-B-2.js', 'const a=', '音の部品 speaker が、JavaScript として読めない'],
     ['assets/other-1.js', 'x', '公開しないはずのファイルがある: assets/other-1.js'],
     ['prototypes/viewer.html', 'x', '公開しないはずのファイルがある: prototypes/viewer.html'],
     ['assets/index-a_B-1.js.map', 'x', '公開しないはずのファイルがある: assets/index-a_B-1.js.map'],
@@ -275,7 +284,20 @@ describe('dist の確かめ（REL-01・REL-02）', () => {
     expect(stderr).toContain(message);
   });
 
-  it('スタイルの種類は、正しく書いてあっても通る（1F-02）', () => {
+  it('音の部品の場所は、画面が読むスクリプトの中だけを見る。読まない古いスクリプトに書いてあっても、通さない（1F-02）', () => {
+    const dir = join(work, 'stale');
+    cpSync(good, dir, { recursive: true });
+    writeFileSync(join(dir, 'assets/index-old.js'), files['assets/index-a_B-1.js']);
+    writeFileSync(join(dir, 'assets/index-a_B-1.js'), 'x');
+    const { status, stderr } = run(dir);
+    expect([status, stderr.trim().split('\n')]).toEqual([1, ['maker-A_1', 'speaker-B-2'].map((part) => `画面のスクリプトが、音の部品 /acoustic-lens/assets/${part}.js を読んでいない`)]);
+  });
+
+  it('音の部品に、読み込みでない import の字や、自分の書き出しがあっても通る（1F-03）', () => {
+    for (const code of ['const a="import x";// import "./a.js"', 'const a=1;export{a}', 'const a=import.meta.url']) expect(broken('assets/maker-A_1.js', code)).toEqual({ status: 0, stderr: '' });
+  });
+
+  it('スタイルの種類は、正しく書いてあっても通る（Reactor Lens の 1F-02）', () => {
     expect(broken('index.html', PAGE.replace('rel="stylesheet"', 'rel="stylesheet" type="text/css"'))).toEqual({ status: 0, stderr: '' });
   });
 

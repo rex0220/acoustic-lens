@@ -52,6 +52,34 @@ const isFilled = (path) => existsSync(join(dir, path)) && statSync(join(dir, pat
 /** @param {string} path */
 const read = (path) => (isFilled(path) ? readFileSync(join(dir, path), 'utf8') : '');
 
+/**
+ * スクリプトの構文を読み、書いてある文字列と、ほかのファイルを読み込む書き方があるかを調べる。読めなければ null（1F-03）。
+ * 読み取りには、ビルドに使う Vite の部品を使う
+ * @param {string} code
+ * @returns {Promise<{ readonly strings: ReadonlySet<string>; readonly isLoading: boolean } | null>}
+ */
+async function inspect(code) {
+  const { parseAst } = await import('vite');
+  /** @type {Set<string>} */
+  const strings = new Set();
+  let isLoading = false;
+  /** @param {any} node */
+  const walk = (node) => {
+    if (typeof node !== 'object' || node === null) return;
+    if (node.type === 'Literal' && typeof node.value === 'string') strings.add(node.value);
+    if (node.type === 'TemplateLiteral' && node.expressions.length === 0) strings.add(node.quasis[0].value.cooked);
+    if (node.type === 'ImportDeclaration' || node.type === 'ImportExpression' || (/^Export(?:All|Named)Declaration$/.test(node.type) && node.source)) isLoading = true;
+    if (node.type === 'Identifier' && node.name === 'importScripts') isLoading = true;
+    for (const each of Object.values(node)) walk(each);
+  };
+  try {
+    walk(parseAst(code));
+  } catch {
+    return null;
+  }
+  return { strings, isLoading };
+}
+
 if (!isFilled('index.html')) {
   problems.push(`${dir}/index.html が無い`);
 } else {
@@ -64,20 +92,11 @@ if (!isFilled('index.html')) {
     if (file.endsWith('.css') && /@import|url\(\s*["']?(?!data:|#)/i.test(read(file))) problems.push(`${file} が、ほかのファイルを読んでいる`);
   }
 
-  // 音の部品は、画面が開いた後に読むので、無くても、押すまで気づかない。画面のスクリプトに、置いた場所のとおりに書いてあることを見る
-  const scripts = files.filter((file) => SCRIPT.test(file)).map(read).join('\n');
-  for (const name of SOUND) {
-    const parts = files.filter((file) => file.startsWith(`assets/${name}-`));
-    const [part = ''] = parts;
-    if (parts.length !== 1 || !isFilled(part)) problems.push(`音の部品 ${name} が、ちょうど 1 つ無い`);
-    else if (!scripts.includes(`${base}${part}`)) problems.push(`画面のスクリプトが、音の部品 ${base}${part} を読んでいない`);
-    // 部品の中から、ほかのファイルは読まない。AudioWorklet では、読めないブラウザーがある
-    else if (/\bimport\b|\bimportScripts\b/.test(read(part))) problems.push(`音の部品 ${name} が、ほかのファイルを読んでいる`);
-  }
-
   // 決めたタグを取り除いて、`<` が残れば断る。知らない書き方は、読み解こうとしない
   /** @type {Set<string>} */
   const found = new Set();
+  /** `index.html` が読むスクリプト */
+  let main = '';
   const rest = read('index.html')
     .replace(/^<!doctype html>/i, '')
     .replace(TAG, (tag, script, name) => {
@@ -94,7 +113,10 @@ if (!isFilled('index.html')) {
         if (!form.test(path)) problems.push(`index.html が、決めた場所にないものを読んでいる: ${tag}`);
         else if (!isFilled(path)) problems.push(`index.html の読む ${address} が無い`);
         else if (kind === 'link' && type !== undefined && type !== LINKS[use]?.type) problems.push(`index.html が、種類の違うものとして読んでいる: ${tag}`);
-        else found.add(use);
+        else {
+          found.add(use);
+          if (use === 'script') main = path;
+        }
       }
       if (id === 'root') found.add('root');
       if (!isKnown) problems.push(`index.html に、決めていない属性がある: ${tag}`);
@@ -113,6 +135,29 @@ if (!isFilled('index.html')) {
     // third-party-licenses.md は、部品ごとに「## 名前 - 版 (種類)」の見出しがある
     const section = place.endsWith('.md') ? (text.split(/^## /m).find((each) => each.startsWith(`${name} - `)) ?? '') : text;
     if (!section.includes(original)) problems.push(`${place} に、${name} の表示が無い`);
+  }
+
+  // 音の部品は、画面が開いた後に読むので、無くても、押すまで気づかない
+  /** @type {Map<string, string>} */
+  const sounds = new Map();
+  for (const name of SOUND) {
+    const parts = files.filter((file) => file.startsWith(`assets/${name}-`));
+    const [part = ''] = parts;
+    if (parts.length === 1 && isFilled(part)) sounds.set(name, part);
+    else problems.push(`音の部品 ${name} が、ちょうど 1 つ無い`);
+  }
+  // スクリプトの構文を読むのは、ほかに問題が無いときだけ（読み取る道具の用意に、時間がかかる）
+  if (problems.length === 0) {
+    const page = await inspect(read(main));
+    if (page === null) problems.push(`${main} が、JavaScript として読めない`);
+    for (const [name, part] of sounds) {
+      const inside = await inspect(read(part));
+      // 画面のスクリプトの中の文字列 1 つが、置いた場所と、ちょうど同じ。前後に余分な文字が付いていても、読めない（1F-02）
+      if (page !== null && !page.strings.has(`${base}${part}`)) problems.push(`画面のスクリプトが、音の部品 ${base}${part} を読んでいない`);
+      if (inside === null) problems.push(`音の部品 ${name} が、JavaScript として読めない`);
+      // 部品の中から、ほかのファイルは読まない。AudioWorklet では、読めないブラウザーがある
+      else if (inside.isLoading) problems.push(`音の部品 ${name} が、ほかのファイルを読んでいる`);
+    }
   }
 }
 

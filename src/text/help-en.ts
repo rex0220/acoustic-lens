@@ -11,8 +11,8 @@ export const helpEn: HelpTexts = {
   readme: 'More details (README)',
   newTab: '(opens in a new tab)',
   start: {
-    intro: 'Acoustic Lens lets you step the waves inside a string or a pipe forward and back, and see and hear how they set the pitch and the tone. It calculates an ideal string with no stiffness and an ideal pipe with no width, so it does not reproduce the sound of a real instrument.',
-    before: '[▶ Pluck] and [▶ Tap] make a sound. If you wear headphones, turn the volume of your device down first. You can follow these steps from the first screen. If you have already moved [Standard string], choose another experiment first.',
+    intro: 'Acoustic Lens lets you step the waves inside a string or a pipe forward and back, and see and hear how they set the pitch and the tone. It calculates an ideal string with no stiffness and an ideal pipe where waves travel only along its length, so it does not reproduce the sound of a real instrument.',
+    before: '[▶ Pluck] and [▶ Tap] make a sound. If you wear headphones, turn the volume of your device down first. You can follow these steps from the first screen. If you have already changed something, or came here from a URL that someone gave you, start by choosing [String/pipe] above the figure, turning [Mute] off, and choosing an experiment that is not [Standard string].',
     steps: [
       ['Choose [Standard string] under [Experiment], set [Speed] to [1x], and press [▶ Pluck].', 'A tone of 220.0 Hz (A3) starts, gets quieter, and ends after 4 seconds. The swing is too fast to see, so the figure shows it in slow motion.'],
       ['Press [▶ Pluck] again, and press [⏸ Pause] while it is sounding.', 'The sound stops, and you see the shape of the string at that moment. Press [▶ Resume] in the same place to hear the rest.'],
@@ -58,7 +58,7 @@ export const helpEn: HelpTexts = {
       heading: 'Values',
       rows: [
         ['[Changed values]', 'Lists everything that differs from the standard string or pipe. [Restore] puts them back to standard one at a time.'],
-        ['[Readings]', '[Fundamental], [Note (A4=440 Hz)], [Wave speed], [Wavelength], [Spectral centroid] and [Energy left], at the same moment as the figures. With 2 strings, the note is replaced by how the two pitches differ, such as [Beats per second].'],
+        ['[Readings]', '[Fundamental], [Note (A4=440 Hz)], [Wave speed], [Wavelength], [Spectral centroid] and [Energy left], at the current moment. With 2 strings, the note is replaced by how the two pitches differ, such as [Beats per second].'],
         ['[Values]', 'The energy left, as the share of each harmonic. It also gives the frequencies and the sound scale. For an open pipe, it gives the [Flow through the pipe] too.'],
         ['[Rebuild]', 'Changes the kind of string or pipe, and its length, tension, plucking point, temperature, radius and decay time. The range you can enter is shown beside each value.'],
         ['[Before and after]', 'Puts the pitch, wavelength, centroid and harmonics before and after a change side by side, at the same moment.'],
@@ -79,7 +79,7 @@ export const helpEn: HelpTexts = {
     {
       heading: 'Going forward and back',
       rows: [
-        ['[Step ▶] and [◀ Step Back]', 'Go on to the next mark of the length chosen under [Section], or back to the previous one. After going back, every value is the same as before.'],
+        ['[Step ▶] and [◀ Step Back]', 'Go on to the next mark of the length chosen under [Section], or back to the previous one. Every value at a given moment is the same, whether you reach it going forward or back.'],
         ['[Section]', '[1/8] is an eighth of the time a wave takes from end to end. 16 of them make one round trip. You can also choose [Round trip] or [0.1 s].'],
         ['[Go to]', 'Moves to [Start], [1st trip] or [End] without showing what is in between.'],
         ['[Time]', 'The slider moves to any time up to the end of the sound. The arrow keys move it by the smallest step.'],
@@ -100,6 +100,7 @@ export const helpEn: HelpTexts = {
       heading: 'When you hear nothing',
       rows: [
         ['This screen', 'Check that [Speed] is [1x], that [Mute] is not pressed, and that [Volume] is not too low. If the page cannot make a sound, the reason appears beside [Volume].'],
+        ['The address of the page', 'A page that starts with http:// makes no sound when you open it from another device. Open a page that starts with https://.'],
         ['Your device', 'Check the volume of the computer or phone. An iPhone may make no sound in silent mode.'],
         ['Headphones', 'If you use wireless headphones or speakers, check which device they are connected to.'],
         ['After switching to another tab or app', 'The sound and the motion stop. Come back and press [▶ Resume] to hear the rest.'],

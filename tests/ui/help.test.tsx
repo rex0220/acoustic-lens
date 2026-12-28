@@ -6,7 +6,7 @@ import { LANGUAGES, type Language, TEXTS } from '../../src/text';
 import * as help from '../../src/text/help';
 import { HELP_TABS, HELP_TEXTS, helpParts, type HelpSection, type HelpTab, README_URLS } from '../../src/text/help';
 import { HelpDialog } from '../../src/ui/panels/HelpDialog';
-import { background, button, choose, dialog, dialogOrNull, hear, meter, openHelp, orders, pass, press, pressEscape, region, settle, show, slide, slider, time, wait } from './page';
+import { background, button, choose, dialog, dialogOrNull, hear, isPressed, meter, openHelp, orders, pass, press, pressEscape, region, settle, show, slide, slider, time, wait } from './page';
 import { deliverClose, frame, isBooked, rewind } from './setup';
 
 // 使い方の案内のボタンとダイアログ（HLP-01〜04、docs/architecture.md 5.13）。文は tests/help.test.ts。
@@ -450,18 +450,16 @@ describe('弦と管の状態・動き・音を変えない（HLP-03）', () => {
 describe('手順（HLP-04）', () => {
   const starts: Readonly<Record<string, (language: Language) => void>> = {
     開いたばかり: () => {},
-    '組み替えて動かし、図・速さ・1 区間も変えた後に、ほかの実験を選んだ': (language) => {
+    '組み替えて動かし、図・速さ・1 区間・消音も変えた後': (language) => {
       const t = TEXTS[language];
       slide(t.settings.names.length, 0.5);
       settle();
-      for (const name of [t.figures.names.wave, t.controls.speeds[1000], t.controls.units.tenth, t.values.tabs.rebuild]) press(name);
+      for (const name of [t.figures.names.wave, t.controls.speeds[1000], t.controls.units.tenth, t.values.tabs.rebuild, t.controls.mute]) press(name);
       slide(t.controls.moment, 5000);
-      choose('beats');
     },
-    '共有 URL から開き、ほかの実験を選んだ': () => {
-      window.history.replaceState(null, '', '/#v=1&e=string-1&set=length:0.4');
+    '倍音の図を選んだ、共有 URL から開いた': () => {
+      window.history.replaceState(null, '', '/#v=1&e=string-1&set=length:0.4&fig=bars&tab=compare&len=tenth');
       fireEvent(window, new Event('hashchange'));
-      choose('pluck');
     },
   };
   // 始め方は、言語によらない。英語は、開いたばかりから通す
@@ -470,10 +468,19 @@ describe('手順（HLP-04）', () => {
   it.each(cases)('%s、%s: 書いたとおりに押すと、書いたとおりになる', async (language, _, reach) => {
     const T = TEXTS[language];
     const c = T.controls;
-    const { steps } = HELP_TEXTS[language].start;
+    const { before: ready, steps } = HELP_TEXTS[language].start;
     show();
     speak(language);
     reach(language);
+    // もう何かを変えてあるときは、手順の前に書いてあるとおりにする（1G-01）
+    if (reach !== starts['開いたばかり']) {
+      press(T.figures.names.body);
+      if (isPressed(c.mute)) press(c.mute);
+      choose('beats');
+    }
+    for (const word of [T.figures.names.body, c.mute, T.samples.string]) expect(ready).toContain(`[${word}]`);
+    /** 手順の結果を見る図が、大きく出ている。狭い窓では、ほかの図は出ない */
+    const seesBody = (): void => expect(isPressed(T.figures.names.body)).toBe(true);
 
     const story = (): string => region(T.story.title).textContent.replaceAll('\u00a0', ' ');
     const values = (): string => region(T.meters.title).textContent;
@@ -500,7 +507,7 @@ describe('手順（HLP-04）', () => {
       press(name);
       await hear();
       pass(20);
-      expect(at()).toBeGreaterThan(0);
+      expect([at() > 0, isPressed(c.mute)]).toEqual([true, false]);
     };
 
     // 1〜2。鳴り終わるまで聴く。もう一度鳴らして、止める
@@ -525,6 +532,7 @@ describe('手順（HLP-04）', () => {
     expect(at()).toBe(0);
     go(c.step, presses(3));
     says(3, c.reset, c.unit, c.units.eighth, c.step);
+    seesBody();
     expect(story()).toContain(T.story.bounced.titles.left);
     go(c.step, presses(4));
     expect(story()).toContain(T.story.bounced.titles.right);
@@ -552,6 +560,8 @@ describe('手順（HLP-04）', () => {
       expect(at()).toBe(0);
       go(c.step, presses(n));
       says(n, name, c.reset, c.step);
+      seesBody();
+      expect(region(T.figures.names.body).querySelectorAll('svg[role=img] [data-line]').length).toBeGreaterThan(0); // 覚えておく、音圧の曲線
       expect(story()).toContain(language === 'ja' ? 'ここから数えます' : 'Count from here');
     };
     const back = language === 'ja' ? '元の形に戻りました（1 回め）' : /back in its first shape|first shape/i;

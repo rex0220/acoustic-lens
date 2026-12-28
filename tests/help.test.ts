@@ -133,16 +133,37 @@ describe('案内の中身（HLP-02）', () => {
 
   it('音が出ることと、ヘッドホンでは先に音量を下げること、理想の弦と管であることを、初めに書く', () => {
     const { ja, en } = HELP_TEXTS;
-    expect([ja.start.intro, ja.start.before]).toEqual([expect.stringContaining('硬さも太さも無い、理想の弦と管の計算'), expect.stringMatching(/音が出ます。ヘッドホンでは、先に、機械の音量を下げてください/)]);
-    expect([en.start.intro, en.start.before]).toEqual([expect.stringContaining('ideal string with no stiffness and an ideal pipe with no width'), expect.stringMatching(/make a sound\. If you wear headphones, turn the volume of your device down first/)]);
+    expect([ja.start.intro, ja.start.before]).toEqual([expect.stringContaining('弦には硬さが無く、管では波が長さの方向だけに進む、理想の計算'), expect.stringMatching(/音が出ます。ヘッドホンでは、先に、機械の音量を下げてください/)]);
+    expect([en.start.intro, en.start.before]).toEqual([expect.stringContaining('ideal string with no stiffness and an ideal pipe where waves travel only along its length'), expect.stringMatching(/make a sound\. If you wear headphones, turn the volume of your device down first/)]);
   });
 
-  it('音が聴こえないときに見る所を、この画面・機械・ヘッドホン・離れたときの順に書く（AUD-06）', () => {
-    const find = (language: Language) => HELP_TEXTS[language].moving.find(({ rows }) => rows.length === 4)!;
-    expect(find('ja').rows.map(([name]) => name)).toEqual(['この画面', '機械の音量', 'ヘッドホン', '別のタブやアプリに移ったとき']);
+  it('管に太さが無いとは書かない。半径は、開口端補正と、残りのエネルギーの計算に使う（1G-03）', () => {
+    for (const texts of [HELP_TEXTS, TEXTS]) for (const [, text] of [...stringsOf(texts.ja), ...stringsOf(texts.en)]) expect(text).not.toMatch(/太さ(?:も|の)無い|no width/);
+  });
+
+  it('Step Back は、前の目盛りまで戻ると書く。目盛りの間から進めたときは、進める前の所には戻らない（1G-02、STP-03）', () => {
+    const bench = studio();
+    const { player } = bench;
+    player.open(sourceOf(SAMPLES['string-1']), null);
+    const ends = [0, 1].map((from) => {
+      player.seek(from);
+      player.step();
+      finish(bench);
+      const there = player.state.tick;
+      player.stepBack();
+      finish(bench);
+      return [there, player.state.tick];
+    });
+    expect(ends).toEqual([[27, 0], [27, 0]]);
+    for (const text of [HELP_TEXTS.ja.moving, HELP_TEXTS.en.moving].map((part) => stringsOf(part).map(([, each]) => each).join('\n'))) expect(text).toMatch(/前の目盛りまで戻ります。同じ時刻なら、進んで着いても、戻って着いても、すべての値が同じです|back to the previous one\. Every value at a given moment is the same, whether you reach it going forward or back/);
+  });
+
+  it('音が聴こえないときに見る所を、この画面・アドレス・機械・ヘッドホン・離れたときの順に書く（AUD-06、1G-05）', () => {
+    const find = (language: Language) => HELP_TEXTS[language].moving.find(({ heading }) => heading === { ja: '音が聴こえないとき', en: 'When you hear nothing' }[language])!;
+    expect(find('ja').rows.map(([name]) => name)).toEqual(['この画面', 'ページのアドレス', '機械の音量', 'ヘッドホン', '別のタブやアプリに移ったとき']);
     const all = (language: Language): string => stringsOf(find(language)).map(([, text]) => text).join('\n');
-    for (const word of ['iPhone では、消音の設定', 'つなぎ先', '止めた時刻が、聴こえた所とずれる', '図と値と解説は、同じように動きます']) expect(all('ja')).toContain(word);
-    for (const word of ['iPhone may make no sound in silent mode', 'which device they are connected to', 'may differ from what you heard', 'figures, values and explanation work in the same way']) expect(all('en')).toContain(word);
+    for (const word of ['http:// で始まるページを、別の機械から開いていると、音は出ません', 'iPhone では、消音の設定', 'つなぎ先', '止めた時刻が、聴こえた所とずれる', '図と値と解説は、同じように動きます']) expect(all('ja')).toContain(word);
+    for (const word of ['starts with http:// makes no sound when you open it from another device', 'iPhone may make no sound in silent mode', 'which device they are connected to', 'may differ from what you heard', 'figures, values and explanation work in the same way']) expect(all('en')).toContain(word);
   });
 
   it('計算していないもの（設計書 4 章）を、漏れなく書く', () => {

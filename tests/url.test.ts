@@ -4,7 +4,7 @@ import { type SampleId, SAMPLES } from '../src/samples';
 import { FIGURES, FIRST_LOOK, type Look, OVERTONES, SPANS, TABS, UNITS } from '../src/share/look';
 import { applied, KINDS, limitOf, SETTING_KEYS, type SettingKey, settingsOf } from '../src/share/settings';
 import { decodeShare, encodeShare, MAX_LENGTH, type Shared, type SharedInstrument } from '../src/share/url';
-import { readNumber, writeNumber } from '../src/text/settings';
+import { LONGEST, readNumber, writeNumber } from '../src/text/settings';
 import { openedFrom, openIn, sharedFrom } from '../src/ui/model/opened';
 import { adjusted, turnedInto } from '../src/ui/model/rebuild';
 import { type Source, sourceOf } from '../src/ui/model/source';
@@ -167,6 +167,19 @@ describe('検査（SHR-02）', () => {
     }
     expect(long).toBeGreaterThan(50);
     expect(long).toBeLessThan(350);
+  });
+  it('数の欄で決められる気温は、どう書いても、URL で開ける。頭の 0 を省いても（1F-01）', () => {
+    const { temperature } = LIMITS.pipe;
+    const counts = { opened: 0, long: 0 };
+    for (let zeros = 0; zeros < 34; zeros += 1) for (const digits of ['1', '15', '12345678901234567']) for (const sign of ['', '-', '−']) for (const head of ['', '0', '00']) {
+      const written = `${sign}${head}.${'0'.repeat(zeros)}${digits}`;
+      const value = readNumber(written, temperature);
+      if (typeof value === 'number') expect([written, problem(`v=1&e=open-pipe-1&set=temperature:${value}`), writeNumber(value).length <= LONGEST]).toEqual([written, 'ok', true]);
+      counts[typeof value === 'number' ? 'opened' : 'long'] += 1;
+    }
+    expect(Math.min(counts.opened, counts.long)).toBeGreaterThan(200);
+    // 見つかった例。書いたのは 32 文字でも、書き直すと 33 文字になる
+    expect([`.${'0'.repeat(30)}1`, `-.${'0'.repeat(29)}1`, `.${'0'.repeat(29)}1`].map((written) => [written.length, readNumber(written, temperature)])).toEqual([[32, 'long'], [32, 'long'], [31, 1e-30]]);
   });
   it('2,000 文字を超えるものは、読まない', () => {
     const text = `v=1&e=string-1&t=${'1'.repeat(MAX_LENGTH)}`;

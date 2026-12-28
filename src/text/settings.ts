@@ -21,7 +21,7 @@ const NUMBER = /^-?(?:\d+(?:\.\d*)?|\.\d+)$/;
 const narrow = (written: string): string => written.replace(/[０-９．]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0)).replace(/^[−－ー]/, '-');
 /** 数に使ってよい文字の数。これより長くなるのは、0 に近い気温だけ。長い値が、狭い窓の欄からはみ出さないようにする（1S-02） */
 export const LONGEST = 32;
-/** 決められないわけ。`long` は `LONGEST` より長い、`outside` は数でないか、範囲の外 */
+/** 決められないわけ。`long` は、書いた文字か、`writeNumber()` で書き直した文字が、`LONGEST` より長い。`outside` は、数でないか、範囲の外 */
 export type Wrong = 'long' | 'outside';
 /** 欄に書いた数を読む。長くても切らない。切ると、別の値になる */
 export function readNumber(written: string, { min, max }: Limit): number | Wrong {
@@ -29,7 +29,8 @@ export function readNumber(written: string, { min, max }: Limit): number | Wrong
   if (text.length > LONGEST) return 'long';
   if (!NUMBER.test(text)) return 'outside';
   const value = Number(text) + 0; // -0 を 0 にそろえる
-  return value >= min && value <= max ? value : 'outside';
+  if (!(value >= min && value <= max)) return 'outside';
+  return writeNumber(value).length > LONGEST ? 'long' : value; // 「.001」のように頭の 0 を省くと、書き直したときに 1 文字増える（1F-01）
 }
 
 /** 値の名前。弦が 2 本なら、張力に、何本目かを付ける */

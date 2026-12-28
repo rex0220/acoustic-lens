@@ -135,7 +135,7 @@ export const en: Text = {
         open: (pressure, time) => `A pressure wave with a peak of ${pressure} will be sent in from the open left end over ${time}. There is no wave in the pipe yet.`,
         closed: (pressure, time) => `A pressure wave with a peak of ${pressure} will be sent in from the closed left end over ${time}. There is no wave in the pipe yet.`,
       },
-      idealPipe: 'This is an ideal pipe with no width.',
+      idealPipe: 'This is an ideal pipe, where the air outside the open end does not move.',
       corrected: 'This is an ideal pipe with the end correction added.',
       guide: (step, begin) => `“${step}” follows the waves bit by bit. “${begin}” keeps them moving, and you hear the sound at 1x.`,
     },

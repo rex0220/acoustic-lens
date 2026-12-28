@@ -156,7 +156,7 @@ export const ja = {
         open: (pressure: string, time: string) => `左の開いた端から、頭が ${pressure} の圧力の波を、${time}かけて送り込みます。管の中には、まだ波がありません。`,
         closed: (pressure: string, time: string) => `左の閉じた端から、頭が ${pressure} の圧力の波を、${time}かけて送り込みます。管の中には、まだ波がありません。`,
       },
-      idealPipe: '太さの無い、理想の管の計算です。',
+      idealPipe: '開いた端の外の空気は動かない、理想の管の計算です。',
       corrected: '理想の管に、開口端補正を入れた計算です。',
       guide: (step: string, begin: string) => `「${step}」で、波の進みを少しずつ追えます。「${begin}」で動き続け、速さが 1x なら、音が出ます。`,
     },

@@ -13,9 +13,9 @@ Acoustic Lens is a teaching tool for the sound of strings and pipes that runs in
 ## What you can do
 
 - **Listen.** `▶ Pluck` (or `▶ Tap` for a pipe) plays the sound at its real speed. The swing is too fast to see, so it is shown in slow motion.
-- **Go forward and back.** `Step ▶` goes on to the next mark of the length you choose (1/8, round trip or 0.1 s), and `◀ Step Back` returns, with every value exactly as it was. 1/8 is an eighth of the time a wave takes from end to end. At `1/200x` and `1/1000x`, your eyes can follow the waves.
+- **Go forward and back.** `Step ▶` goes on to the next mark of the length you choose (1/8, round trip or 0.1 s), and `◀ Step Back` goes back to the previous mark. Every value at a given moment is the same, whether you reach it going forward or back. 1/8 is an eighth of the time a wave takes from end to end. At `1/200x` and `1/1000x`, your eyes can follow the waves.
 - **Read what happened.** A short text built from the calculated values tells you at which end a wave bounced and how, why the pitch is what it is, and why the weak harmonics are weak.
-- **Compare three figures.** The waves inside the string or pipe, the waveform and the bars for the harmonics always show the same moment. You can also lay the shape of a single harmonic, with its nodes and antinodes, over the figure.
+- **Compare three figures.** See the waves inside the string or pipe, the waveform and the bars for the harmonics. Except while it moves at 1x, all 3 show the same moment. You can also lay the shape of a single harmonic, with its nodes and antinodes, over the figure.
 - **Rebuild and compare.** Change the length, the tension, where you pluck, whether an end of the pipe is open or closed, the temperature, the radius, the end correction or the decay time, and see the values before and after side by side, at the same moment. `♪ Before` and `♪ After` let you compare by ear. Values that differ from the standard are always listed, and you can restore them one by one.
 - **Share a moment.** `Copy URL` makes a link that opens the same string or pipe at the same time, in the same view.
 - **Read the guide.** `?` in the top right opens a guide with first steps, an explanation of the screen, sound terms and what is calculated. The sound and the motion go on while you read.
@@ -36,7 +36,7 @@ The interface is in English and Japanese.
 ## What is real and what is not
 
 - The motion, the numbers and the sound all come from one and the same calculation. It moves a going wave and a returning wave, and turns them back at the ends. No separately made sounds are used.
-- The string has no stiffness and the pipe has no width. They are ideal ones, and do not reproduce the sound of a real instrument.
+- The string has no stiffness, and in the pipe, waves travel only along its length. They are ideal ones, and do not reproduce the sound of a real instrument.
 - The weight of the string, how fast the sound fades, and the shape of the tap on the pipe are **placeholder values** of the right size. For the list of placeholder values, press `?` and open “About the calculation”.
 - The stiffness and stretching of the string, the difference between swinging up and down and swinging sideways, and the width of the finger are not calculated. In a real string, stiffness makes the high harmonics a little higher than whole multiples.
 - The body of the instrument and the echo of the room are not calculated.
