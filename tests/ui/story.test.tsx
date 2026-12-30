@@ -23,10 +23,24 @@ function wanted(id: Experiment['id'], at: number, { language = 'ja', unit = 'eig
   return [title, ...paragraphs];
 }
 
+/** 実験を選んだところの、見どころの全文（設計書 6.3 の表）。製品を通さずに、ここに書く */
+const GUIDES: Readonly<Record<Experiment['id'], string>> = {
+  string: '見どころ: 「Step ▶」で、三角の形が、行きの波と帰りの波に分かれ、1 往復で、また三角に戻るのを追えます。「▶ 弾く」で聴きます。',
+  'open-closed': '見どころ: 長さは同じなのに、左の端を閉じると 1 オクターブ低くなり、偶数倍音が無くなります。「♪ 前の音」が開管、「♪ 後の音」が閉管です。',
+  pluck: '見どころ: 真ん中を弾くと、偶数倍音が無くなり、柔らかい音になります。「♪ 前の音」が端の近く（10%）、「♪ 後の音」が真ん中（50%）です。',
+  beats: '見どころ: 高さが 3 Hz 違う 2 本の弦です。「▶ 弾く」で、1 秒に 3 回、大きくなったり小さくなったりします。波形のくびれが、静かな所です。',
+};
+/** 鳴り始め。題はそのままで、見どころと、鳴り始めの説明。「次に押すボタン」の段落は出さない（P34） */
+function opening(id: Experiment['id']): readonly string[] {
+  const [title, about, next] = wanted(id, 0);
+  expect(next).toBeTruthy();
+  return [title!, GUIDES[id], about!];
+}
+
 describe('解説（UI-10）', () => {
   it('開くと鳴り始めの文が出て、Step を押すと、着く先の文に変わる', () => {
     show();
-    expect(story()).toEqual(wanted('string', 0));
+    expect(story()).toEqual(opening('string'));
     expect(heading()).toBe('弦を、三角に引っぱった所です');
     for (const k of [1, 2, 3]) {
       press('Step ▶');
@@ -55,7 +69,8 @@ describe('解説（UI-10）', () => {
   it.each(EXPERIMENTS.map(({ id }) => id))('実験「%s」で、1 往復め・鳴り終わり・0.1 秒の文が出る', (id) => {
     show();
     choose(id);
-    expect(story()).toEqual(wanted(id, 0));
+    expect(story()).toEqual(opening(id));
+    press('1/8');
     press('1 往復めへ移る');
     expect(story()).toEqual(wanted(id, tick()));
     press('0.1 秒');

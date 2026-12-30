@@ -25,6 +25,9 @@ export const isPressed = (name: string): boolean => button(name).getAttribute('a
 export const slider = (name: string): HTMLInputElement => screen.getByRole<HTMLInputElement>('slider', { name });
 export const slide = (name: string, value: number): void => void fireEvent.change(slider(name), { target: { value: String(value) } });
 export const choose = (experiment: Experiment['id']): void => void fireEvent.change(screen.getByRole('combobox'), { target: { value: experiment } });
+/** 「実験を初めから」。題名の行と「ほかの操作」の 2 か所にあり、窓の幅で、どちらか 1 つだけが見える（P33）。ここでは、幅を見ないので、2 つとも見つかる */
+export const restarts = (name = '実験を初めから'): HTMLButtonElement[] => screen.getAllByRole<HTMLButtonElement>('button', { name });
+export const restart = (place: 0 | 1 = 0): void => void fireEvent.click(restarts()[place]!);
 /** 動きが終わるまで、描画を進める */
 export function settle(): void {
   for (let count = 0; isBooked(); count += 1) {

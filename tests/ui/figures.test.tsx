@@ -121,11 +121,13 @@ describe('波形（UI-07）', () => {
   });
   it('管は、1 m 離れた所の音圧。弦が 2 本で高さが違えば、形が変わるわけを書く。同じ高さなら書かない', () => {
     show();
-    press('波形');
     choose('open-closed');
+    press('波形');
     expect(words('3 周期の波形')[0]).toBe('±100 mPa');
     expect(note()).toContain('右の開いた端から出る音です。1 m 離れた所の音圧で書いています。');
-    choose('beats');
+    choose('beats'); // 1 秒の波形で始まる（UI-17）
+    expect(note()).not.toContain('2 本の高さが違う');
+    press('3 周期');
     expect(note()).toContain('2 本の高さが違うので、足した形は変わっていきます。');
     press('1 秒');
     expect(note()).not.toContain('2 本の高さが違う');
@@ -184,8 +186,8 @@ describe('倍音の棒（UI-08）', () => {
   });
   it('閉管では、偶数に「ほぼ 0」と書き、奇数の棒は残る。たたき終わるまでは、そう書く（TST-02・PHY-10）', () => {
     show();
-    press('倍音');
     choose('open-closed');
+    press('倍音');
     const numbers = (): string[] => bars().map((bar) => bar.parentElement!.getAttribute('data-harmonic')!);
     expect(numbers()).toEqual(['1', '3', '5', '7', '9', '11']);
     expect(parts('silent').map(({ textContent }) => textContent)).toEqual(Array(6).fill('ほぼ 0'));
@@ -198,8 +200,8 @@ describe('倍音の棒（UI-08）', () => {
   });
   it('弦が 2 本なら、2 色の棒を並べ、それぞれの周波数を書く', () => {
     show();
-    press('倍音');
     choose('beats');
+    press('倍音');
     expect(bars().map((bar) => bar.getAttribute('data-bar')).join('')).toBe('12'.repeat(6));
     expect(new Set(bars().map((bar) => bar.getAttribute('fill')))).toEqual(new Set(['var(--color-first)', 'var(--color-second)']));
     expect(note()).toMatch(/^440\.0 Hz443\.0 Hzいまの波の成分です。/);
@@ -282,6 +284,7 @@ describe('倍音 1 つだけの形（UI-05、P15）', () => {
     check(slowState(run, fast, 0), 440 / 0.65, 180);
     press('⏸ Pause');
     choose('open-closed');
+    press('3'); // 実験を選ぶと、重ねる倍音は「なし」に戻る（UI-17）
     press('▶ たたく');
     await hear();
     pass(1); // 文も、線と同じ描き替えで替わる（1S-03）
@@ -293,6 +296,7 @@ describe('倍音 1 つだけの形（UI-05、P15）', () => {
   it('真ん中を弾いた弦で 2 倍音を選ぶと、線を引かず、節と腹を出して「鳴っていない」と書く。3 倍音は鳴る（TST-02）', () => {
     show();
     choose('pluck');
+    press('弦と管');
     press('2');
     expect(marks()).toEqual([0, 3, 2]);
     expect(note()).toMatch(/節腹2 倍音は、鳴っていません。$/);
@@ -377,6 +381,7 @@ describe('倍音 1 つだけの形（UI-05、P15）', () => {
   it('弦が 2 本なら、両方に重ねる。1x で「視差効果を減らす」なら、線だけを省く（UI-15）', async () => {
     show();
     choose('beats');
+    press('弦と管');
     press('3');
     expect(marks()).toEqual([2, 8, 6]);
     expect(new Set(parts('node').map((each) => each.getAttribute('cy')))).toEqual(new Set(['90', '270']));
@@ -404,6 +409,7 @@ describe('値の欄（UI-11）', () => {
   it('まだ波が無い管では、割合の代わりに、そう書く。閉管には、通り抜ける流れが無い', () => {
     show();
     choose('open-closed');
+    press('値');
     expect([valueOf('1 倍音（基音）'), valueOf('9 倍音から上')]).toEqual(['220.0 Hzまだ波が無い', 'まだ波が無い']);
     press('Step ▶');
     settle();

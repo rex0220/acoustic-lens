@@ -8,7 +8,7 @@ import { encodeShare } from '../../src/share/url';
 import { TEXTS } from '../../src/text';
 import { adjusted, type Side } from '../../src/ui/model/rebuild';
 import { type Source, sourceOf } from '../../src/ui/model/source';
-import { button, choose, figureName, hear, isPressed, meters, orders, pass, press, region, settle, show, slide, slider, tick, wait } from './page';
+import { button, choose, figureName, hear, isPressed, meters, orders, pass, press, region, restart, settle, show, slide, slider, tick, wait } from './page';
 import { isBooked, sound } from './setup';
 
 // 共有 URL の画面（SHR-01〜05、AUD-01。設計書 5.12）。クリップボードは、ここで作ったものに替える。本物は Chrome で見る。
@@ -164,7 +164,7 @@ describe('共有 URL を開く（SHR-01〜04、AUD-01）', () => {
     slide('時刻', 100);
     await wait();
     expect(alert()).not.toBeNull();
-    const moves = { 組み替え: () => press('開管'), 実験: () => choose('beats'), '同じ実験を選び直す': () => choose('beats'), '読める URL': () => goTo(START), '`#` の後ろが無くなる': () => goTo(''), スライダー: () => slide('長さ', 0.5) };
+    const moves = { 組み替え: () => press('開管'), 実験: () => choose('beats'), '同じ実験を選び直す': () => choose('beats'), '実験を初めから': () => restart(), '読める URL': () => goTo(START), '`#` の後ろが無くなる': () => goTo(''), スライダー: () => slide('長さ', 0.5) };
     for (const [name, move] of Object.entries(moves)) {
       goTo('v=9');
       expect([name, alert()]).toEqual([name, `${T.problems.newer}${T.instead.same}`]);
@@ -186,18 +186,19 @@ describe('アドレスの `#` の後ろ（5.12）', () => {
     await wait();
     expect(location.hash).toBe(`#${text}`);
   });
-  it.each<[string, () => void]>([
-    ['実験を選ぶ', () => choose('open-closed')],
-    ['同じ実験を選び直す', () => choose('string')],
-    ['組み替える', () => void (press('組み替え'), press('開管'))],
-    ['スライダーを動かし始める', () => void (fireEvent.pointerDown(slider('長さ')), slide('長さ', 0.5))],
-  ])('%sと消す。`?` の後ろと、履歴の数は変えない。見え方と 1 区間の長さは残る', (_, move) => {
+  it.each<[string, () => void, readonly string[]]>([
+    ['実験を選ぶ', () => choose('pluck'), ['倍音', '1/8', '前と後']],
+    ['同じ実験を選び直す', () => choose('string'), ['弦と管', '1/8', '値']],
+    ['「実験を初めから」を押す', () => restart(), ['弦と管', '1/8', '値']],
+    ['組み替える', () => void (press('組み替え'), press('開管')), ['倍音', '1 往復', '組み替え']],
+    ['スライダーを動かし始める', () => void (fireEvent.pointerDown(slider('長さ')), slide('長さ', 0.5)), ['倍音', '1 往復', '前と後']],
+  ])('%sと消す。`?` の後ろと、履歴の数は変えない。見え方と 1 区間の長さは、実験を選んだときだけ、その実験のものになる（UI-17）', (_, move, seen) => {
     history.replaceState(null, '', `/acoustic-lens/?from=note#${text}`);
     show();
     const { length } = history;
     move();
     expect([location.href, history.length]).toEqual([`${location.origin}/acoustic-lens/?from=note`, length]);
-    expect([figureName(), chosen('1 区間')]).toEqual(['倍音', '1 往復']);
+    expect([figureName(), chosen('1 区間'), chosen('詳しい値')]).toEqual(seen);
   });
   it('いまと同じ値なら、消さない', () => {
     showAt(text);
@@ -349,6 +350,7 @@ describe('「URL をコピー」（SHR-01・03・05）', () => {
     const moves: Readonly<Record<string, () => void>> = {
       実験を選ぶ: () => choose('beats'),
       同じ実験を選び直す: () => choose('open-closed'),
+      実験を初めから: () => restart(),
       組み替える: () => void fireEvent.click(within(screen.getByRole('group', { name: '左の端' })).getByRole('button', { name: '開' })),
       スライダーを動かす: () => slide('長さ', 0.5),
       'URL を開く': () => goTo(START),

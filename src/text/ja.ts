@@ -1,6 +1,7 @@
 import type { Kind } from '../engine';
 import type { Beat, Gap, Returned, Weakness } from '../explain';
 import type { Experiment } from '../samples';
+import type { Lack } from '../share/experiments';
 import type { Figure, Span, Tab } from '../share/look';
 import type { NumberKey, SettingKey } from '../share/settings';
 import type { ShareProblem } from '../share/url';
@@ -19,6 +20,25 @@ export const ja = {
     pluck: '弾く位置',
     beats: 'うなり',
   } satisfies Record<Experiment['id'], string>,
+  /** 選んでいる実験を、初めからやり直す（UI-18） */
+  restart: '実験を初めから',
+  restartNote: '選んでいる実験を、選び直したときと同じにします。',
+  /** 実験の見どころ（UI-16、6.3） */
+  guide: {
+    head: '見どころ: ',
+    string: '「Step ▶」で、三角の形が、行きの波と帰りの波に分かれ、1 往復で、また三角に戻るのを追えます。「▶ 弾く」で聴きます。',
+    pipes: '長さは同じなのに、左の端を閉じると 1 オクターブ低くなり、偶数倍音が無くなります。「♪ 前の音」が開管、「♪ 後の音」が閉管です。',
+    pluck: (end: string, middle: string) => `真ん中を弾くと、偶数倍音が無くなり、柔らかい音になります。「♪ 前の音」が端の近く（${end}）、「♪ 後の音」が真ん中（${middle}）です。`,
+    beats: (gap: string) => `高さが ${gap} Hz 違う 2 本の弦です。「▶ 弾く」で、1 秒に ${gap} 回、大きくなったり小さくなったりします。波形のくびれが、静かな所です。`,
+    /** いまの設定では足りないもの。渡すのは、いまの速さ */
+    lacks: {
+      unit: () => '1 区間は「1/8」にします。',
+      wave: () => '「波形」の「1 秒」で見えます。',
+      slow: (speed: string) => `${speed} では、音は出ません。「1x」で聴けます。`,
+      muted: () => '消音中です。聴くときは、「消音」を外します。',
+      silent: () => 'いまは、音は出ません。「1x」を選び、「消音」を外します。',
+    } satisfies Record<Lack, (speed: string) => string>,
+  },
   /** 共有 URL（5.12） */
   share: {
     copy: 'URL をコピー',

@@ -1,8 +1,8 @@
 // 製品の画面を、窓 39 通りで調べる（設計書 5.14、付録 C.8・C.9・B.8）。Reactor Lens の同じ道具から写して直した。
 // 使い方: VITE_BASE_PATH=/acoustic-lens/ npm run build && node prototypes/phase1/serve.mjs dist 4417 を動かしてから、node prototypes/phase1/check-screen.mjs [何組目] [組の数] [文字の大きさ（%）] [写真を置く場所]
-// 直している間は、ONLY=320x480,1200x600 のように、窓を選べる。SILENT=1 なら、音を出せない機械のふりをして、知らせが出ている並びを調べる。BARS=1 なら、送りの棒を出す。NOTE=problem か NOTE=manual なら、共有 URL の知らせ（読めない・手でコピーする）を出したままにする
+// 直している間は、ONLY=320x480,1200x600 のように窓を、SCENES=始め,閉管 のように場面を選べる。LIST=20 なら、見つけた例を 20 件まで書く。SILENT=1 なら、音を出せない機械のふりをして、知らせが出ている並びを調べる。BARS=1 なら、送りの棒を出す。NOTE=problem か NOTE=manual なら、共有 URL の知らせ（読めない・手でコピーする）を出したままにする
 import { launch } from './chrome.mjs';
-const SIZES = [[1920,1080],[1680,1050],[1440,900],[1366,768],[1366,650],[1280,800],[1280,720],[1280,600],[1200,600],[1199,680],[1180,820],[1024,768],[1024,680],[900,700],[820,1180],[768,1024],[768,680],[767,544],[767,543],[844,390],[740,360],[667,375],[640,360],[568,320],[480,544],[480,543],[480,320],[480,272],[479,544],[430,932],[390,844],[390,667],[390,544],[360,740],[320,568],[320,544],[390,500],[360,480],[320,480]];
+const SIZES = [[1200,630],[1920,1080],[1680,1050],[1440,900],[1366,768],[1366,650],[1280,800],[1280,720],[1280,600],[1200,600],[1199,680],[1180,820],[1024,768],[1024,680],[900,700],[820,1180],[768,1024],[768,680],[767,544],[767,543],[844,390],[740,360],[667,375],[640,360],[568,320],[480,544],[480,543],[480,320],[480,272],[479,544],[430,932],[390,844],[390,667],[390,544],[360,740],[320,568],[320,544],[390,500],[360,480],[320,480]];
 const [part = 0, parts = 1, percent = 100] = process.argv.slice(2, 5).map(Number), only = process.env.ONLY?.split(','), shots = process.argv[5];
 const probe = `(async () => {
   const out = {}; let count = 0; const heights = {};
@@ -26,7 +26,20 @@ const probe = `(async () => {
   const fields = () => [...document.querySelectorAll('.fields input')];
   const write = async (input, value) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); await drawn(); input.form.requestSubmit(); await drawn(); };
   // 動いている間の並びは、音の無い遅い速さと、1x の両方で見る。1x は、鳴り終わる前に調べ終わらないことがあるので、そのつど鳴らし直す
+  const slow = async (i) => { group('速さ', 'Speed').children[i].click(); await drawn(); };
+  const mute = async () => { controls().find((e) => /^(消音|Mute)$/.test(e.textContent)).click(); await drawn(); };
   const SCENES = {
+    '始め 標準の弦': async () => { await choose('string'); await slow(1); },
+    '始め 標準の弦 足りない': async () => { await choose('string'); await slow(1); await mute(); group('1 区間', 'Section').children[2].click(); await drawn(); },
+    '始め 開管と閉管 足りない': async () => { await choose('open-closed'); await mute(); },
+    '始め 弾く位置 足りない': async () => { await choose('pluck'); await mute(); },
+    '始め うなり 足りない': async () => { await choose('beats'); await slow(2); await mute(); },
+    '減り方が違う': async () => { await choose('open-closed'); await tab(1); [...document.querySelectorAll('[data-field=decay] button')].at(-1).click(); await drawn(); },
+    '弦と閉管': async () => { await choose('open-closed'); await tab(1); group('種類', 'Kind').children[0].click(); await drawn(); },
+    '始め 開管と閉管': async () => { await choose('open-closed'); },
+    '始め 弾く位置': async () => { await choose('pluck'); },
+    '始め うなり': async () => { await choose('beats'); await slow(2); },
+    '弾く位置 前の音': async () => { await choose('pluck'); one('.changes [role=group] button').click(); await drawn(); await press(STEP); },
     '標準の弦': async () => { await choose('string'); await press(STEP); },
     '閉管': async () => { await choose('open-closed'); for (let i = 0; i < 12; i += 1) await press(STEP); },
     'たたいている途中': async () => { await choose('open-closed'); const s = [...document.querySelectorAll('.controls label')].find((e) => /^(時刻|Time)/.test(e.textContent)).querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, '20'); s.dispatchEvent(new Event('input', { bubbles: true })); await drawn(); },
@@ -39,8 +52,10 @@ const probe = `(async () => {
     '弾く位置の終わり': async () => { await choose('pluck'); group('移る', 'Go to').children[2].click(); await drawn(); },
   };
   if (${Boolean(process.env.SILENT)}) { globalThis.AudioContext = undefined; for (const name of Object.keys(SCENES)) if (!name.endsWith('1x')) delete SCENES[name]; }
+  const chosen = ${JSON.stringify(process.env.SCENES?.split(',') ?? null)}; if (chosen) for (const name of Object.keys(SCENES)) if (!chosen.some((c) => name.includes(c))) delete SCENES[name];
   for (const [scene, go] of Object.entries(SCENES)) {
-    await tab(0); await go();
+    if (controls().find((e) => /^(消音|Mute)$/.test(e.textContent)).getAttribute('aria-pressed') === 'true') await mute();
+    await slow(0); await tab(0); await go();
     // 実験を選ぶと消えるので、場面を作ってから出す
     if (note === 'problem') { location.hash = ''; location.hash = 'v=9'; } if (note === 'manual') { await flush(); one('header button').click(); } if (note) await drawn();
     const isRebuilt = scene.endsWith('組み替え');
@@ -59,6 +74,11 @@ const probe = `(async () => {
       await drawn(); count += 1;
       if (${Boolean(process.env.SILENT)} !== (one('.controls [role=status]').textContent !== '')) add('知らせが、出るはずと違う', scene);
       const at = [scene, lang, fig, show, open ? '開' : ''].join(' ');
+      { const guide = /^(見どころ|Look for): /.test(one('.story p')?.textContent ?? ''), first = box(one('.story p')), pane = box(one('.story'));
+        if (guide !== scene.startsWith('始め')) add('見どころが、出るはずと違う', at);
+        if (guide && !big && first.bottom > pane.bottom - 4) add('見どころが、送らないと読めない ' + Math.round(first.bottom - pane.bottom + 4), at);
+        const isShown = (e) => e && box(e).width > 0;
+        const again = [...document.querySelectorAll('.restart')].filter(isShown).length; if (again !== (innerWidth >= 48 * rem || open ? 1 : 0)) add('「初めから」の数が違う', at + ' ' + again); }
       if (note !== '' !== (one('.notice') !== null)) add('共有 URL の知らせが、出るはずと違う', at);
       if (note && !big && (innerWidth >= 1200 ? innerHeight >= 600 : innerWidth >= 768 && innerHeight >= 680)) { const over = document.documentElement.scrollHeight - innerHeight; if (over > 64) add('知らせの分より、高くなる ' + over, at); }
       if (note === 'manual' && box(one('.notice input')).width < 150) add('URL の欄が狭い ' + Math.round(box(one('.notice input')).width), at);
@@ -87,7 +107,7 @@ const probe = `(async () => {
     }
   }
   await tab(0); await choose('open-closed'); one('button[lang=ja]').click(); group('大きく見る図', 'Large figure').children[0].click(); for (let i = 0; i < 12; i += 1) await press(STEP);
-  return { count, heights, out: Object.entries(out).map(([k, v]) => [k, v.length, v.slice(0, 3)]) };
+  return { count, heights, out: Object.entries(out).map(([k, v]) => [k, v.length, v.slice(0, ${Number(process.env.LIST ?? 3)})]) };
 })()`;
 const page = await launch({ text: (16 * percent) / 100 }); let total = 0, bad = 0;
 try {

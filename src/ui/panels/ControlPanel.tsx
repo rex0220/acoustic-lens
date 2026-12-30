@@ -14,12 +14,12 @@ import { Actions, Button, Segments } from './Button';
 const LABEL = 'flex max-w-full flex-wrap items-center gap-1.5 text-[0.8125rem] whitespace-nowrap text-muted';
 const VALUE = 'font-mono font-semibold text-ink tabular-nums';
 
-type ControlPanelProps = Pick<PlayerHandle, 'stage' | 'player' | 'act'> & { readonly text: Text };
+type ControlPanelProps = Pick<PlayerHandle, 'stage' | 'player' | 'act'> & { readonly onRestart: () => void; readonly text: Text };
 
 /** スライダーで動くきざみ（5.11） */
 const STEPS: Readonly<Record<SliderKey, number>> = { length: 0.005, at: 1 };
 /** 値のスライダー（UI-12）。押さえている間は、鳴り始めの形だけを見せ、離したとき（キーなら少し待ってから）に決まる */
-function ValueSlider({ name, player, act, text }: Omit<ControlPanelProps, 'stage'> & { readonly name: SliderKey }) {
+function ValueSlider({ name, player, act, text }: Pick<ControlPanelProps, 'player' | 'act' | 'text'> & { readonly name: SliderKey }) {
   /** 指やマウスで押さえているか。`isKeyed` は、最後に動かしたのがキーか（1S-01） */
   const isHeld = useRef(false);
   const isKeyed = useRef(false);
@@ -59,7 +59,7 @@ function ValueSlider({ name, player, act, text }: Omit<ControlPanelProps, 'stage
 }
 
 /** 操作（UI-02・UI-12・AUD-01）。狭い窓では、いつも要るもののほかを畳む（5.6）。 */
-export function ControlPanel({ stage, player, act, text }: ControlPanelProps) {
+export function ControlPanel({ stage, player, act, onRestart, text }: ControlPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
   const t = text.controls;
   const { state, isGoing, speed, unit, source } = player;
@@ -128,6 +128,10 @@ export function ControlPanel({ stage, player, act, text }: ControlPanelProps) {
       <div className={isOpen ? 'contents' : 'contents max-md:hidden'}>
         <Button note={t.resetNote} onClick={() => act((p) => p.jump('start'))}>
           {t.reset}
+        </Button>
+        {/* 広い窓では、題名の行にある（P33）。文字を大きくして入らなければ、中で折り返す */}
+        <Button className="restart max-w-full text-left whitespace-normal! md:hidden" note={text.restartNote} onClick={onRestart}>
+          {text.restart}
         </Button>
         <div className={LABEL} title={t.unitNote}>
           <span aria-hidden="true">{t.unit}</span>

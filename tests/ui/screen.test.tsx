@@ -287,6 +287,7 @@ describe('弦と管の図（UI-03・UI-04・UI-06）', () => {
   it('弦が 2 本なら、上下に並べ、それぞれの周波数を書く。1x では、別々の周期で見せていると書く', async () => {
     show();
     choose('beats');
+    press('弦と管');
     expect([parts('string').length, parts('holder').length]).toEqual([2, 4]);
     expect([...figure('2 本の弦の形').querySelectorAll('text')].map((each) => each.textContent)).toEqual(['440.0 Hz', '443.0 Hz']);
     press('▶ 弾く');
@@ -482,12 +483,14 @@ describe('ページを離れたとき（AUD-08）', () => {
 });
 
 describe('計算できないとき（ENG-07）', () => {
-  it('わけを知らせる。見ている時刻が替わらないことは、player.test.ts で確かめる', () => {
+  it('わけを知らせる。見どころと一緒に出るときは、その上に出す（6.3）。見ている時刻が替わらないことは、player.test.ts で確かめる', () => {
     const stage = createStage(STRING, { onChange: () => {} });
-    const panel = (hasFailed: boolean) => <StoryPanel stage={stage} player={{ ...stage.player, hasFailed }} act={() => {}} text={TEXTS.ja} />;
+    const panel = (hasFailed: boolean) => <StoryPanel stage={stage} player={{ ...stage.player, hasFailed }} act={() => {}} look={FIRST_LOOK} text={TEXTS.ja} />;
     const { rerender } = render(panel(false));
     expect(screen.queryByRole('alert')).toBeNull();
     rerender(panel(true));
     expect(screen.getByRole('alert').textContent).toBe(TEXTS.ja.story.failed);
+    const [first, second] = [...region('解説').querySelectorAll('p')];
+    expect([first, second!.textContent.startsWith('見どころ: ')]).toEqual([screen.getByRole('alert'), true]);
   });
 });

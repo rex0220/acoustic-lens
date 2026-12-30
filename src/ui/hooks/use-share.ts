@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { SAMPLES } from '../../samples';
-import { FIRST_LOOK, FIRST_UNIT, type Look } from '../../share/look';
+import { openingOf } from '../../share/experiments';
+import type { Look } from '../../share/look';
 import { decodeShare, encodeShare, type ShareProblem } from '../../share/url';
 import { type Opened, openedFrom, openIn, sharedFrom } from '../model/opened';
 import type { Pair } from '../model/rebuild';
-import { sourceOf } from '../model/source';
 import { addressText, addressWith, clearAddress, useAddressChange } from './use-address';
 import type { PlayerHandle } from './use-player';
 
@@ -17,8 +16,8 @@ export type Notice =
   /** 自動でコピーできなかった */
   | { readonly kind: 'manual'; readonly address: string };
 
-/** 何も書かれていない URL で開くもの。標準の弦の鳴り始め */
-const openStart = (): Opened => ({ after: sourceOf(SAMPLES['string-1'], 'string-1'), before: null, side: 'after', tick: 0, look: FIRST_LOOK, unit: FIRST_UNIT });
+/** 何も書かれていない URL で開くもの。「標準の弦」を選んだときと同じ */
+const openStart = (): Opened => openedFrom(openingOf('string'));
 /** `#` の後ろの文字を開く。だめなら、そのわけ */
 function openText(text: string): Opened | ShareProblem {
   if (text === '') return openStart();

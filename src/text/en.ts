@@ -13,6 +13,22 @@ export const en: Text = {
     pluck: 'Where you pluck',
     beats: 'Beats',
   },
+  restart: 'Restart experiment',
+  restartNote: 'Puts the chosen experiment back to how it opens.',
+  guide: {
+    head: 'Look for: ',
+    string: 'Press “Step ▶”: the triangle splits into a going and a returning wave, and forms again after one round trip. Press “▶ Pluck” to hear it.',
+    pipes: 'The length is the same, but closing the left end makes the sound one octave lower and removes the even harmonics. “♪ Before” is the open pipe, “♪ After” the closed pipe.',
+    pluck: (end, middle) => `Plucking the middle removes the even harmonics and gives a softer sound. “♪ Before” is near the end (${end}), “♪ After” is the middle (${middle}).`,
+    beats: (gap) => `Two strings, ${gap} Hz apart. Press “▶ Pluck”: the sound swells and fades ${gap} times a second. It is quiet where the waveform is narrow.`,
+    lacks: {
+      unit: () => 'Set “Section” to “1/8”.',
+      wave: () => 'See “Waveform”, “1 second”.',
+      slow: (speed) => `No sound at ${speed}: choose “1x” to listen.`,
+      muted: () => '“Mute” is on: turn it off to listen.',
+      silent: () => 'No sound now: choose “1x”, turn off “Mute”.',
+    },
+  },
   share: {
     copy: 'Copy URL',
     copyNote: 'Copies a URL that opens this string or pipe at this time, with “before” and the same view.',

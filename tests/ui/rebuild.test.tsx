@@ -221,8 +221,10 @@ describe('組み替えの欄（UI-12・UI-13）', () => {
     const fields = () => screen.getAllByRole<HTMLInputElement>('textbox').map((each) => `${each.labels![0]!.textContent} ${each.value} ${beside(each.labels![0]!.textContent)}`);
     expect(fields()).toEqual(['長さ 0.65 0.2〜1.5', '張力 80.65 20〜150', '弾く位置 23 5〜50', '減り方 4 1〜10']);
     choose('beats');
+    press('組み替え');
     expect(fields()).toEqual(['長さ 0.325 0.2〜1.5', '1 本目の張力 80.65 20〜150', '2 本目の張力 81.753 20〜150', '弾く位置 50 5〜50', '減り方 4 1〜10']);
     choose('open-closed');
+    press('組み替え');
     expect(fields()).toEqual(['長さ 0.39 0.2〜1.5', '気温 20 −10〜40', '管の半径 10 5〜20', '減り方 0.5 0.2〜10']);
     expect(within(screen.getByRole('group', { name: '開口端補正' })).getByRole('button', { pressed: true }).textContent).toBe('無');
   });
@@ -282,6 +284,7 @@ describe('組み替えの欄（UI-12・UI-13）', () => {
     press('長さを標準（0.65 m）に戻す');
     expect(field('長さ').value).toBe('0.65'); // 初めの値に戻っても、古い書きかけは出さない
     choose('pluck');
+    press('組み替え');
     expect(field('張力').value).toBe('80.65');
   });
   it('「減らない」と開口端補正は、押したときに決まる。秒数を書くと、減る設定に戻る', () => {
