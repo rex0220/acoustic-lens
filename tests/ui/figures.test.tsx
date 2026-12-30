@@ -191,7 +191,7 @@ describe('倍音の棒（UI-08）', () => {
     const numbers = (): string[] => bars().map((bar) => bar.parentElement!.getAttribute('data-harmonic')!);
     expect(numbers()).toEqual(['1', '3', '5', '7', '9', '11']);
     expect(parts('silent').map(({ textContent }) => textContent)).toEqual(Array(6).fill('ほぼ 0'));
-    expect(large().querySelector('[data-harmonic="2"] title')!.textContent).toBe('2 倍音: 440.0 Hz、ほぼ 0');
+    expect(large().querySelector('[data-harmonic="2"] title')!.textContent.split('\n')[0]).toBe('2 倍音: 440.0 Hz、ほぼ 0');
     expect(parts('struck')[0]!.textContent).toBe('たたき終わりの値');
     slide('時刻', CLOSED.tapEnd - 1);
     expect(parts('struck')).toHaveLength(1);

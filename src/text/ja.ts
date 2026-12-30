@@ -398,6 +398,22 @@ export const ja = {
     silentNote: '棒の無い所は、−50 dB より小さい倍音です。',
     /** 棒に重ねると出す説明 */
     detail: (n: string, frequency: string, level: string) => `${n} 倍音: ${frequency}、${level}`,
+    /** 枠線の棒で重ねる、見ていない側（6.5） */
+    other: {
+      sides: { before: '前', after: '後' },
+      key: (side: string, frequency: string) => `枠線は、${side}（基音 ${frequency}）`,
+      pitch: '同じ番号でも、基音が違えば、高さは違います。',
+      over: (side: string) => `${side}は、もう鳴り終わっているので、重ねていません。`,
+      level: 'どちらも、いちばん強い倍音が 0 dB です。音の大きさの差は出ません。',
+      /** 減り方が、片方だけ「減らない」とき。名前は、減らないほう */
+      steadyBars: '塗った棒は、減らない設定なので、変わりません。枠線は、高い倍音ほど早く減ります。',
+      steadyOutlines: 'この先、塗った棒は、高い倍音ほど早く減ります。枠線は、減らない設定なので、変わりません。',
+      silentNote: '棒や枠線の無い所は、−50 dB より小さい倍音です。',
+      /** どちらか一方だけが、たたいている途中のとき。幅に入るほうを書く */
+      struckBars: ['塗った棒: たたき終わりの値', '棒: たたき終わり'] as readonly [full: string, short: string],
+      struckOutlines: ['枠線: たたき終わりの値', '枠: たたき終わり'] as readonly [full: string, short: string],
+      detail: (side: string, detail: string) => `${side}の ${detail}`,
+    },
   },
   body: {
     /** 図の読み上げの名前 */
@@ -412,6 +428,10 @@ export const ja = {
     stringTimes: (times: string) => `揺れは ${times} 倍に大きく描いています。`,
     pipeNote: '断面の赤は音圧が高い所、青は低い所。下の線は音圧。',
     grainTimes: (times: string) => `粒の動きは ${times} 倍に大きく描いています。`,
+    /** 閉管では、閉じた端も動く（6.6） */
+    closedTimes: (times: string) => `粒と、閉じた端の動きは ${times} 倍に大きく描いています。`,
+    /** 行きと帰りの線が、1 本に見えるとき（6.7）。幅に入るほうを書く */
+    overlap: ['2 つの波が、重なっています', '重なっています'] as readonly [full: string, short: string],
     withFlow: '管を通り抜ける流れも入れて描いています。',
     withoutFlow: '管を通り抜ける流れは、除いて描いています。',
     extended: '縦の点線は、開口端補正を入れた長さの端です。',

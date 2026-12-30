@@ -36,6 +36,7 @@ const probe = `(async () => {
     '始め うなり 足りない': async () => { await choose('beats'); await slow(2); await mute(); },
     '減り方が違う': async () => { await choose('open-closed'); await tab(1); [...document.querySelectorAll('[data-field=decay] button')].at(-1).click(); await drawn(); },
     '弦と閉管': async () => { await choose('open-closed'); await tab(1); group('種類', 'Kind').children[0].click(); await drawn(); },
+    '閉管と弦': async () => { await choose('open-closed'); await tab(1); group('種類', 'Kind').children[0].click(); await drawn(); one('.changes [role=group] button').click(); await drawn(); group('移る', 'Go to').children[0].click(); await drawn(); },
     '始め 開管と閉管': async () => { await choose('open-closed'); },
     '始め 弾く位置': async () => { await choose('pluck'); },
     '始め うなり': async () => { await choose('beats'); await slow(2); },
@@ -78,6 +79,16 @@ const probe = `(async () => {
         if (guide !== scene.startsWith('始め')) add('見どころが、出るはずと違う', at);
         if (guide && !big && first.bottom > pane.bottom - 4) add('見どころが、送らないと読めない ' + Math.round(first.bottom - pane.bottom + 4), at);
         const isShown = (e) => e && box(e).width > 0;
+        // 見ていない側の枠線（6.5）。弦 2 本の側があるとき、「前」が無いとき、同じ定義のときは出ない
+        const base = scene.replace(' 足りない', ''), outlines = [...document.querySelectorAll('[data-part=outline]')].filter(isShown);
+        const wants = ['始め 開管と閉管', '始め 弾く位置', '弾く位置 前の音', '閉管', '閉管 1x', '管を組み替え', 'たたいている途中', '弾く位置の終わり', '弦と閉管', '閉管と弦', '減り方が違う'].includes(base) && (fig === 2 || innerWidth >= 48 * rem);
+        if (wants !== outlines.length > 0) add('枠線が、出るはずと違う', at + ' ' + outlines.length);
+        for (const e of outlines) { const b = e.getBBox(), r = box(e.ownerSVGElement); if (b.x < 0 || b.x + b.width > r.width || b.y < 0) add('枠線が、枠の外', at); }
+        // 重なりの字（6.7）。「弦と管」を大きく見て、止まっているときだけ。「前の音」の場面は、止めた時刻が決まらないので見ない。
+        // いちばん低い窓（高さ 272）の「うなり 4 回め」は、減った波の山が 4 ピクセルに届かないことがあるので、書かなくてもよい
+        const flat = document.querySelectorAll('[data-part=overlap]').length; if (base !== '弾く位置 前の音' && !(base === 'うなり 4 回め' && innerHeight < 300 && flat === 0) && flat !== (fig >= 1 ? 0 : { '始め 標準の弦': 1, '始め 弾く位置': 1, '始め うなり': 2, 'うなり 4 回め': 1, '弦と閉管': 1 }[base] ?? 0)) add('重なりの字が、出るはずと違う', at + ' ' + flat);
+        // 閉じた端の壁（6.6）。管の図の中にあり、上下の壁の間から出ない
+        for (const e of document.querySelectorAll('[data-part=closed-end]')) { const b = e.getBBox(), w = e.ownerSVGElement.querySelector('[data-part=wall]').getBBox(); if (b.x < w.x - 0.1 || b.x > w.x + w.width * 0.06) add('閉じた端の壁が、離れすぎている', at + ' ' + Math.round(b.x - w.x)); }
         const again = [...document.querySelectorAll('.restart')].filter(isShown).length; if (again !== (innerWidth >= 48 * rem || open ? 1 : 0)) add('「初めから」の数が違う', at + ' ' + again); }
       if (note !== '' !== (one('.notice') !== null)) add('共有 URL の知らせが、出るはずと違う', at);
       if (note && !big && (innerWidth >= 1200 ? innerHeight >= 600 : innerWidth >= 768 && innerHeight >= 680)) { const over = document.documentElement.scrollHeight - innerHeight; if (over > 64) add('知らせの分より、高くなる ' + over, at); }

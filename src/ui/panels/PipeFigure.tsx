@@ -2,11 +2,12 @@ import { type PipeDefinition, pressureOf, shapeOf } from '../../engine';
 import { fixed } from '../../text/format';
 import { useShown } from '../hooks/use-player';
 import type { Size } from '../hooks/use-size';
+import { overlapOf } from '../model/overlap';
 import { singleOf } from '../model/overtone';
 import { grainPath, grainsOf, grainTimesOf, pressureBand, pressureLines, pressureReach, ROWS, tintsOf } from '../model/pipe';
 import type { Source } from '../model/source';
 import { drawnState, rangesAt } from '../model/slow';
-import { Chart, type FigureProps, fontFor, RANGE_FILL, WavePaths, widthOf } from './chart';
+import { Chart, type FigureProps, fontFor, fitting, RANGE_FILL, WavePaths, widthOf } from './chart';
 import { OvertoneMarks, scaleOf, type Space } from './Overtone';
 
 const boundOf = (pipe: PipeDefinition): string => `${fixed(pipe.tap.pressure, 0)} Pa`;
@@ -44,6 +45,8 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
   const stop = shape.positions.at(-1)!;
   const across = wide / (stop - start);
   const x = (position: number): number => left + (position - start) * across;
+  /** 閉じた端が、いま動いている分（ピクセル）。粒と同じ倍率で描く（P26、6.6） */
+  const push = isClosed ? shape.total[0]! * grainTimesOf(run, pipe) * across : 0;
   const place = (share: number): number => x(start + share * (stop - start));
 
   const top = isSmall ? height * 0.25 : 6;
@@ -52,6 +55,7 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
   const middle = (curveTop + height) / 2;
   const reach = pressureReach(run, pipe);
   const y = (value: number): number => middle - (value / (reach * 1.12)) * ((height - curveTop) / 2);
+  const overlap = isSmall || player.motion !== 'still' ? null : overlapOf(pressure, middle - y(1));
   const cells = pressure.total.length;
   const isMoving = !(isFast && isCalm);
   const leftEnd = isClosed ? t.closedEnd : t.openEnd;
@@ -60,15 +64,15 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
 
   return (
     <Chart size={size} font={font} label={t.names[isClosed ? 'closed' : 'open']}>
-      {isMoving ? tintsOf(pressure, (cell) => place(cell / cells), pipe.tap.pressure, top, bottom).map(({ isHigh, shade, strength, path }) => (
+      {isMoving ? tintsOf(pressure, (cell) => Math.max(place(cell / cells), x(0) + push), pipe.tap.pressure, top, bottom).map(({ isHigh, shade, strength, path }) => (
         <path key={isHigh ? shade : -shade} data-part={isHigh ? 'high' : 'low'} d={path} fill={`var(--color-${isHigh ? 'high' : 'low'})`} opacity={strength * 0.85} />
       )) : null}
       <path data-part="wall" d={`M${x(0)} ${top}H${x(pipe.length)}M${x(0)} ${bottom}H${x(pipe.length)}`} stroke="var(--color-metal)" strokeWidth={4} />
-      {isClosed ? <path data-part="closed-end" d={`M${x(0)} ${top - 2}V${bottom + 2}`} stroke="var(--color-metal)" strokeWidth={8} /> : null}
+      {isClosed ? <path data-part="closed-end" d={`M${x(0) + push} ${top - 2}V${bottom + 2}`} stroke="var(--color-metal)" strokeWidth={8} /> : null}
       {pipe.endCorrection ? <path data-part="extended" d={`${isClosed ? '' : `M${x(start)} ${top - 4}V${bottom + 4}`}M${x(stop)} ${top - 4}V${bottom + 4}`} stroke="var(--color-muted)" strokeWidth={1.5} strokeDasharray="2 3" /> : null}
       {isMoving ? <path data-part="grains" d={grainPath(grainsOf(shape, grainTimesOf(run, pipe), !isFast), place, (row) => top + (tall * (row + 0.7)) / (ROWS + 0.4))} stroke="var(--color-ink)" strokeWidth={isSmall ? 2 : 3} strokeLinecap="round" /> : null}
-      {/* 音圧の曲線には重ねない。音圧の節と腹は、逆になる */}
-      {single === null || scale === null ? null : <OvertoneMarks single={single} middle={top + tall / 2} scale={scale} x={x} isLineHidden={!isMoving} />}
+      {/* 音圧の曲線には重ねない。音圧の節と腹は、逆になる。閉じた端が動いた分は、一緒に寄せる（P32） */}
+      {single === null || scale === null ? null : <OvertoneMarks single={single} middle={top + tall / 2} scale={scale} x={(position) => x(position) + push} isLineHidden={!isMoving} />}
       {isSmall ? null : (
         <>
           {/* 文字を大きくして 2 つが並ばないときは、右の端を書かない。右の端は、いつも開いた端 */}
@@ -89,6 +93,7 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
           ))}
           {isFast ? <path data-part="range" d={pressureBand(pressure, rangesAt(run, shown.tick, false)[0]!, x, y)} {...RANGE_FILL} /> : null}
           {isMoving ? <WavePaths lines={pressureLines(pressure, x, y)} isSmall={false} /> : null}
+          {overlap === null ? null : <text data-part="overlap" x={x(start)} y={middle + font * (overlap === 'above' ? 1.6 : -0.8)}>{fitting(t.overlap, font, x(stop) - x(start))}</text>}
         </>
       )}
     </Chart>

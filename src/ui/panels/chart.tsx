@@ -17,6 +17,8 @@ export interface FigureProps {
 
 /** 文字の幅の見積もり（ピクセル）。漢字とかなは文字の大きさ、数字と英字はその 6 割 */
 export const widthOf = (text: string, font: number): number => [...text].reduce((sum, letter) => sum + (letter > '\u2e80' ? font : font * 0.6), 0);
+/** 幅に入るほうの字 */
+export const fitting = ([full, short]: readonly [full: string, short: string], font: number, room: number): string => (widthOf(full, font) <= room ? full : short);
 /** 文字の大きさ（ピクセル）。ブラウザーの文字の大きさの設定に合わせる */
 export const fontFor = ({ rootText }: Size, pixels: number): number => (pixels * rootText) / 16;
 
@@ -55,10 +57,14 @@ const TIME_LINES = {
   now: { stroke: 'var(--color-here)', strokeWidth: 2 },
   later: { stroke: 'var(--color-ink)', strokeWidth: 2, opacity: 0.45 },
 } as const;
-type KeyProps = ({ readonly line: WaveLine | 'range' | keyof typeof TIME_LINES } | { /** 棒の色 */ readonly color: string }) & { readonly children: ReactNode };
+/** 枠線だけの棒（6.5） */
+export const OUTLINE = { fill: 'none', stroke: 'var(--color-ink)', strokeWidth: 1.5 } as const;
+
+type KeyProps = ({ readonly line: WaveLine | 'range' | keyof typeof TIME_LINES } | { /** 棒の色。`outline` は、枠線だけの棒 */ readonly color: string | 'outline' }) & { readonly children: ReactNode };
 /** 図の下に書く、線や棒の名前 */
 export function Key({ children, ...mark }: KeyProps) {
   const sample = () => {
+    if ('color' in mark && mark.color === 'outline') return <rect x="1" y="1" width="8" height="8" rx="2" {...OUTLINE} />;
     if ('color' in mark) return <rect width="10" height="10" rx="2" fill={mark.color} />;
     if (mark.line === 'range') return <rect width="18" height="10" {...RANGE_FILL} opacity={0.3} />;
     if (mark.line === 'now') return <path d="M3 0V10" {...TIME_LINES.now} />;

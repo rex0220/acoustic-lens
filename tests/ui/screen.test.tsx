@@ -253,7 +253,7 @@ describe('弦と管の図（UI-03・UI-04・UI-06）', () => {
     expect([parts('closed-end').length, parts('grains').length, parts('wall').length]).toEqual([1, 1, 1]);
     expect(parts('high').length + parts('low').length).toBeGreaterThan(3);
     expect([...figure('閉管の断面と音圧').querySelectorAll('text')].map((each) => each.textContent)).toEqual(['閉じた端', '開いた端', '+100 Pa', '−100 Pa']);
-    expect(note()).toContain('断面の赤は音圧が高い所、青は低い所。下の線は音圧。 粒の動きは 300 倍に大きく描いています。');
+    expect(note()).toContain('断面の赤は音圧が高い所、青は低い所。下の線は音圧。 粒と、閉じた端の動きは 300 倍に大きく描いています。');
     expect(note()).not.toContain('流れ'); // 閉管には、通り抜ける流れが無い
   });
   it('開管は、両端が開く。粒に、通り抜ける流れを入れ、1x では除き、そう書く（P10）。開口端補正を入れると、計算する長さの端も示す', async () => {
@@ -289,7 +289,7 @@ describe('弦と管の図（UI-03・UI-04・UI-06）', () => {
     choose('beats');
     press('弦と管');
     expect([parts('string').length, parts('holder').length]).toEqual([2, 4]);
-    expect([...figure('2 本の弦の形').querySelectorAll('text')].map((each) => each.textContent)).toEqual(['440.0 Hz', '443.0 Hz']);
+    expect([...figure('2 本の弦の形').querySelectorAll('text')].map((each) => each.textContent)).toEqual(['2 つの波が、重なっています', '440.0 Hz', '2 つの波が、重なっています', '443.0 Hz']); // 鳴り始めは、どちらも重なる（6.7）
     press('▶ 弾く');
     await hear();
     pass(10);

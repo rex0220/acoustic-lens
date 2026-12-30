@@ -24,7 +24,7 @@ export interface Comparison {
 }
 
 /** その秒数の状態。鳴り終わりの刻みは四捨五入なので、2 つの刻みの半分ずつまでは、過ぎたとみなさない */
-function momentAt(source: Source, seconds: number, slack: number): Moment {
+export function momentAt(source: Source, seconds: number, slack: number): Moment {
   const { run } = source;
   if (seconds > run.end * run.tickSeconds + (run.tickSeconds + slack) / 2) return { source, state: 'over' };
   const result = stateAt(run, tickAt(run, seconds));

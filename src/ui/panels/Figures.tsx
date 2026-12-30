@@ -51,7 +51,7 @@ function BodyNote({ handle, size, isFast, text }: BodyNoteProps) {
   const notes = [
     ...(isFast ? [isCalm ? t.calm : t.slow] : []),
     ...(isFast && !isCalm && run.bodies.length > 1 ? [t.slowPair] : []),
-    ...(pipe === null ? [t.stringTimes(times(frameFor(handle, size, false).times))] : isMoving ? [t.pipeNote, t.grainTimes(times(grainTimesOf(run, pipe)))] : []),
+    ...(pipe === null ? [t.stringTimes(times(frameFor(handle, size, false).times))] : isMoving ? [t.pipeNote, t[pipe.left === 'closed' ? 'closedTimes' : 'grainTimes'](times(grainTimesOf(run, pipe)))] : []),
     ...(pipe?.left === 'open' && isMoving ? [isFast ? t.withoutFlow : t.withFlow] : []),
     ...(pipe?.endCorrection ? [t.extended] : []),
   ];
