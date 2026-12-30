@@ -12,7 +12,7 @@ export const helpEn: HelpTexts = {
   newTab: '(opens in a new tab)',
   start: {
     intro: 'Acoustic Lens lets you step the waves inside a string or a pipe forward and back, and see and hear how they set the pitch and the tone. It calculates an ideal string with no stiffness and an ideal pipe where waves travel only along its length, so it does not reproduce the sound of a real instrument.',
-    before: '[▶ Pluck] and [▶ Tap] make a sound. If you wear headphones, turn the volume of your device down first. You can follow these steps from the first screen. If you have already changed something, or came here from a URL that someone gave you, start by choosing [String/pipe] above the figure, turning [Mute] off, and choosing an experiment that is not [Standard string].',
+    before: '[▶ Pluck] and [▶ Tap] make a sound. If you wear headphones, turn the volume of your device down first. You can follow these steps from the first screen. If you have already changed something, or came here from a URL that someone gave you, start by turning [Mute] off, choosing [Standard string] under [Experiment], and pressing [Restart experiment]. On a narrow screen, [Restart experiment] is under [More controls].',
     steps: [
       ['Choose [Standard string] under [Experiment], set [Speed] to [1x], and press [▶ Pluck].', 'A tone of 220.0 Hz (A3) starts, gets quieter, and ends after 4 seconds. The swing is too fast to see, so the figure shows it in slow motion.'],
       ['Press [▶ Pluck] again, and press [⏸ Pause] while it is sounding.', 'The sound stops, and you see the shape of the string at that moment. Press [▶ Resume] in the same place to hear the rest.'],
@@ -23,7 +23,7 @@ export const helpEn: HelpTexts = {
       ['Choose [Open & closed pipes] under [Experiment], and compare [♪ Before] and [♪ After].', '“Before” is a pipe open at both ends, at 440.0 Hz. “After” is a pipe with its left end closed, at 220.0 Hz. They are equally long, yet “after” sounds one octave lower.'],
       ['Press [♪ Before], then [Reset], and press [Step ▶] 4 times.', 'The tap has just ended, and [What is happening] says “Count from here”. Remember the shape of the pressure curve at the bottom of [String/pipe]. Press 16 more times, and the shape comes back, a little smaller and rounder.'],
       ['Press [♪ After], then [Reset], press [Step ▶] 4 times, and count from there in the same way.', 'After 16 presses, the shape has its sign reversed. The first shape comes back at press 32. At the closed end, the wave returns without changing its sign. It takes twice as long to repeat, so the tone is one octave lower.'],
-      ['Choose [Harmonics] above the figure, and [Before and after] in the values panel.', 'In the closed pipe, even harmonics such as 2, 4 and 6 are [about 0], while odd harmonics such as 1, 3 and 5 remain. In the open pipe, both kinds sound. This is why the two pipes differ in tone.'],
+      ['Choose [Harmonics] above the figure.', 'The filled bars are “after”, the closed pipe. Even harmonics such as 2, 4 and 6 are [about 0], while odd harmonics such as 1, 3 and 5 remain. The white outlines are “before”, the open pipe, which has the even harmonics too. This is why the two pipes differ in tone.'],
       ['Choose [Standard string] under [Experiment], move [Length] to 0.325 m, and press [▶ Pluck].', 'Half the length gives twice the frequency: 440.0 Hz (A4), one octave higher. Press [Restore] under [Changed values] to put the length back.'],
     ],
     experiments: {
@@ -32,13 +32,13 @@ export const helpEn: HelpTexts = {
         ['[Standard string]', 'A string 0.65 m long is pulled at a point 23% from the left end, and let go.', 'Look for: the triangle splits into 2 waves, and is a triangle again after one round trip. Harmonics 1–12 all sound.'],
         ['[Open & closed pipes]', 'The left end of a pipe 0.39 m long is tapped. “Before” is open at both ends, and “after” has only its left end closed.', 'Look for: closing the end lowers the tone by one octave and takes away the even harmonics. With [End correction] on in both pipes, the difference shrinks to 1,173 cents, because the correction lengthens 2 ends of the open pipe but only 1 of the closed pipe.'],
         ['[Where you pluck]', 'The same string is plucked near the end (10%) “before”, and in the middle (50%) “after”.', 'Look for: plucked in the middle, the string has no even harmonics and sounds soft. Plucked near the end, it has stronger high harmonics and sounds bright. The [Spectral centroid], a guide to brightness, is 687 Hz “before” and 347 Hz “after”. “Before” lacks only harmonic 10, because the string is plucked at a node of harmonic 10.'],
-        ['[Beats]', 'Two strings at 440.0 Hz and 443.0 Hz are plucked together.', 'Look for: the sound gets louder and quieter 3 times a second. Set the length of [Waveform] to [1 second] to see it too. Change [Tension 2] under [Rebuild], and the beats get faster or slower.'],
+        ['[Beats]', 'Two strings at 440.0 Hz and 443.0 Hz are plucked together.', 'Look for: the sound gets louder and quieter 3 times a second. In [Waveform] at [1 second], it is quiet where the shape is narrow. Change [Tension 2] under [Rebuild], and the beats get faster or slower.'],
       ],
-      note: 'When you choose an experiment, it is stopped at the start of the sound. If it has a “before” and an “after”, you see “after”.',
+      note: 'When you choose an experiment, it is stopped at the start of the sound. The large figure, the values panel and [Section] are set to suit it. If it has a “before” and an “after”, you see “after”.',
     },
     notes: [
       'The sound and the motion do not stop while this help is open. Close it, try something, and open it again to read on from the same place.',
-      'On a narrow screen, press [More controls] to find [Reset], [Section], [Speed], [Go to] and [Time].',
+      'On a narrow screen, press [More controls] to find [Reset], [Restart experiment], [Section], [Speed], [Go to] and [Time].',
       'If your device is set to reduce motion, the swinging shape at [1x] and the movement during [Step ▶] are not shown.',
     ],
   },
@@ -46,13 +46,13 @@ export const helpEn: HelpTexts = {
     {
       heading: 'Explanation and figures',
       rows: [
-        ['[What is happening]', 'Puts what is going on now into words, using the calculated values. With [Step ▶], it tells you at which end a wave bounced, and how. At [1x], it tells you the pitch, and why some harmonics are weak.'],
-        ['[String/pipe]', 'A string is drawn as its shape. A pipe is drawn as a cross-section, with the pressure curve below it. The orange line is [Going →], the dotted teal line is [← Returning], and the white line is their [Sum].', 'In the cross-section, red is high pressure, blue is low, and the dots move as the air moves. The side blocked by a thick upright line is a [closed end]. The side with nothing drawn is an [open end].'],
-        ['[Overlay harmonic]', 'Choose from harmonics 1–5 to lay the shape of that harmonic over [String/pipe] as a dashed line. A filled circle is a [node], and a hollow circle is an [antinode].'],
+        ['[What is happening]', 'Puts what is going on now into words, using the calculated values. When you have just chosen an experiment, it begins with what to look for. With [Step ▶], it tells you at which end a wave bounced, and how. At [1x], it tells you the pitch, and why some harmonics are weak.'],
+        ['[String/pipe]', 'A string is drawn as its shape. A pipe is drawn as a cross-section, with the pressure curve below it. The orange line is [Going →], the dotted teal line is [← Returning], and the white line is their [Sum].', 'In the cross-section, red is high pressure, blue is low, and the dots move as the air moves. The side blocked by a thick upright line is a [closed end]. The side with nothing drawn is an [open end]. When the pipe is tapped, the [closed end] moves right by as much as it pushes the air in, and stays there. The pressure curve below is drawn where the air is at rest, so it does not move with the wall.'],
+        ['[Overlay harmonic]', 'Choose from harmonics 1–5 to lay the shape of that harmonic over [String/pipe] as a dashed line. A filled circle is a [node], and a hollow circle is an [antinode]. These are the places for that harmonic taken alone. The other harmonics sound at the same time, so the string or the air may move even at a node.'],
         ['[Waveform]', 'The shape of the sound you hear. [3 periods] shows the shape of each swing. [1 second] shows how the sound fades, and the beats.'],
-        ['[Harmonics]', 'Bars show the levels of harmonics 1–12, with the largest as 0 dB. A harmonic below −50 dB has no bar, and is marked [about 0].'],
+        ['[Harmonics]', 'Bars show the levels of harmonics 1–12, with the largest as 0 dB. A harmonic below −50 dB has no bar, and is marked [about 0].', 'When there is a “before” and an “after”, the side you are not looking at is laid over the bars as white outlines. The strongest harmonic of each side is 0 dB, so the outlines do not show which is louder. There are no outlines when either side has 2 strings, or after the other side has ended.'],
       ],
-      note: 'Choose one figure to see large. The other two are shown small (not on a narrow screen). The swing of the string and the moves of the air are tiny, so they are drawn larger. Below the figure you can read how many times larger. While it moves at [1x], shapes from the last period are shown in turn, so that they look like 1 swing a second. That is not the real speed.',
+      note: 'Choose one figure to see large. The other two are shown small (not on a narrow screen). The swing of the string and the moves of the air and the closed end are tiny, so they are drawn larger. Below the figure you can read how many times larger. While it moves at [1x], shapes from the last period are shown in turn, so that they look like 1 swing a second. That is not the real speed.',
     },
     {
       heading: 'Values',
@@ -83,7 +83,8 @@ export const helpEn: HelpTexts = {
         ['[Section]', '[1/8] is an eighth of the time a wave takes from end to end. 16 of them make one round trip. You can also choose [Round trip] or [0.1 s].'],
         ['[Go to]', 'Moves to [Start], [1st trip] or [End] without showing what is in between.'],
         ['[Time]', 'The slider moves to any time up to the end of the sound. The arrow keys move it by the smallest step.'],
-        ['[Reset]', 'Goes back to the start of the sound and stops. Values you have changed stay as they are.'],
+        ['[Reset]', 'Goes back to the start of the sound and stops. The values you have changed and the view stay as they are.'],
+        ['[Restart experiment]', 'Does the same as choosing the current experiment again. Unlike [Reset], it also puts back the values you have changed, the large figure, the values panel and [Section]. [Speed] and [Volume] do not change.'],
       ],
     },
     {

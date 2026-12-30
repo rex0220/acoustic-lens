@@ -117,7 +117,7 @@ describe('案内の中身（HLP-02）', () => {
       const shown = [t.story.title, ...Object.values(t.figures.names), t.overtone.title, t.changes.title, t.meters.title, ...Object.values(t.values.tabs)];
       expect(shown.filter((name) => !told(HELP_TEXTS[language].screen).has(name))).toEqual([]);
       const c = t.controls;
-      const controls = [...Object.values(c.begin), c.pause, c.resume, c.speed, c.volume, c.mute, c.step, c.stepBack, c.unit, c.jump, c.moment, c.reset, t.settings.names.length, t.settings.names.at, t.settings.left, t.values.tabs.rebuild, ...Object.values(t.changes.listens), t.changes.restore, t.share.copy];
+      const controls = [...Object.values(c.begin), c.pause, c.resume, c.speed, c.volume, c.mute, c.step, c.stepBack, c.unit, c.jump, c.moment, c.reset, t.restart, t.settings.names.length, t.settings.names.at, t.settings.left, t.values.tabs.rebuild, ...Object.values(t.changes.listens), t.changes.restore, t.share.copy];
       expect(controls.filter((name) => !told(HELP_TEXTS[language].moving).has(name))).toEqual([]);
       const row = (name: string, sections: readonly HelpSection[]) => sections.flatMap(({ rows }) => rows).find(([first]) => namesIn(first).includes(name))!;
       expect(namesIn(row(c.unit, HELP_TEXTS[language].moving)[1])).toEqual(Object.values(c.units));
@@ -127,7 +127,7 @@ describe('案内の中身（HLP-02）', () => {
       const { fundamental, note, speed, wavelength, centroid, energy } = t.meters;
       expect(namesIn(row(t.meters.title, HELP_TEXTS[language].screen)[1]).slice(0, 6)).toEqual([fundamental, note, speed, wavelength, centroid, energy]);
       // 狭い窓で畳む操作
-      expect(namesIn(HELP_TEXTS[language].start.notes[1]!).filter((name) => name !== c.more).sort()).toEqual([c.reset, c.unit, c.speed, c.jump, c.moment].sort());
+      expect(namesIn(HELP_TEXTS[language].start.notes[1]!).filter((name) => name !== c.more).sort()).toEqual([c.reset, t.restart, c.unit, c.speed, c.jump, c.moment].sort());
     }
   });
 
@@ -135,6 +135,28 @@ describe('案内の中身（HLP-02）', () => {
     const { ja, en } = HELP_TEXTS;
     expect([ja.start.intro, ja.start.before]).toEqual([expect.stringContaining('弦には硬さが無く、管では波が長さの方向だけに進む、理想の計算'), expect.stringMatching(/音が出ます。ヘッドホンでは、先に、機械の音量を下げてください/)]);
     expect([en.start.intro, en.start.before]).toEqual([expect.stringContaining('ideal string with no stiffness and an ideal pipe where waves travel only along its length'), expect.stringMatching(/make a sound\. If you wear headphones, turn the volume of your device down first/)]);
+  });
+
+  it('「実験を初めから」と Reset の違いを書く。実験を選ぶと、図と欄も替わることを書く（UI-17・18）', () => {
+    // 画面が書いたとおりに動くことは、tests/ui/experiments.test.tsx で見る
+    const { ja, en } = HELP_TEXTS;
+    const row = (texts: HelpTexts, name: string) => texts.moving[1]!.rows.find(([first]) => first === `[${name}]`)![1];
+    expect([row(ja, 'Reset'), row(ja, TEXTS.ja.restart)]).toEqual([expect.stringMatching(/組み替えた値も、図の見え方も、そのままです/), expect.stringMatching(/\[Reset\] と違い、組み替えた値も、大きく見る図も、値の欄も、\[1 区間\] も、その実験の初めに戻ります。\[速さ\] と \[音量\] は変わりません/)]);
+    expect([row(en, 'Reset'), row(en, TEXTS.en.restart)]).toEqual([expect.stringMatching(/values you have changed and the view stay as they are/), expect.stringMatching(/Unlike \[Reset\], it also puts back the values you have changed, the large figure, the values panel and \[Section\]\. \[Speed\] and \[Volume\] do not change/)]);
+    // 手順の前に、押す順のとおりに書く（1G-01）。狭い窓での場所は、その後
+    expect(namesIn(ja.start.before).slice(2)).toEqual([TEXTS.ja.controls.mute, TEXTS.ja.sample, TEXTS.ja.samples.string, TEXTS.ja.restart, TEXTS.ja.restart, TEXTS.ja.controls.more]);
+    expect(namesIn(en.start.before).slice(2)).toEqual([TEXTS.en.controls.mute, TEXTS.en.samples.string, TEXTS.en.sample, TEXTS.en.restart, TEXTS.en.restart, TEXTS.en.controls.more]);
+    expect([ja.start.experiments.note, en.start.experiments.note]).toEqual([expect.stringMatching(/大きく見る図も、値の欄も、\[1 区間\] も、その実験に合ったもの/), expect.stringMatching(/large figure, the values panel and \[Section\] are set to suit it/)]);
+  });
+
+  it('図の新しい 3 つを説明する。動く壁と、動かない音圧の曲線（UI-03）、節の所も動くこと（1bA-03）、枠線の棒（UI-08）', () => {
+    const at = (texts: HelpTexts, index: number): string => texts.screen[0]!.rows[index]!.join('\n');
+    const { ja, en } = HELP_TEXTS;
+    for (const word of ['[閉じた端] は、たたくと、空気を押し込んだ分だけ右へ動き、そこで止まります', '下の音圧の曲線は、静かなときの空気の場所で書いているので、壁と一緒には動きません']) expect(at(ja, 1)).toContain(word);
+    for (const word of ['the [closed end] moves right by as much as it pushes the air in, and stays there', 'drawn where the air is at rest, so it does not move with the wall']) expect(at(en, 1)).toContain(word);
+    expect([at(ja, 2), at(en, 2)]).toEqual([expect.stringMatching(/その倍音だけを取り出したときの場所です。ほかの倍音も一緒に鳴っているので、節の所でも、弦や空気が動くことがあります/), expect.stringMatching(/for that harmonic taken alone\. The other harmonics sound at the same time, so the string or the air may move even at a node/)]);
+    for (const word of ['見ていない側の倍音を、白い枠線だけの棒で重ねます', '音の大きさの差は出ません', '弦が 2 本の側があるときと、もう一方が鳴り終わった後は、重ねません']) expect(at(ja, 4)).toContain(word);
+    for (const word of ['the side you are not looking at is laid over the bars as white outlines', 'do not show which is louder', 'no outlines when either side has 2 strings, or after the other side has ended']) expect(at(en, 4)).toContain(word);
   });
 
   it('管に太さが無いとは書かない。半径は、開口端補正と、残りのエネルギーの計算に使う（1G-03）', () => {
@@ -344,7 +366,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expectWords(step(7), [`[Step ▶] を ${facts.toCount} 回`, `続けて ${facts.open} 回押すと、元の形に、少し小さく、丸くなって`], [`[Step ▶] ${facts.toCount} times`, `Press ${facts.open} more times, and the shape comes back, a little smaller and rounder`]);
     expect(facts.closed / facts.open).toBe(2);
     expectWords(step(8), [`${facts.toCount} 回押した所から数えます`, `${facts.flipped} 回では、正負が逆の形`, `元の形に戻るのは ${facts.closed} 回め`, '2 倍の時間がかかるので、1 オクターブ低く'], [`[Step ▶] ${facts.toCount} times`, `After ${facts.flipped} presses, the shape has its sign reversed`, 'The first shape comes back', `at press ${facts.closed}`, 'takes twice as long to repeat, so the tone is one octave lower']);
-    expectWords(step(9), ['2・4・6 倍音などの偶数倍音が [ほぼ 0] で、1・3・5 倍音などの奇数倍音は残って', '2 つの管'], ['even harmonics such as 2, 4 and 6 are [about 0], while odd harmonics such as 1, 3 and 5 remain', 'both kinds sound', 'the two pipes']);
+    expectWords(step(9), ['塗った棒は、後の閉管です。2・4・6 倍音などの偶数倍音が [ほぼ 0] で、1・3・5 倍音などの奇数倍音は残って', '白い枠線だけの棒は、前の開管で、偶数倍音も', '2 つの管'], ['The filled bars are “after”, the closed pipe. Even harmonics such as 2, 4 and 6 are [about 0], while odd harmonics such as 1, 3 and 5 remain', 'The white outlines are “before”, the open pipe, which has the even harmonics too', 'the two pipes']);
     expect([STRING.length / 2, centsBetween(half, string)]).toEqual([0.325, expect.closeTo(1200, 1)]);
     expectWords(step(10), ['0.325 m まで', `長さが半分になると、高さは 2 倍の ${pitchOf(half)}（${nameOf(half)}）で、1 オクターブ高く`], ['to 0.325 m', `Half the length gives twice the frequency: ${pitchOf(half)} (${nameOf(half)}), one octave higher`]);
   },
@@ -372,7 +394,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     const { run: { bodies: [one, other] } } = sample('beats-1');
     const gap = gapOf(one!.fundamental, other!.fundamental);
     expect(gap.kind).toBe('beat');
-    expectWords(look(3), [`${f.hertz(one!.fundamental)} と ${f.hertz(other!.fundamental)} の 2 本の弦`, `1 秒に ${f.fixed(gap.hertz, 0)} 回`, '[1 秒]', '[2 本目の張力]'], [`Two strings at ${f.hertz(one!.fundamental)} and ${f.hertz(other!.fundamental)}`, `${f.fixed(gap.hertz, 0)} times a second`, '[1 second]', '[Tension 2]']);
+    expectWords(look(3), [`${f.hertz(one!.fundamental)} と ${f.hertz(other!.fundamental)} の 2 本の弦`, `1 秒に ${f.fixed(gap.hertz, 0)} 回`, '[1 秒]', 'くびれて見える所が、静かな所', '[2 本目の張力]'], [`Two strings at ${f.hertz(one!.fundamental)} and ${f.hertz(other!.fundamental)}`, `${f.fixed(gap.hertz, 0)} times a second`, 'at [1 second], it is quiet where the shape is narrow', '[Tension 2]']);
   },
   '画面の見かたと、動かし方': () => {
     const [first, last] = [OVERTONES[0], OVERTONES.at(-1)!];
@@ -382,7 +404,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expectWords(rowOf('screen', 0, 2), [`${first}〜${last} 倍音から`], [`harmonics ${first}–${last}`]);
     expectWords(rowOf('screen', 0, 3), ['[3 周期]', '1 回ごとの揺れ', '[1 秒]'], ['[3 periods]', '[1 second]']);
     const { length } = levelsOf(sample('string-1'));
-    expectWords(rowOf('screen', 0, 4), [`1〜${length} 倍音の大きさ`, 'いちばん大きいものを 0 dB', `−${-SILENT} dB より小さい`, '[ほぼ 0]'], [`harmonics 1–${length}, with the largest as 0 dB`, `below −${-SILENT} dB`, '[about 0]']);
+    expectWords(rowOf('screen', 0, 4), [`1〜${length} 倍音の大きさ`, 'いちばん大きいものを 0 dB', `−${-SILENT} dB より小さい`, '[ほぼ 0]', 'いちばん強い倍音が 0 dB', '弦が 2 本の側'], [`harmonics 1–${length}, with the largest as 0 dB`, `below −${-SILENT} dB`, '[about 0]', 'strongest harmonic of each side is 0 dB', 'either side has 2 strings']);
     expect(FIGURES).toHaveLength(3);
     expectWords(noteTextOf('screen', 0), ['1 つ選びます。ほかの 2 つは', '[1x]', '直近の 1 周期', '1 秒に 1 回の揺れ'], ['Choose one figure to see large. The other two', '[1x]', '1 swing a second']);
     expectWords(rowOf('screen', 1, 0), ['1 つずつ標準に'], ['one at a time']);
@@ -459,8 +481,8 @@ const CHECKS: Readonly<Record<string, () => void>> = {
 
 /** 計算や決まりと関わらない、数の入った言い回し */
 const USUAL: Readonly<Record<Language, RegExp>> = {
-  ja: /三角|倍音|倍率|\[1 区間\]|整数倍|何倍か|もう一度|一度|一緒|一字|半径|1 つずつ/g,
-  en: /from the first screen|another experiment first|down first|one at a time|\bone you play|change one while|Press one|the louder one|the previous one|\bboth of|second press/gi,
+  ja: /三角|倍音|倍率|\[1 区間\]|整数倍|何倍か|もう一度|もう一方|一度|一緒|一字|半径|1 つずつ/g,
+  en: /from the first screen|down first|one at a time|\bone you play|change one while|Press one|the louder one|the previous one|\bboth of|second press/gi,
 };
 const NUMBER: Readonly<Record<Language, RegExp>> = {
   ja: /[0-9]|[一二三四五六七八九十半倍]/,

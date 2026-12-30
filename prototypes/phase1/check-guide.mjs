@@ -1,8 +1,9 @@
 // 使い方の案内の「はじめに」の手順を、本物の Chrome で、書いてあるとおりに押して通す（HLP-04、設計書 5.13、付録 C.13）。2 つの言語で行う。
 // 押すものは、案内の文の [名前] から読む。結果の数も、案内の文から読んで、画面にあるかを見る。画面に出ない数（回数など）は、並べて出す。
-// 使い方: check-screen.mjs と同じように配ってから、node prototypes/phase1/check-guide.mjs [ja / en] [幅] [高さ]
+// 使い方: check-screen.mjs と同じように配ってから、node prototypes/phase1/check-guide.mjs [ja / en] [幅] [高さ] [changed]
+// changed を付けると、値・図・欄・1 区間・消音を変えてから、手順の前の文（もう何かを変えてあるとき）のとおりにして始める。押すものは、その文の [名前] から読む
 import { launch } from './chrome.mjs';
-const [only, width = 1280, height = 800] = process.argv.slice(2);
+const [only, width = 1280, height = 800, state] = process.argv.slice(2);
 const page = await launch(); let bad = 0;
 const help = `const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const seen = (e) => e.getBoundingClientRect().width > 0;
@@ -30,10 +31,20 @@ for (const lang of only ? [only] : ['ja', 'en']) {
     () => { const [sample, before, after] = ja ? pick(6, 1, 2, 3) : pick(6, 0, 2, 3); return `await choose(${q(sample)}); await press(${q(before)}, 250); const one = document.querySelector('.meters').innerText.replace(/\\n+/g, ' '); await press(${q(after)}, 250); window.early = { one };`; },
     () => { const [before, reset, step] = pick(7, 0, 1, 2); return `await press(${q(before)}, 150); await press(${q(reset)}); await steps(${q(step)}, ${counts[7][0]}); const here = story(); await steps(${q(step)}, ${ja ? counts[7][1] : 16}); window.early = { here };`; },
     () => { const [after, reset, step] = pick(8, 0, 1, 2); return `await press(${q(after)}, 150); await press(${q(reset)}); await steps(${q(step)}, 4); await steps(${q(step)}, 16); const half = story(); await steps(${q(step)}, 16); window.early = { half };`; },
-    () => { const [bars, compare] = pick(9, 0, 1); return `await press(${q(bars)}); await press(${q(compare)}, 200); window.early = { table: document.querySelector('.compare').innerText.replace(/\\s+/g, ' ') };`; },
+    () => `await press(${q(guide[9].names[0])}, 200); window.early = { table: document.querySelector('.compare').innerText.replace(/\\s+/g, ' '), bars: document.querySelectorAll('.figure-large svg [data-bar], .figure svg [data-bar]').length, silent: [...document.querySelectorAll('svg [data-part=silent]')].length, outlines: document.querySelectorAll('svg [data-part=outline]').length, note: document.querySelector('.figure-note').innerText.replace(/\\s+/g, ' ') };`,
     () => { const [sample, length, begin] = ja ? pick(10, 1, 2, 3) : pick(10, 0, 2, 3); return `await choose(${q(sample)}); await slide(${q(length)}, '0.325'); await press(${q(begin)}, 600); const half = document.querySelector('.meters').innerText.replace(/\\n+/g, ' '); await press(${q(guide[10].resultNames[ja ? 1 : 0])}, 300); const back = document.querySelector('.meters').innerText.replace(/\\n+/g, ' '); document.querySelectorAll('.controls button')[1].click(); window.early = { half, back };`; },
   ];
   if (go.length !== guide.length) { bad += 1; console.log(`手順の数が違う: ${guide.length}`); }
+  if (state === 'changed') {
+    const names = await act(`document.querySelector('header button[aria-haspopup=dialog]').click(); await wait(100); const p = [...document.querySelectorAll('dialog p')][1]; const list = [...p.querySelectorAll('strong')].map((s) => s.textContent); [...document.querySelectorAll('dialog button')].at(-1).click(); await wait(100); return list;`);
+    const [mute, again] = ja ? [names[2], names[5]] : [names[2], names[5]], sample = ja ? names[4] : names[3];
+    console.log(`${lang} 手順の前: ${mute} → ${sample} → ${again}`);
+    try {
+      await act(`await press(${q(mute)}); await slide(${q(ja ? '長さ' : 'Length')}, '0.5'); await press(${q(ja ? '波形' : 'Waveform')}); await press(${q(ja ? '組み替え' : 'Rebuild')}); await press(${q(ja ? '0.1 秒' : '0.1 s')}); await press('Step ▶', 500);`);
+      const now = await act(`await press(${q(mute)}); await choose(${q(sample)}); await press(${q(again)}, 300); return { clock: clock(), story: story(), pressed: [...document.querySelectorAll('[aria-pressed=true]')].filter(seen).map((b) => b.textContent.trim()) };`);
+      console.log(`   → ${JSON.stringify(now)}`);
+    } catch (error) { bad += 1; console.log(`${lang} 手順の前 ✗ ${error.message.split('\n')[0]}`); }
+  }
   for (const [i, { action, result, numbers }] of guide.entries()) {
     let state;
     try { state = await act(`window.early = {}; ${go[i]()} return { clock: clock(), story: story(), all: document.body.innerText + ' ' + JSON.stringify(window.early), early: window.early };`); } catch (error) { bad += 1; console.log(`${lang} ${i + 1} ✗ ${error.message.split('\n')[0]}`); break; }

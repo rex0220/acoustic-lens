@@ -2,7 +2,7 @@
 
 **See and hear every wave.** — [日本語](README.ja.md)
 
-Acoustic Lens is a teaching tool for the sound of strings and pipes that runs in your browser. Step the waves inside them forward and back, and see and hear how they set the pitch and the tone. It is a sibling of [Z80 Lens](https://github.com/rex0220/z80-lens), which steps through a Z80 CPU one instruction at a time, [Watch Lens](https://github.com/rex0220/watch-lens), which steps through a mechanical watch one beat at a time, [Engine Lens](https://github.com/rex0220/engine-lens), which steps through an engine by crank angle, and [Reactor Lens](https://github.com/rex0220/reactor-lens), which steps through a nuclear reactor.
+Acoustic Lens is a teaching tool for the sound of strings and pipes that runs in your browser. Step the waves inside them forward and back, and see and hear how they set the pitch and the tone. It is a sibling of [Z80 Lens](https://github.com/rex0220/z80-lens), which steps through a Z80 CPU one instruction at a time, [Watch Lens](https://github.com/rex0220/watch-lens), which steps through a mechanical watch one beat at a time, [Engine Lens](https://github.com/rex0220/engine-lens), which steps through an engine by crank angle, [Reactor Lens](https://github.com/rex0220/reactor-lens), which steps through a nuclear reactor, [Array Lens](https://github.com/rex0220/array-lens), which looks into the beam of an antenna, and [Cash Gap Lens](https://github.com/rex0220/cash-gap-lens), which looks into the gap between the profit and the cash of a company.
 
 > **It makes sound. If you wear headphones, turn the volume of your device down first.** It stays silent until you press a button. If your device cannot make a sound, the figures, numbers and text show you the same things.
 
@@ -16,13 +16,15 @@ Acoustic Lens is a teaching tool for the sound of strings and pipes that runs in
 - **Go forward and back.** `Step ▶` goes on to the next mark of the length you choose (1/8, round trip or 0.1 s), and `◀ Step Back` goes back to the previous mark. Every value at a given moment is the same, whether you reach it going forward or back. 1/8 is an eighth of the time a wave takes from end to end. At `1/200x` and `1/1000x`, your eyes can follow the waves.
 - **Read what happened.** A short text built from the calculated values tells you at which end a wave bounced and how, why the pitch is what it is, and why the weak harmonics are weak.
 - **Compare three figures.** See the waves inside the string or pipe, the waveform and the bars for the harmonics. Except while it moves at 1x, all 3 show the same moment. You can also lay the shape of a single harmonic, with its nodes and antinodes, over the figure.
-- **Rebuild and compare.** Change the length, the tension, where you pluck, whether an end of the pipe is open or closed, the temperature, the radius, the end correction or the decay time, and see the values before and after side by side, at the same moment. `♪ Before` and `♪ After` let you compare by ear. Values that differ from the standard are always listed, and you can restore them one by one.
+- **Rebuild and compare.** Change the length, the tension, where you pluck, whether an end of the pipe is open or closed, the temperature, the radius, the end correction or the decay time, and see the values before and after side by side, at the same moment. In the figure of the harmonics, the side you are not looking at is laid over the bars as outlines. `♪ Before` and `♪ After` let you compare by ear. Values that differ from the standard are always listed, and you can restore them one by one.
 - **Share a moment.** `Copy URL` makes a link that opens the same string or pipe at the same time, in the same view.
 - **Read the guide.** `?` in the top right opens a guide with first steps, an explanation of the screen, sound terms and what is calculated. The sound and the motion go on while you read.
 
 The interface is in English and Japanese.
 
 ## Four experiments
+
+When you choose an experiment, the explanation tells you what to press and what to look and listen for, and the figures are set to suit it. `Restart experiment` always takes you back to its original values and view.
 
 | Experiment | What to look for |
 |---|---|
@@ -31,7 +33,7 @@ The interface is in English and Japanese.
 | Where you pluck | Plucked in the middle, the string has no even harmonics and sounds soft. Plucked near the end (10%), it has stronger high harmonics and sounds bright |
 | Beats | Two strings at 440.0 Hz and 443.0 Hz get louder and quieter 3 times a second |
 
-![The experiment with open and closed pipes: on the left, bars for the harmonics of the closed pipe, where the odd ones remain and the even ones have no bar and are marked about 0; on the right, an explanation, the cross-section of the pipe, the waveform, and a table comparing the open pipe at 440.0 Hz with the closed pipe at 220.0 Hz](docs/images/harmonics-en.png)
+![The experiment with open and closed pipes: on the left, bars for the harmonics: the filled bars are the closed pipe, where the odd ones remain and the even ones have no bar and are marked about 0, and the white outlines are the open pipe, which has the even ones too; on the right, an explanation, the cross-section of the pipe, the waveform, and a table comparing the open pipe at 440.0 Hz with the closed pipe at 220.0 Hz](docs/images/harmonics-en.png)
 
 ## What is real and what is not
 

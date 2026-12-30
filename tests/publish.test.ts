@@ -4,8 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { SAMPLES } from '../src/samples';
+import { TEXTS } from '../src/text';
+import { hertz } from '../src/text/format';
+import { sourceOf } from '../src/ui/model/source';
 
-// 公開のしくみ（REL-01・REL-02・TST-04、docs/architecture.md 5.15）。Reactor Lens のテストを写して直した。ライセンスの表示を置くところは release.test.ts
+// 公開のしくみ（REL-01・REL-02・REL-04・TST-04、docs/architecture.md 5.15・6.9）。Reactor Lens のテストを写して直した。ライセンスの表示を置くところは release.test.ts
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -147,20 +151,49 @@ describe('古い版を公開しない確かめ（REL-01）', () => {
   });
 });
 
-describe('dist の確かめ（REL-01・REL-02）', () => {
+/** 本物の `index.html` の、`meta` の行 */
+const METAS = [...readFileSync(join(root, 'index.html'), 'utf8').matchAll(/<meta [^>]*>/g)].map(([tag]) => tag);
+/** 見出しの中身。名前は、`og:title` のように、属性の中だけ */
+const previewOf = (name: string): string => METAS.map((tag) => new RegExp(`^<meta (?:name|property)="${name}" content="([^"]*)" />$`).exec(tag)?.[1]).find((content) => content !== undefined)!;
+const CARD = readFileSync(join(root, 'public/card.png'));
+
+describe('リンクの見出し（REL-04）', () => {
+  it('題名はページの題、説明はページの説明と同じ。日本語と英語の両方で書く', () => {
+    const page = readFileSync(join(root, 'index.html'), 'utf8');
+    expect([previewOf('og:title'), previewOf('og:site_name')]).toEqual([/<title>(.*)<\/title>/.exec(page)![1], 'Acoustic Lens']);
+    expect(previewOf('og:description')).toBe(previewOf('description'));
+    expect(previewOf('description')).toMatch(/弦と管の中の波[\s\S]*waves in strings and pipes/);
+  });
+
+  it('画像の説明に、本物の画面にある数だけを書く。使わない言葉が無い', () => {
+    const alt = previewOf('og:image:alt');
+    const pitches = (['open-pipe-1', 'closed-pipe-1'] as const).map((id) => hertz(sourceOf(SAMPLES[id]).run.bodies[0]!.fundamental));
+    expect(alt.match(/[\d.]*\d(?: Hz)?/g)).toEqual(pitches);
+    for (const word of ['左の端を閉じた管', '音圧の低い波が、左へ', '開管の', '閉管の', TEXTS.ja.values.tabs.compare]) expect(alt).toContain(word);
+    for (const tag of METAS) expect(tag).not.toMatch(/初めて|唯一|for the first time|the only\b/i);
+  });
+
+  it('画像は、書いた大きさの PNG', () => {
+    expect([CARD.readUInt32BE(16), CARD.readUInt32BE(20)]).toEqual([Number(previewOf('og:image:width')), Number(previewOf('og:image:height'))]);
+    expect(CARD.length).toBeLessThan(300_000);
+  });
+});
+
+describe('dist の確かめ（REL-01・REL-02・REL-04）', () => {
   const work = mkdtempSync(join(tmpdir(), 'acoustic-lens-dist-'));
   afterAll(() => rmSync(work, { recursive: true }));
   const good = join(work, 'good');
   const original = (name: string): string => readFileSync(join(root, 'node_modules', name, 'LICENSE'), 'utf8');
   const own = readFileSync(join(root, 'LICENSE'), 'utf8');
   const license = (name: string): string => `## ${name} - 1.0.0 (MIT)\n\n${original(name)}\n\n`;
-  const HEAD = '<meta charset="UTF-8" /><meta name="viewport" content="width=device-width" /><link rel="icon" type="image/svg+xml" href="/acoustic-lens/favicon.svg" /><title>題 A</title>';
+  const HEAD = `${METAS.join('\n')}<link rel="icon" type="image/svg+xml" href="/acoustic-lens/favicon.svg" /><title>題 A</title>`;
   const LOADS = '<script type="module" crossorigin src="/acoustic-lens/assets/index-a_B-1.js"></script><link rel="stylesheet" crossorigin href="/acoustic-lens/assets/index-c.css">';
   const PAGE = `<!doctype html>\n<html lang="ja"><head>${HEAD}${LOADS}</head><body><div id="root"></div></body></html>\n`;
   mkdirSync(join(good, 'assets'), { recursive: true });
   const files = {
     'index.html': PAGE,
     'favicon.svg': '<svg/>',
+    'card.png': CARD,
     'license.txt': own,
     'third-party-licenses.md': `# Licenses\n\n${['react-dom', 'react', 'scheduler'].map(license).join('')}`,
     'tailwindcss-license.txt': original('tailwindcss'),
@@ -176,7 +209,7 @@ describe('dist の確かめ（REL-01・REL-02）', () => {
   };
   let count = 0;
   /** そろったものを写し、1 か所だけ変える。content が null なら消す */
-  const broken = (name: string, content: string | null) => {
+  const broken = (name: string, content: string | Buffer | null) => {
     const dir = join(work, `broken-${(count += 1)}`);
     cpSync(good, dir, { recursive: true });
     mkdirSync(join(dir, name, '..'), { recursive: true });
@@ -284,6 +317,50 @@ describe('dist の確かめ（REL-01・REL-02）', () => {
     expect(stderr).toContain(message);
   });
 
+  /** 名前の `meta` を、別のものに替える */
+  const swapped = (name: string, to: (tag: string) => string): string => {
+    const tag = METAS.find((each) => each.includes(`="${name}"`))!;
+    expect(PAGE.split(tag)).toHaveLength(2);
+    return PAGE.replace(tag, () => to(tag));
+  };
+  const PREVIEW = ['og:type', 'og:site_name', 'og:title', 'og:description', 'og:url', 'og:image', 'og:image:width', 'og:image:height', 'og:image:alt', 'og:locale', 'twitter:card'];
+  const contentOf = (content: string) => (tag: string): string => tag.replace(/content="[^"]*"/, `content="${content}"`);
+  it.each(PREVIEW)('リンクの見出し %s が、無くても、空でも、2 つあっても、見つける（REL-04）', (name) => {
+    for (const to of [() => '', contentOf(''), contentOf(' \n')]) expect(broken('index.html', swapped(name, to))).toEqual({ status: 1, stderr: expect.stringMatching(new RegExp(`^リンクの見出し \\w+="${name}" が無いか、空\n$`)) });
+    expect(broken('index.html', swapped(name, (tag) => `${tag}${tag}`))).toEqual({ status: 1, stderr: expect.stringMatching(new RegExp(`^index.html に、同じ名前の meta が 2 つある: \\w+="${name}"\n$`)) });
+  });
+
+  /** 途中で切れた PNG。`IDAT` までは、本物と同じ */
+  const CUT = CARD.subarray(0, CARD.length - 40);
+  const sized = (width: number, height: number): Buffer => {
+    const bytes = Buffer.from(CARD);
+    bytes.writeUInt32BE(width, 16);
+    bytes.writeUInt32BE(height, 20);
+    return bytes;
+  };
+  it.each<[what: string, name: string, content: string | Buffer | null, message: string]>([
+    ['別の場所を指す og:url', 'index.html', swapped('og:url', contentOf('https://rex0220.github.io/array-lens/')), '見出し property="og:url" が https://rex0220.github.io/acoustic-lens/ でない'],
+    ['終わりの / が無い og:url', 'index.html', swapped('og:url', contentOf('https://rex0220.github.io/acoustic-lens')), '見出し property="og:url" が'],
+    ['途中から書いた画像の場所', 'index.html', swapped('og:image', contentOf('/acoustic-lens/card.png')), '見出し property="og:image" が'],
+    ['暗号の無い画像の場所', 'index.html', swapped('og:image', contentOf('http://rex0220.github.io/acoustic-lens/card.png')), '見出し property="og:image" が'],
+    ['違う幅', 'index.html', swapped('og:image:width', contentOf('1280')), '見出し property="og:image:width" が 1200 でない'],
+    ['違う高さ', 'index.html', swapped('og:image:height', contentOf('600')), '見出し property="og:image:height" が 630 でない'],
+    ['小さい画像の見せ方', 'index.html', swapped('twitter:card', contentOf('summary')), '見出し name="twitter:card" が summary_large_image でない'],
+    ['property でなく name で書いた見出し', 'index.html', swapped('og:title', (tag) => tag.replace('property=', 'name=')), '見出し property="og:title" が無いか、空'],
+    ['名前が 2 つある meta', 'index.html', swapped('og:title', (tag) => tag.replace('property=', 'name="title" property=')), '名前がちょうど 1 つでない meta がある'],
+    ['名前の無い meta', 'index.html', swapped('og:title', (tag) => tag.replace(/property="[^"]*" /, '')), '名前がちょうど 1 つでない meta がある'],
+    ['画像が無い', 'card.png', null, 'リンクの画像 card.png が無いか、PNG でない'],
+    ['空の画像', 'card.png', '', 'リンクの画像 card.png が無いか、PNG でない'],
+    ['PNG でない画像', 'card.png', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), CARD.subarray(4)]), 'リンクの画像 card.png が無いか、PNG でない'],
+    ['途中で切れた画像', 'card.png', CUT, 'リンクの画像 card.png が無いか、PNG でない'],
+    ['横長の画像', 'card.png', sized(1280, 630), 'リンクの画像 card.png が 1200×630 でない: 1280×630'],
+    ['縦だけが違う画像', 'card.png', sized(1200, 628), 'リンクの画像 card.png が 1200×630 でない: 1200×628'],
+    ['縦と横が逆の画像', 'card.png', sized(630, 1200), 'リンクの画像 card.png が 1200×630 でない: 630×1200'],
+  ])('%s を、見つける（REL-04）', (_, name, content, message) => {
+    const { status, stderr } = broken(name, content);
+    expect([status, stderr.trim().split('\n')]).toEqual([1, [expect.stringContaining(message), ...(message.includes('ちょうど 1 つでない') ? [expect.stringContaining('og:title')] : [])]]);
+  });
+
   it('音の部品の場所は、画面が読むスクリプトの中だけを見る。読まない古いスクリプトに書いてあっても、通さない（1F-02）', () => {
     const dir = join(work, 'stale');
     cpSync(good, dir, { recursive: true });
@@ -306,7 +383,7 @@ describe('dist の確かめ（REL-01・REL-02）', () => {
   });
 
   it('置く場所を省くと、サイトの根に置くものとして見る', () => {
-    for (const name of ['index.html', 'assets/index-a_B-1.js'] as const) writeFileSync(join(good, name), files[name].replaceAll('/acoustic-lens/', '/'));
+    for (const name of ['index.html', 'assets/index-a_B-1.js'] as const) writeFileSync(join(good, name), files[name].replaceAll(/(?<=["`])\/acoustic-lens\//g, '/'));
     expect(spawnSync(process.execPath, [join(root, 'scripts/check-dist.mjs'), good]).status).toBe(0);
   });
 });

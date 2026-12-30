@@ -17,7 +17,7 @@ import { adjusted } from '../src/ui/model/rebuild';
 import { type Source, sourceOf } from '../src/ui/model/source';
 import { stateOf } from './helpers';
 
-// README と LICENSE（REL-02、GEN-04〜06、HLP-04）。docs/architecture.md 5.13。
+// README と LICENSE（REL-02、GEN-04〜06、UI-08・18、HLP-04）。docs/architecture.md 5.13。
 
 const BOTH = Object.keys(LANGUAGES) as Language[];
 const README: Readonly<Record<Language, string>> = { ja: 'README.ja.md', en: 'README.md' };
@@ -70,6 +70,21 @@ describe('README（GEN-04〜06）', () => {
       expect([...text.matchAll(/「([^」]+)」|“([^”]+)”/g)].map(([, ja, en]) => ja ?? en)).toEqual([HELP_TEXTS[language].tabs.about]);
       expect(text).not.toMatch(/モデル|見本|初めて|唯一|\bmodels?\b|\bsamples?\b|for the first time|the only\b/i);
     }
+  });
+
+  it('v1.1.0 で足したもの（枠線の棒、見どころ、「実験を初めから」）を書く。写真の説明は、消える倍音と、残る倍音の両方を言う（UI-08・16・18、TST-02）', () => {
+    for (const [language, words, photo] of [
+      ['ja', ['倍音の図には、見ていない側の倍音を、枠線だけの棒で重ねます', '何を押して、何を見て聴けばよいかが、解説に出ます', '`実験を初めから` で、いつでも、組み替える前の値と見え方に戻れます'], ['塗った棒は閉管で、奇数倍音は残り、偶数倍音の所には棒が無く', '白い枠線だけの棒は開管で、偶数倍音にもある']],
+      ['en', ['the side you are not looking at is laid over the bars as outlines', 'tells you what to press and what to look and listen for', '`Restart experiment` always takes you back to its original values and view'], ['the filled bars are the closed pipe, where the odd ones remain and the even ones have no bar', 'the white outlines are the open pipe, which has the even ones too']],
+    ] as const) {
+      for (const word of words) expect(readme(language)).toContain(word);
+      const alt = new RegExp(`!\\[([^\\]]+)\\]\\(docs/images/harmonics-${language}\\.png\\)`).exec(readme(language))![1];
+      for (const word of photo) expect(alt).toContain(word);
+    }
+  });
+
+  it('姉妹作は、公開した順に 6 つ（REL-02）', () => {
+    for (const language of BOTH) expect([...readme(language).split('\n\n')[2]!.matchAll(/\[([^\]]+)\]\((https:[^)]+)\)/g)].map(([, name, link]) => [name, link])).toEqual(['Z80', 'Watch', 'Engine', 'Reactor', 'Array', 'Cash Gap'].map((name) => [`${name} Lens`, `https://github.com/rex0220/${name.toLowerCase().replace(' ', '-')}-lens`]));
   });
 
   it('仮の値があることと、計算しない大事なものを書く（GEN-05）', () => {

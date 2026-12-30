@@ -6,7 +6,7 @@ import { LANGUAGES, type Language, TEXTS } from '../../src/text';
 import * as help from '../../src/text/help';
 import { HELP_TABS, HELP_TEXTS, helpParts, type HelpSection, type HelpTab, README_URLS } from '../../src/text/help';
 import { HelpDialog } from '../../src/ui/panels/HelpDialog';
-import { background, button, choose, dialog, dialogOrNull, hear, isPressed, meter, openHelp, orders, pass, press, pressEscape, region, settle, show, slide, slider, time, wait } from './page';
+import { background, button, choose, dialog, dialogOrNull, hear, isPressed, meter, openHelp, orders, pass, press, pressEscape, region, restarts, settle, show, slide, slider, time, wait } from './page';
 import { deliverClose, frame, isBooked, rewind } from './setup';
 
 // 使い方の案内のボタンとダイアログ（HLP-01〜04、docs/architecture.md 5.13）。文は tests/help.test.ts。
@@ -474,11 +474,13 @@ describe('手順（HLP-04）', () => {
     reach(language);
     // もう何かを変えてあるときは、手順の前に書いてあるとおりにする（1G-01）
     if (reach !== starts['開いたばかり']) {
-      press(T.figures.names.body);
       if (isPressed(c.mute)) press(c.mute);
-      choose('beats');
+      choose('string');
+      fireEvent.click(restarts(T.restart)[0]!); // 2 か所にあり、CSS で片方だけが見える
+      // 弦と管の図に戻り、「前」も、変えた値も残らない
+      expect([isPressed(T.figures.names.body), isPressed(c.units.eighth), region(T.changes.title).querySelectorAll('[data-change]').length, slider(c.moment).value]).toEqual([true, true, 0, '0']);
     }
-    for (const word of [T.figures.names.body, c.mute, T.samples.string]) expect(ready).toContain(`[${word}]`);
+    for (const word of [c.mute, T.sample, T.samples.string, T.restart, c.more]) expect(ready).toContain(`[${word}]`);
     /** 手順の結果を見る図が、大きく出ている。狭い窓では、ほかの図は出ない */
     const seesBody = (): void => expect(isPressed(T.figures.names.body)).toBe(true);
 
@@ -574,13 +576,13 @@ describe('手順（HLP-04）', () => {
     go(c.step, 16);
     expect(story()).toMatch(back);
 
-    // 10。偶数倍音は、ほぼ 0
+    // 10。塗った棒（後）は、偶数倍音が、ほぼ 0。枠線（前）は、12 個とも残っている。値の欄は、実験を選んだときから「前と後」
     press(T.figures.names.bars);
-    press(T.values.tabs.compare);
-    says(10, T.figures.names.bars, T.values.tabs.compare);
+    says(10, T.figures.names.bars, T.bars.silent);
     expect(region(T.values.title).textContent).toMatch(/440\.0 Hz.*220\.0 Hz/);
-    expect(region(T.figures.names.bars).textContent).toContain(T.bars.silent);
-    says(10, T.bars.silent);
+    const bars = [...region(T.figures.names.bars).querySelectorAll('[data-harmonic]')].map((each) => [each.querySelector('[data-bar]') !== null, each.querySelector('[data-part=silent]')?.textContent, each.querySelector('[data-part=outline]') !== null]);
+    expect(bars).toEqual(Array.from({ length: 12 }, (_, i) => (i % 2 === 0 ? [true, undefined, true] : [false, expect.stringMatching(new RegExp(`^(?:0|${T.bars.silent})$`)), true])));
+    expect(region(T.figures.names.bars).textContent.replaceAll('\u00a0', ' ')).toContain(T.bars.other.key(T.bars.other.sides.before, '440.0 Hz'));
 
     // 11。長さを半分にして鳴らし、標準に戻す
     choose('string');

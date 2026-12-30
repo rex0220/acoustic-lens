@@ -1,5 +1,5 @@
 // @ts-check
-// 公開するもの（dist/）の確かめ（docs/architecture.md 5.15、REL-01・REL-02）。ワークフローが、ビルドの後に走らせる。
+// 公開するもの（dist/）の確かめ（docs/architecture.md 5.15・6.9、REL-01・REL-02・REL-04）。ワークフローが、ビルドの後に走らせる。
 //
 // 使い方: node scripts/check-dist.mjs [フォルダー。省くと dist] [--base /acoustic-lens/]
 // 問題が無ければ 0、あれば書き出して 1 で終わる。
@@ -8,7 +8,7 @@ import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 
 /** 置いてよいもの。試作・ソースマップ・実験の元のファイルなどが混ざったら気づく */
-const ALLOWED = [/^index\.html$/, /^favicon\.svg$/, /^license\.txt$/, /^third-party-licenses\.md$/, /^tailwindcss-license\.txt$/, /^assets\/(?:index|maker|speaker)-[\w-]+\.js$/, /^assets\/index-[\w-]+\.css$/];
+const ALLOWED = [/^index\.html$/, /^favicon\.svg$/, /^card\.png$/, /^license\.txt$/, /^third-party-licenses\.md$/, /^tailwindcss-license\.txt$/, /^assets\/(?:index|maker|speaker)-[\w-]+\.js$/, /^assets\/index-[\w-]+\.css$/];
 /** ライセンスの原文と、その表示を置くところ（5.13） */
 const LICENSES = [
   ['Acoustic Lens', 'LICENSE', 'license.txt'],
@@ -21,12 +21,30 @@ const LICENSES = [
 const ATTRIBUTES = {
   html: ['lang'],
   head: [],
-  meta: ['charset', 'name', 'content'],
+  meta: ['charset', 'name', 'property', 'content'],
   link: ['rel', 'type', 'href', 'crossorigin'],
   script: ['type', 'src', 'crossorigin'],
   body: [],
   div: ['id'],
 };
+/** リンクを貼った先に出す画像。大きさは、製品の画面を撮った窓（6.9） */
+const CARD = { file: 'card.png', width: 1200, height: 630 };
+/** 公開する場所。リンクの見出しには、`https://` から書く */
+const SITE = 'https://rex0220.github.io/acoustic-lens/';
+/** リンクの見出し（REL-04）。値を決めていないもの（null）は、空でなければよい @type {readonly (readonly [string, string | null])[]} */
+const PREVIEW = [
+  ['property="og:type"', 'website'],
+  ['property="og:site_name"', null],
+  ['property="og:title"', null],
+  ['property="og:description"', null],
+  ['property="og:url"', SITE],
+  ['property="og:image"', `${SITE}${CARD.file}`],
+  ['property="og:image:width"', String(CARD.width)],
+  ['property="og:image:height"', String(CARD.height)],
+  ['property="og:image:alt"', null],
+  ['property="og:locale"', 'ja_JP'],
+  ['name="twitter:card"', 'summary_large_image'],
+];
 /** 読んでよいファイル */
 const SCRIPT = /^assets\/index-[\w-]+\.js$/;
 /** 画面のスクリプトが、後から読む、音の部品（5.4）。Worker と AudioWorklet で 1 つずつ */
@@ -51,6 +69,17 @@ const problems = [];
 const isFilled = (path) => existsSync(join(dir, path)) && statSync(join(dir, path)).size > 0;
 /** @param {string} path */
 const read = (path) => (isFilled(path) ? readFileSync(join(dir, path), 'utf8') : '');
+
+/**
+ * PNG の、書いてある幅と高さ。PNG でないか、途中で切れていれば null
+ * @param {string} path
+ */
+function sizeOf(path) {
+  if (!isFilled(path)) return null;
+  const bytes = readFileSync(join(dir, path));
+  const isWhole = bytes.length > 45 && bytes.subarray(0, 16).toString('latin1') === '\x89PNG\r\n\x1a\n\0\0\0\rIHDR' && bytes.subarray(-8, -4).toString('latin1') === 'IEND';
+  return isWhole ? { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) } : null;
+}
 
 /**
  * スクリプトの構文を読み、書いてある文字列と、ほかのファイルを読み込む書き方があるかを調べる。読めなければ null（1F-03）。
@@ -95,6 +124,8 @@ if (!isFilled('index.html')) {
   // 決めたタグを取り除いて、`<` が残れば断る。知らない書き方は、読み解こうとしない
   /** @type {Set<string>} */
   const found = new Set();
+  /** `meta` の名前と中身。名前は、`property="og:title"` のように、属性ごと書く @type {Map<string, string>} */
+  const metas = new Map();
   /** `index.html` が読むスクリプト */
   let main = '';
   const rest = read('index.html')
@@ -103,7 +134,7 @@ if (!isFilled('index.html')) {
       const kind = script ?? name;
       if (kind === undefined) return ''; // 題と、閉じるタグ
       const attributes = [...tag.matchAll(ATTRIBUTE)].map(([, key = '', value = '']) => /** @type {const} */ ([key, value]));
-      const { type, src, rel, href, id } = Object.fromEntries(attributes);
+      const { type, src, rel, href, id, content = '' } = Object.fromEntries(attributes);
       const isKnown = attributes.every(([key]) => ATTRIBUTES[kind]?.includes(key)) && new Set(attributes.map(([key]) => key)).size === attributes.length;
       /** @type {readonly [string, string | undefined, RegExp] | undefined} */
       const file = kind === 'script' ? ['script', type === 'module' ? src : undefined, SCRIPT] : kind === 'link' ? [rel ?? '', href, LINKS[rel ?? '']?.form ?? /$^/] : undefined;
@@ -118,6 +149,14 @@ if (!isFilled('index.html')) {
           if (use === 'script') main = path;
         }
       }
+      if (kind === 'meta') {
+        const names = attributes.filter(([key]) => key !== 'content');
+        const [[key, value] = ['', '']] = names;
+        const name = `${key}="${value}"`;
+        if (names.length !== 1) problems.push(`index.html に、名前がちょうど 1 つでない meta がある: ${tag}`);
+        else if (metas.has(name)) problems.push(`index.html に、同じ名前の meta が 2 つある: ${name}`);
+        else metas.set(name, content);
+      }
       if (id === 'root') found.add('root');
       if (!isKnown) problems.push(`index.html に、決めていない属性がある: ${tag}`);
       return '';
@@ -127,6 +166,16 @@ if (!isFilled('index.html')) {
   if (!found.has('script')) problems.push('index.html がスクリプトを読んでいない');
   if (!found.has('stylesheet')) problems.push('index.html がスタイルを読んでいない');
   if (!found.has('root')) problems.push('index.html に、画面を描く場所（id="root"）が無い');
+
+  // リンクの見出し。無くても、間違っていても、サイトを開いただけでは気づかない
+  for (const [name, value] of PREVIEW) {
+    const written = metas.get(name)?.trim() ?? '';
+    if (written === '') problems.push(`リンクの見出し ${name} が無いか、空`);
+    else if (value !== null && written !== value) problems.push(`リンクの見出し ${name} が ${value} でない: ${written}`);
+  }
+  const size = sizeOf(CARD.file);
+  if (size === null) problems.push(`リンクの画像 ${CARD.file} が無いか、PNG でない`);
+  else if (size.width !== CARD.width || size.height !== CARD.height) problems.push(`リンクの画像 ${CARD.file} が ${CARD.width}×${CARD.height} でない: ${size.width}×${size.height}`);
 
   // 表示は、もとの文と照らし合わせる
   for (const [name = '', from = '', place = ''] of LICENSES) {
