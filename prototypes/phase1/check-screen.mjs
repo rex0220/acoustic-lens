@@ -58,7 +58,7 @@ const probe = `(async () => {
     if (controls().find((e) => /^(消音|Mute)$/.test(e.textContent)).getAttribute('aria-pressed') === 'true') await mute();
     await slow(0); await tab(0); await go();
     // 実験を選ぶと消えるので、場面を作ってから出す
-    if (note === 'problem') { location.hash = ''; location.hash = 'v=9'; } if (note === 'manual') { await flush(); one('header button').click(); } if (note) await drawn();
+    if (note === 'problem') { location.hash = ''; location.hash = 'v=9'; } if (note === 'manual') { await flush(); [...document.querySelectorAll('header button')].find((e) => /^(URL をコピー|Copy URL)$/.test(e.getAttribute('aria-label'))).click(); } if (note) await drawn();
     const isRebuilt = scene.endsWith('組み替え');
     if (isRebuilt !== (document.querySelectorAll('[data-change]').length === 6 && one('.changes [role=group]') !== null)) add('組み替えが、できていない', scene);
     for (const lang of ['ja', 'en']) for (const show of isRebuilt ? [1, 2] : [0]) for (const fig of isRebuilt ? [0] : [0, 0.5, 1, 1.5, 2]) for (const open of innerWidth < 48 * rem ? [false, true] : [false]) {

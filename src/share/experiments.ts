@@ -41,7 +41,7 @@ export function untouchedIn({ before, after }: Pick<Shared, 'before' | 'after'>)
  * 見どころのとおりに押しても、聴こえない・見えないわけ（P34・P37）。
  * `unit` は、1 区間が 1/8 でない。`wave` は、1 秒の波形を大きく見ていない。`slow` は、音の出ない速さ。`muted` は、消音中。`silent` は、その両方
  */
-export type Lack = 'unit' | 'wave' | 'slow' | 'muted' | 'silent';
+export type Lack = 'unit' | 'body' | 'wave' | 'slow' | 'muted' | 'silent';
 /** 実験の見どころに書くこと（UI-16） */
 export interface Guide {
   readonly id: ExperimentId;

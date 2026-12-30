@@ -5,15 +5,13 @@ import { useReading, useShown } from '../hooks/use-player';
 import { barPath, LEVELS, levelScale, placesFor, strideFor } from '../model/bars';
 import { isSteady, isStruck, overlayOf } from '../model/other';
 import { otherIn } from '../model/rebuild';
-import { Chart, fitting, fontFor, type FigureProps, Key, OUTLINE, Stacked, widthOf } from './chart';
+import { Chart, fitting, fontFor, type FigureProps, HALO, Key, OUTLINE, Stacked, widthOf } from './chart';
 
 const COLORS = ['var(--color-first)', 'var(--color-second)'] as const;
 /** 枠線を、塗った棒より左右に広くする幅（ピクセル） */
 const WIDER = 2.5;
 /** 枠線の下に敷く線。塗った棒の上でも、見分けられるようにする */
 const EDGE = { ...OUTLINE, stroke: 'var(--color-panel)', strokeWidth: 4 } as const;
-/** 枠線と重なっても読めるように、字を縁取る */
-const HALO = { stroke: 'var(--color-panel)', strokeWidth: 4, strokeLinejoin: 'round', paintOrder: 'stroke' } as const;
 
 /** 倍音の棒（UI-08、5.8）。弦が 2 本なら、1 本ずつの棒を並べる。見ていない側は、枠線だけの棒で重ねる（6.5）。描き替えのたびに描き直す */
 export function BarsFigure({ handle, size, isSmall, text: { bars: t } }: FigureProps) {

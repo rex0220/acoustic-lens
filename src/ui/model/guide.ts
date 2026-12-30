@@ -15,6 +15,7 @@ export function guideOf({ pair, speed, unit }: Pick<Player, 'pair' | 'speed' | '
   const isSlow = isPlucked(id) && speed !== 1;
   const lacks: Lack[] = [];
   if (id === 'string' && unit !== 'eighth') lacks.push('unit');
+  if (id === 'string' && figure !== 'body') lacks.push('body'); // 行きと帰りの波は、大きい図にだけ描く（P39）
   if (id === 'beats' && !(figure === 'wave' && span === 'long')) lacks.push('wave');
   if (isSlow || isMuted) lacks.push(!isMuted ? 'slow' : isSlow ? 'silent' : 'muted');
   const [first, second = first] = pair.after.run.bodies.map(({ fundamental }) => fundamental);

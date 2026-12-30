@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32 } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
 import { SAMPLES } from '../src/samples';
 import { TEXTS } from '../src/text';
@@ -336,6 +337,21 @@ describe('dist の確かめ（REL-01・REL-02・REL-04）', () => {
     const bytes = Buffer.from(CARD);
     bytes.writeUInt32BE(width, 16);
     bytes.writeUInt32BE(height, 20);
+    bytes.writeUInt32BE(crc32(bytes.subarray(12, 29)), 29);
+    return bytes;
+  };
+  /** PNG の部分 1 つ。長さと検査の値は、正しい */
+  const chunk = (kind: string, data = Buffer.alloc(0)): Buffer => {
+    const bytes = Buffer.concat([Buffer.alloc(4), Buffer.from(kind), data, Buffer.alloc(4)]);
+    bytes.writeUInt32BE(data.length, 0);
+    bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
+    return bytes;
+  };
+  /** 初めの印と `IHDR` */
+  const [IHDR, IEND] = [CARD.subarray(0, 33), chunk('IEND')];
+  const turned = (at: number): Buffer => {
+    const bytes = Buffer.from(CARD);
+    bytes[at]! ^= 1;
     return bytes;
   };
   it.each<[what: string, name: string, content: string | Buffer | null, message: string]>([
@@ -353,6 +369,13 @@ describe('dist の確かめ（REL-01・REL-02・REL-04）', () => {
     ['空の画像', 'card.png', '', 'リンクの画像 card.png が無いか、PNG でない'],
     ['PNG でない画像', 'card.png', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), CARD.subarray(4)]), 'リンクの画像 card.png が無いか、PNG でない'],
     ['途中で切れた画像', 'card.png', CUT, 'リンクの画像 card.png が無いか、PNG でない'],
+    ['絵の無い画像（1bB-07）', 'card.png', Buffer.concat([IHDR, IEND]), 'リンクの画像 card.png が無いか、PNG でない'],
+    ['絵の中身が空の画像', 'card.png', Buffer.concat([IHDR, chunk('IDAT'), IEND]), 'リンクの画像 card.png が無いか、PNG でない'],
+    ['初めと終わりだけをつないだ画像', 'card.png', Buffer.concat([CARD.subarray(0, 34), CARD.subarray(-12)]), 'リンクの画像 card.png が無いか、PNG でない'],
+    ['途中が 1 文字だけ違う画像', 'card.png', turned(70_000), 'リンクの画像 card.png が無いか、PNG でない'],
+    ['終わりの印が無い画像', 'card.png', CARD.subarray(0, -12), 'リンクの画像 card.png が無いか、PNG でない'],
+    ['後ろに余分のある画像', 'card.png', Buffer.concat([CARD, Buffer.from([0])]), 'リンクの画像 card.png が無いか、PNG でない'],
+    ['2 つつないだ画像', 'card.png', Buffer.concat([CARD, CARD.subarray(8)]), 'リンクの画像 card.png が無いか、PNG でない'],
     ['横長の画像', 'card.png', sized(1280, 630), 'リンクの画像 card.png が 1200×630 でない: 1280×630'],
     ['縦だけが違う画像', 'card.png', sized(1200, 628), 'リンクの画像 card.png が 1200×630 でない: 1200×628'],
     ['縦と横が逆の画像', 'card.png', sized(630, 1200), 'リンクの画像 card.png が 1200×630 でない: 630×1200'],

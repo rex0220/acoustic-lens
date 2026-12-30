@@ -249,6 +249,15 @@ describe('見どころが出るとき（UI-16、6.3）', () => {
     press('1 秒');
     expect(guide()).toMatch(/静かな所です。$/);
   });
+  it('標準の弦を、倍音の図で開く URL でも、図は URL のまま。「弦と管」で見えると足す（1bB-03、P39）', () => {
+    show();
+    reopen('/#v=1&e=string-1&fig=bars');
+    expect([isPressed('倍音'), parts('overlap').length, guide()!.endsWith('「▶ 弾く」で聴きます。「弦と管」で見えます。')]).toEqual([true, 0, true]);
+    press('波形');
+    expect(guide()).toMatch(/「弦と管」で見えます。$/);
+    press('弦と管');
+    expect([guide()!.endsWith('「▶ 弾く」で聴きます。'), parts('overlap').length]).toEqual([true, 1]);
+  });
   it('消音・速さ・1 区間を替えると、足りないものの文が、すぐに替わる。動きを減らす設定でも同じ', () => {
     show();
     setCalm(true);

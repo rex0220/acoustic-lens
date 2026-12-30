@@ -6,6 +6,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
+import { crc32 } from 'node:zlib';
 
 /** 置いてよいもの。試作・ソースマップ・実験の元のファイルなどが混ざったら気づく */
 const ALLOWED = [/^index\.html$/, /^favicon\.svg$/, /^card\.png$/, /^license\.txt$/, /^third-party-licenses\.md$/, /^tailwindcss-license\.txt$/, /^assets\/(?:index|maker|speaker)-[\w-]+\.js$/, /^assets\/index-[\w-]+\.css$/];
@@ -71,13 +72,27 @@ const isFilled = (path) => existsSync(join(dir, path)) && statSync(join(dir, pat
 const read = (path) => (isFilled(path) ? readFileSync(join(dir, path), 'utf8') : '');
 
 /**
- * PNG の、書いてある幅と高さ。PNG でないか、途中で切れていれば null
+ * PNG の、書いてある幅と高さ。PNG でないか、絵が無いか、切れているか、壊れていれば null。
+ * 部分（長さ・名前・中身・検査の値）を、初めから終わりまで順に読む（1bB-07）
  * @param {string} path
  */
 function sizeOf(path) {
   if (!isFilled(path)) return null;
   const bytes = readFileSync(join(dir, path));
-  const isWhole = bytes.length > 45 && bytes.subarray(0, 16).toString('latin1') === '\x89PNG\r\n\x1a\n\0\0\0\rIHDR' && bytes.subarray(-8, -4).toString('latin1') === 'IEND';
+  if (bytes.subarray(0, 8).toString('latin1') !== '\x89PNG\r\n\x1a\n') return null;
+  /** @type {string[]} */
+  const names = [];
+  let drawn = 0;
+  for (let at = 8; at < bytes.length; ) {
+    if (at + 12 > bytes.length) return null;
+    const end = at + 8 + bytes.readUInt32BE(at);
+    if (end + 4 > bytes.length || crc32(bytes.subarray(at + 4, end)) !== bytes.readUInt32BE(end)) return null;
+    const name = bytes.subarray(at + 4, at + 8).toString('latin1');
+    if (name === 'IDAT') drawn += end - at - 8;
+    names.push(name);
+    at = end + 4;
+  }
+  const isWhole = names[0] === 'IHDR' && names.indexOf('IEND') === names.length - 1 && drawn > 0;
   return isWhole ? { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) } : null;
 }
 

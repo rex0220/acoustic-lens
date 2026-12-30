@@ -380,6 +380,19 @@ describe('重なりの字（UI-04、P28・P35）', () => {
     }
     expect(note()).not.toContain('重なって'); // 図の下の説明には、足さない
   });
+  it('選んだ倍音の破線は、字の所にも来る。字は、地の色で縁取り、破線より後に描くので、読める（1bB-02）', () => {
+    show();
+    const crossed = ['1', '2', '3', '4', '5'].filter((n) => {
+      press(n);
+      const [[label], [line]] = [parts('overlap'), parts('overtone')];
+      expect([label!.textContent, label!.getAttribute('stroke'), label!.getAttribute('stroke-width'), label!.getAttribute('paint-order')]).toEqual([WORDS, 'var(--color-panel)', '4', 'stroke']);
+      expect(line!.compareDocumentPosition(label!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const [x, y] = [Number(label!.getAttribute('x')), Number(label!.getAttribute('y'))];
+      const points = line!.getAttribute('d')!.split(/[ML]/).filter(Boolean).map((point) => point.split(' ').map(Number));
+      return points.some(([px, py]) => px! >= x && px! <= x + 13 * 12.5 && py! > y - 12.5 && py! < y + 3);
+    });
+    expect(crossed.length).toBeGreaterThan(0); // 重ならない場所に書いているのではない
+  });
   it('動いている間は書かない。止めた所で重なっていれば書く。倍音や波形を大きく見ると出ない', async () => {
     show();
     press('▶ 弾く');

@@ -155,8 +155,8 @@ describe('案内の中身（HLP-02）', () => {
     for (const word of ['[閉じた端] は、たたくと、空気を押し込んだ分だけ右へ動き、そこで止まります', '下の音圧の曲線は、静かなときの空気の場所で書いているので、壁と一緒には動きません']) expect(at(ja, 1)).toContain(word);
     for (const word of ['the [closed end] moves right by as much as it pushes the air in, and stays there', 'drawn where the air is at rest, so it does not move with the wall']) expect(at(en, 1)).toContain(word);
     expect([at(ja, 2), at(en, 2)]).toEqual([expect.stringMatching(/その倍音だけを取り出したときの場所です。ほかの倍音も一緒に鳴っているので、節の所でも、弦や空気が動くことがあります/), expect.stringMatching(/for that harmonic taken alone\. The other harmonics sound at the same time, so the string or the air may move even at a node/)]);
-    for (const word of ['見ていない側の倍音を、白い枠線だけの棒で重ねます', '音の大きさの差は出ません', '弦が 2 本の側があるときと、もう一方が鳴り終わった後は、重ねません']) expect(at(ja, 4)).toContain(word);
-    for (const word of ['the side you are not looking at is laid over the bars as white outlines', 'do not show which is louder', 'no outlines when either side has 2 strings, or after the other side has ended']) expect(at(en, 4)).toContain(word);
+    for (const word of ['見ていない側の倍音を、白い枠線だけの棒で重ねます', '音の大きさの差は出ません', '前と後が同じ設定のとき、弦が 2 本の側があるとき、もう一方が鳴り終わった後は、重ねません']) expect(at(ja, 4)).toContain(word);
+    for (const word of ['the side you are not looking at is laid over the bars as white outlines', 'do not show which is louder', 'no outlines when “before” and “after” have the same settings, when either side has 2 strings, or after the other side has ended']) expect(at(en, 4)).toContain(word);
   });
 
   it('管に太さが無いとは書かない。半径は、開口端補正と、残りのエネルギーの計算に使う（1G-03）', () => {

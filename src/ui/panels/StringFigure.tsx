@@ -7,7 +7,7 @@ import { singleOf } from '../model/overtone';
 import type { Source } from '../model/source';
 import { drawnState, rangesAt } from '../model/slow';
 import { type Lane, linesOf, rangeBand, stringFrame } from '../model/string';
-import { Chart, type FigureProps, fontFor, fitting, RANGE_FILL, WavePaths } from './chart';
+import { Chart, type FigureProps, fontFor, fitting, HALO, RANGE_FILL, WavePaths } from './chart';
 import { OvertoneMarks, scaleOf, type Space } from './Overtone';
 
 /** 留め具のぶんの、横の余白と、線の太さのぶんの、段の上下の余白 */
@@ -44,7 +44,7 @@ export function StringFigure({ handle, size, isSmall, look: { overtone }, text }
     const single = overtone === null ? null : singleOf(run, state, index, overtone);
     const shape = shapeOf(state, index);
     const overlap = isSmall || player.motion !== 'still' ? null : overlapOf(shape, lane.middle - lane.y(1));
-    /** 字は、形の無い側に、段の中に収めて書く */
+    /** 字は、形の無い側に、段の中に収めて書く。選んだ倍音の破線は、どちらの側にも出るので、縁取って、上に描く */
     const overlapY = overlap === 'above' ? Math.min(lane.middle + font * 1.8, lane.bottom - font * 0.4) : Math.max(lane.middle - font, lane.top + font);
     return (
       <g key={index} data-part="string">
@@ -54,7 +54,7 @@ export function StringFigure({ handle, size, isSmall, look: { overtone }, text }
         <Holder x={x(0)} middle={lane.middle} side={-1} />
         <Holder x={right} middle={lane.middle} side={1} />
         {single === null || scale === null ? null : <OvertoneMarks single={single} middle={lane.middle} scale={scale} x={x} isLineHidden={isFast && isCalm} />}
-        {overlap === null ? null : <text data-part="overlap" x={x(0) + 8} y={overlapY}>{fitting(text.body.overlap, font, right - x(0) - 16)}</text>}
+        {overlap === null ? null : <text data-part="overlap" {...HALO} x={x(0) + 8} y={overlapY}>{fitting(text.body.overlap, font, right - x(0) - 16)}</text>}
         {isSmall || lanes.length === 1 ? null : (
           <text x={right} y={lane.top + font} textAnchor="end" className="fill-ink">
             {hertz(fundamental)}

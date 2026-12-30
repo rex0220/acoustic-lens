@@ -59,6 +59,8 @@ const TIME_LINES = {
 } as const;
 /** 枠線だけの棒（6.5） */
 export const OUTLINE = { fill: 'none', stroke: 'var(--color-ink)', strokeWidth: 1.5 } as const;
+/** 線と重なっても読めるように、字を地の色で縁取る（6.5・6.7） */
+export const HALO = { stroke: 'var(--color-panel)', strokeWidth: 4, strokeLinejoin: 'round', paintOrder: 'stroke' } as const;
 
 type KeyProps = ({ readonly line: WaveLine | 'range' | keyof typeof TIME_LINES } | { /** 棒の色。`outline` は、枠線だけの棒 */ readonly color: string | 'outline' }) & { readonly children: ReactNode };
 /** 図の下に書く、線や棒の名前 */

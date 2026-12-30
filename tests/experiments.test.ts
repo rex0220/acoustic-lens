@@ -104,9 +104,10 @@ describe('見どころ（UI-16）', () => {
         expect([id, unit, lacks()]).toEqual([id, unit, id === 'string' && unit !== 'eighth' ? ['unit'] : []]);
       }
     });
-    it('1 秒の波形を大きく見ていないことは、うなりだけに書く', () => {
+    it('大きく見る図が足りないことは、うなり（1 秒の波形。P37）と、標準の弦（「弦と管」。P39）だけに書く', () => {
       for (const id of IDS) for (const figure of ['body', 'wave', 'bars'] as const) for (const span of ['short', 'long'] as const) {
-        expect([id, figure, span, opened(id).lacks({ figure, span })]).toEqual([id, figure, span, id === 'beats' && !(figure === 'wave' && span === 'long') ? ['wave'] : []]);
+        const wants = id === 'beats' && !(figure === 'wave' && span === 'long') ? ['wave'] : id === 'string' && figure !== 'body' ? ['body'] : [];
+        expect([id, figure, span, opened(id).lacks({ figure, span })]).toEqual([id, figure, span, wants]);
       }
     });
     it('音の出ない速さは、弾いて聴く 2 つにだけ。消音は、4 つとも。両方なら、1 つの文にまとめる', () => {
@@ -122,6 +123,7 @@ describe('見どころ（UI-16）', () => {
       string.player.setUnit('tenth');
       string.player.setSpeed(200);
       expect(string.lacks({}, true)).toEqual(['unit', 'silent']);
+      expect(string.lacks({ figure: 'bars' }, true)).toEqual(['unit', 'body', 'silent']);
       const beats = opened('beats');
       beats.player.setSpeed(1000);
       expect(beats.lacks({ span: 'short' }, true)).toEqual(['wave', 'silent']);
@@ -136,7 +138,7 @@ const quoted = (sentence: string): string[] => [...sentence.matchAll(/「([^」]
 describe('見どころの文（UI-16、GEN-05）', () => {
   /** 辞書の、すべての文字。関数の返す文は入らない */
   const words = (value: unknown): string[] => (typeof value === 'string' ? [value] : typeof value === 'object' && value !== null ? Object.values(value).flatMap(words) : []);
-  const LACKS: readonly Lack[] = ['unit', 'wave', 'slow', 'muted', 'silent'];
+  const LACKS: readonly Lack[] = ['unit', 'body', 'wave', 'slow', 'muted', 'silent'];
   const told = (id: Experiment['id'], language: Language, lacks: readonly Lack[] = LACKS): string => tellGuide({ ...guideFor(opened(id).player, id), lacks }, '1/200x', TEXTS[language]);
 
   it.each(['ja', 'en'] as const)('%s: 文に書いた画面の名前は、画面の字と、一字ずつ同じ。名前の中では、行を折らない', (language) => {
@@ -160,13 +162,13 @@ describe('見どころの文（UI-16、GEN-05）', () => {
       'Look for: Two strings, 3 Hz apart. Press “▶ Pluck”: the sound swells and fades 3 times a second. It is quiet where the waveform is narrow.',
     ]);
     const start = plain('string', []);
-    expect(LACKS.map((lack) => plain('string', [lack]).slice(start.length))).toEqual([' Set “Section” to “1/8”.', ' See “Waveform”, “1 second”.', ' No sound at 1/200x: choose “1x” to listen.', ' “Mute” is on: turn it off to listen.', ' No sound now: choose “1x”, turn off “Mute”.']);
+    expect(LACKS.map((lack) => plain('string', [lack]).slice(start.length))).toEqual([' Set “Section” to “1/8”.', ' See “String/pipe”.', ' See “Waveform”, “1 second”.', ' No sound at 1/200x: choose “1x” to listen.', ' “Mute” is on: turn it off to listen.', ' No sound now: choose “1x”, turn off “Mute”.']);
     expect(plain('string', ['unit', 'silent'])).toBe(`${start} Set “Section” to “1/8”. No sound now: choose “1x”, turn off “Mute”.`);
   });
   it('日本語の、足りないものの文（設計書 6.3 の表）', () => {
     const plain = (lacks: readonly Lack[]): string => told('string', 'ja', lacks).replaceAll('\u00a0', ' ');
     const start = plain([]);
-    expect(LACKS.map((lack) => plain([lack]).slice(start.length))).toEqual(['1 区間は「1/8」にします。', '「波形」の「1 秒」で見えます。', '1/200x では、音は出ません。「1x」で聴けます。', '消音中です。聴くときは、「消音」を外します。', 'いまは、音は出ません。「1x」を選び、「消音」を外します。']);
+    expect(LACKS.map((lack) => plain([lack]).slice(start.length))).toEqual(['1 区間は「1/8」にします。', '「弦と管」で見えます。', '「波形」の「1 秒」で見えます。', '1/200x では、音は出ません。「1x」で聴けます。', '消音中です。聴くときは、「消音」を外します。', 'いまは、音は出ません。「1x」を選び、「消音」を外します。']);
   });
 });
 

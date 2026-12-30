@@ -23,6 +23,7 @@ export const en: Text = {
     beats: (gap) => `Two strings, ${gap} Hz apart. Press “▶ Pluck”: the sound swells and fades ${gap} times a second. It is quiet where the waveform is narrow.`,
     lacks: {
       unit: () => 'Set “Section” to “1/8”.',
+      body: () => 'See “String/pipe”.',
       wave: () => 'See “Waveform”, “1 second”.',
       slow: (speed) => `No sound at ${speed}: choose “1x” to listen.`,
       muted: () => '“Mute” is on: turn it off to listen.',

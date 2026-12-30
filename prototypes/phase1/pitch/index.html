@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acoustic Lens 出口の確かめ</title>
+<style>
+  :root { color-scheme: dark; font: 18px/1.7 system-ui, sans-serif; background: #14181d; color: #e8ebee; }
+  body { max-width: 44rem; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.3rem; } #rate { font-size: 1.6rem; font-weight: 600; } p { margin: .4rem 0; }
+  button { font: inherit; font-size: 1.3rem; padding: .7rem 1.6rem; margin: .8rem 0; border: 1px solid #57a5d6; border-radius: .6rem; background: #1f5f8a; color: inherit; cursor: pointer; } button:disabled { opacity: .4; cursor: default; }
+  #state { min-height: 1.7em; } table { border-collapse: collapse; font-variant-numeric: tabular-nums; } td { border-top: 1px solid #39424c; padding: .25rem .8rem .25rem 0; vertical-align: top; }
+  .bad { color: #ffb4a6; }
+</style>
+<h1>出口の確かめ（44.1 kHz と 48 kHz）</h1>
+<p>いまの出口: <span id="rate">…</span></p>
+<ol>
+  <li>iPhone のボイスメモで、録音を始める。</li>
+  <li>下のボタンを押す。「標準の弦」が 3 回鳴る。約 15 秒。鳴り終わるまで、ほかの音を立てない。</li>
+  <li>「終わりました」と出たら、録音を止める。</li>
+</ol>
+<button id="go">3 回鳴らして、時計を読む</button>
+<p id="state" role="status"></p>
+<table id="found"></table>
+<script type="module" src="./main.ts"></script>
+</html>
