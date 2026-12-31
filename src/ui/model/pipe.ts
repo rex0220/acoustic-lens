@@ -1,6 +1,6 @@
-// 管の図の形: 音圧の色、空気の粒、音圧の曲線（UI-03・UI-04、P10、docs/architecture.md 5.7）。
-import { AIR_STIFFNESS, type PipeDefinition, type Pressure, pressureOf, type Range, type Run, type Shape, shapeOf, stateAt } from '../../engine';
-import { bandOf, pathOf, reachOf, type Scale, timesFor } from './plot';
+// 管の図の形: 音圧の色、空気の粒、音圧の曲線（UI-03・UI-04、P10、docs/architecture.md 5.7・7.8）。
+import { AIR_STIFFNESS, type PipeDefinition, type Pressure, pressureOf, type Range, type Run, type Shape, shapeOf, stateAt, steadyOf } from '../../engine';
+import { bandOf, pathOf, reachOf, type Scale, scaleAbove, timesFor } from './plot';
 
 /** 粒の数。横に 60 個、縦に 4 段 */
 export const COLUMNS = 60;
@@ -9,32 +9,39 @@ export const ROWS = 4;
 const WIDEST_MOVE = 0.1;
 /** 隣の粒との間隔の縮みの上限。元の 3 割より狭くしない */
 const TIGHTEST = 0.7;
-/** 動きの頭を求めるために、初めの 1 周期を分ける数 */
+/** 動きの頭を求めるために、1 周期を分ける数 */
 const PARTS = 16;
 /** 色の濃さの段の数。1 段は、地の色との差の 5% で、段は見えない */
 const SHADES = 20;
 
-/** 初めの 1 周期の、粒の動きの頭（m）。流れを除いたもの */
+/** 粒の動きの頭（m）。たたく管では、初めの 1 周期、吹く管では、続いている音の 1 周期から。流れを除いたもの */
 function moveOf(run: Run): number {
   const period = 1 / (run.bodies[0]!.fundamental * run.tickSeconds);
+  const from = Math.max(0, (steadyOf(run)?.tick ?? period) - period);
   let head = 0;
   for (let part = 0; part <= PARTS; part++) {
-    const result = stateAt(run, Math.min(Math.round((period * part) / PARTS), run.end));
+    const result = stateAt(run, Math.min(Math.round(from + (period * part) / PARTS), run.end));
     if (result.ok) head = Math.max(head, reachOf(shapeOf(result.state, 0).total));
   }
   return head;
 }
-/** 色と目盛りの基準にする音圧（Pa）。たたく管では、たたく波の頭。吹く管は、画面からはまだ選べないので、仮に吹く強さとする（設計書 7.12 の 2 で、続いている波の頭に替える） */
-export const basePressureOf = ({ tap, blow }: PipeDefinition): number => (tap ?? blow).pressure;
+/** 色と目盛りの基準にする音圧（Pa）。たたく管では、たたく波の頭。吹く管では、続いている波の、いちばん大きな音圧を切り上げたもの。鳴らなければ、吹く強さ */
+export function basePressureOf(run: Run, { tap, blow }: PipeDefinition): number {
+  if (tap) return tap.pressure;
+  const { sound, pressure } = steadyOf(run)!;
+  return sound === null ? blow.pressure : scaleAbove(pressure);
+}
+/** 波が重なったときの、いちばん大きな音圧（Pa）。たたいた波は、閉じた端で重なるので、頭の 2 倍。吹く管の基準は、重なった後の大きさ */
+const highestOf = (run: Run, pipe: PipeDefinition): number => basePressureOf(run, pipe) * (pipe.tap && pipe.left === 'closed' ? 2 : 1);
 const grainTimes = new WeakMap<Run, number>();
 /**
  * 粒の動きを、何倍に大きく描くか。動きの頭が管の長さの 10% を超えず、粒の間隔が元の 3 割より狭くならない所まで（1A-07）。
- * 間隔の縮みの上限は、たたく波の頭 ÷ 空気の硬さ。閉じた端では波が重なるので、その 2 倍
+ * 間隔の縮みの上限は、いちばん大きな音圧 ÷ 空気の硬さ
  */
 export function grainTimesOf(run: Run, pipe: PipeDefinition): number {
   const kept = grainTimes.get(run);
   if (kept !== undefined) return kept;
-  const squeeze = (basePressureOf(pipe) / AIR_STIFFNESS) * (pipe.left === 'closed' ? 2 : 1);
+  const squeeze = highestOf(run, pipe) / AIR_STIFFNESS;
   const times = timesFor(Math.min((WIDEST_MOVE * run.bodies[0]!.length) / moveOf(run), TIGHTEST / squeeze));
   grainTimes.set(run, times);
   return times;
@@ -77,7 +84,7 @@ export interface Tint {
   readonly strength: number;
   readonly path: string;
 }
-/** 音圧の色。濃さの基準 `head` は、たたく波の頭。時刻では変えない。`x` は、位置（m）から */
+/** 音圧の色。濃さの基準 `head` は、`basePressureOf`。時刻では変えない。`x` は、位置（m）から */
 export function tintsOf({ total }: Pressure, edges: (cell: number) => number, head: number, top: number, bottom: number): readonly Tint[] {
   const paths = new Map<number, string>();
   const shadeAt = (cell: number): number => Math.round(Math.max(-1, Math.min(1, total[cell]! / head)) * SHADES);
@@ -103,13 +110,13 @@ export const pressureLines = ({ positions, forward, backward, total }: Pressure,
 export const pressureBand = ({ positions }: Pressure, { low, high }: Range, x: Scale, y: Scale): string => bandOf(positions, low, high, x, y);
 const reaches = new WeakMap<Run, number>();
 /**
- * 音圧の頭（Pa）。曲線の縦の幅を決める。たたく波の頭か、閉じた端では、波が重なるのでその 2 倍。
- * 減る管では、たたいている間だけ、左の端の 1〜2 マスの音圧が、たたく波の頭を超える（3.4）。線が切れないように、計算した頭も見る
+ * 音圧の頭（Pa）。曲線の縦の幅を決める。
+ * たたいた波が減る管では、たたいている間だけ、左の端の 1〜2 マスの音圧が、たたく波の頭を超える（3.4）。線が切れないように、計算した頭も見る
  */
 export function pressureReach(run: Run, pipe: PipeDefinition): number {
   const kept = reaches.get(run);
   if (kept !== undefined) return kept;
-  let reach = basePressureOf(pipe) * (pipe.left === 'closed' ? 2 : 1);
+  let reach = highestOf(run, pipe);
   for (let tick = 1; tick <= run.tapEnd; tick++) {
     const result = stateAt(run, tick);
     if (!result.ok) continue;

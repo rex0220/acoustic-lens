@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { type InstrumentDefinition, kindOf, LIMITS, nextMark, shapeOf, type StepUnit, tickAt } from '../src/engine';
+import { type InstrumentDefinition, type Kind, kindOf, LIMITS, nextMark, shapeOf, type stateAt, type StepUnit, tickAt } from '../src/engine';
 import { type SampleId, SAMPLES } from '../src/samples';
 import { FIGURES, FIRST_LOOK, type Look, OVERTONES, SPANS, TABS, UNITS } from '../src/share/look';
-import { applied, KINDS, limitOf, SETTING_KEYS, type SettingKey, settingsOf } from '../src/share/settings';
+import { applied, BASES, HOWS, KINDS, limitOf, SETTING_KEYS, type SettingKey, settingsOf } from '../src/share/settings';
 import { decodeShare, encodeShare, MAX_LENGTH, type Shared, type SharedInstrument } from '../src/share/url';
 import { LONGEST, readNumber, writeNumber } from '../src/text/settings';
 import { openedFrom, openIn, sharedFrom } from '../src/ui/model/opened';
@@ -64,11 +64,11 @@ describe('書き方（SHR-01・SHR-03・SHR-04）', () => {
     const share = random(1_000_003) / 1_000_002;
     return among([() => min, () => max, () => Math.round((min + (max - min) * share) * 100) / 100, () => min + (max - min) * share, () => Math.min(max, min + share * 1e-9)])();
   }
-  /** 画面での組み替えを、でたらめに重ねたもの */
-  function made(): Source {
-    let source = sample(among(IDS));
+  /** 画面での組み替えを、でたらめに重ねたもの。`kind` を渡すと、その種類のまま */
+  function made(kind: Kind | null = null): Source {
+    let source = sample(kind === null ? among(IDS) : BASES[kind]);
     for (let i = random(7); i > 0; i -= 1) {
-      if (random(4) === 0) source = turnedInto(source, among(KINDS));
+      if (kind === null && random(4) === 0) source = turnedInto(source, among([...KINDS, ...HOWS]));
       const own = settingsOf(source.definition);
       const key = among(SETTING_KEYS.filter((each) => own[each] !== undefined)) as SettingKey;
       source = adjusted(source, { [key]: key === 'correction' ? random(2) === 0 : key === 'decay' && random(3) === 0 ? null : numberIn(limitOf(source.definition, key as 'length')) });
@@ -77,15 +77,19 @@ describe('書き方（SHR-01・SHR-03・SHR-04）', () => {
   }
   const lookOf = (): Look => ({ figure: among(FIGURES), overtone: among([null, ...OVERTONES]), span: among(SPANS), tab: among(TABS) });
 
+  /** 時刻だけの状態。URL に書くのは時刻だけなので、波は求めない。吹く管の波は、時刻 0 から進めるので、1 つに 35 ミリ秒ほどかかる */
+  const timeOnly: typeof stateAt = (run, tick) => ({ ok: true, state: { tick, seconds: tick * run.tickSeconds } });
   it('でたらめに組み替えた 2 つ・時刻・見え方で、読み戻すと同じになり、もう一度書くと同じ文字になる。2,000 文字に収まる（SHR-05）', () => {
     let longest = 0;
     const kinds = new Set<string>();
+    // 初めに、6 種類 × 「前」が無いか、6 種類の、すべての組。その後は、でたらめに
+    const pairs = (Object.keys(BASES) as Kind[]).flatMap((own, _, all) => [null, ...all].map((its) => [own, its] as const));
     for (let i = 0; i < 1500; i += 1) {
-      const [after, before] = [made(), random(3) === 0 ? null : made()];
+      const [after, before] = i < pairs.length ? [made(pairs[i]![0]), pairs[i]![1] && made(pairs[i]![1])] : [made(), random(3) === 0 ? null : made()];
       const side = before !== null && random(2) === 0 ? 'before' : 'after';
       const { run } = side === 'before' ? before! : after;
       const tick = among([0, 1, run.end, run.end - 1, run.roundTrip, random(run.end), random(run.end)]);
-      const { player } = studio(after);
+      const { player } = studio(after, { read: timeOnly });
       player.open(after, before, { side, tick });
       player.setUnit(among(UNITS));
       const look = lookOf();
@@ -97,7 +101,7 @@ describe('書き方（SHR-01・SHR-03・SHR-04）', () => {
       longest = Math.max(longest, text.length);
       kinds.add(`${kindOf(after.definition)} ${before === null ? '-' : kindOf(before.definition)}`);
     }
-    expect(kinds.size).toBe(20); // 4 種類 × 「前」が無いか、4 種類
+    expect(kinds.size).toBe(42);
     expect(longest).toBeGreaterThan(250);
     expect(`https://rex0220.github.io/acoustic-lens/#`.length + longest).toBeLessThan(600);
   });

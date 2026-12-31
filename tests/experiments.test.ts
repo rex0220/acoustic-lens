@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRun, harmonicsOf, nextMark, parseInstrument, renderSound, type Run, SAMPLE_RATE, shapeOf } from '../src/engine';
+import { createRun, harmonicsOf, nextMark, parseInstrument, peakOf, renderSound, type Run, SAMPLE_RATE, shapeOf, steadyOf } from '../src/engine';
 import { isSilent } from '../src/explain';
 import { type Experiment, EXPERIMENTS, SAMPLES } from '../src/samples';
 import { experimentWith, type Guide, type Lack, openingOf, untouchedIn } from '../src/share/experiments';
@@ -7,24 +7,27 @@ import { FIRST_LOOK, type Look } from '../src/share/look';
 import { applied, isSameInstrument, turned } from '../src/share/settings';
 import { decodeShare, encodeShare } from '../src/share/url';
 import { type Language, tellGuide, TEXTS } from '../src/text';
-import { guideOf } from '../src/ui/model/guide';
+import { guideOf, leapOf } from '../src/ui/model/guide';
 import { openedFrom, openIn } from '../src/ui/model/opened';
 import type { Player } from '../src/ui/model/player';
-import { stateOf } from './helpers';
+import { blown, runOf as runIn, stateOf } from './helpers';
 import { studio } from './studio';
 
-// 実験の初めの見え方と、見どころ（UI-16・UI-17、TST-06。設計書 6.3）。画面を通した確かめは tests/ui/experiments.test.tsx。
+// 実験の初めの見え方と、見どころ（UI-16・UI-17、TST-06。設計書 6.3・7.6・7.9）。画面を通した確かめは tests/ui/experiments.test.tsx。
 
 const IDS = EXPERIMENTS.map(({ id }) => id);
-/** 要件 8.2 の表。製品を通さずに、ここに書く */
+/** 要件 8.2・8.3 の表。製品を通さずに、ここに書く */
 const VIEWS: Readonly<Record<Experiment['id'], Pick<Look, 'figure' | 'span' | 'overtone' | 'tab'> & { readonly unit: string }>> = {
   string: { figure: 'body', span: 'short', overtone: null, tab: 'values', unit: 'eighth' },
   'open-closed': { figure: 'body', span: 'short', overtone: null, tab: 'compare', unit: 'eighth' },
   pluck: { figure: 'bars', span: 'short', overtone: null, tab: 'compare', unit: 'eighth' },
   beats: { figure: 'wave', span: 'long', overtone: null, tab: 'values', unit: 'tenth' },
+  blow: { figure: 'wave', span: 'long', overtone: null, tab: 'compare', unit: 'tenth' },
+  'overblow-open': { figure: 'bars', span: 'short', overtone: null, tab: 'compare', unit: 'eighth' },
+  'overblow-closed': { figure: 'bars', span: 'short', overtone: null, tab: 'compare', unit: 'eighth' },
 };
 
-describe('実験を選んだときに開くもの（UI-17、要件 8.2）', () => {
+describe('実験を選んだときに開くもの（UI-17、要件 8.2・8.3）', () => {
   it.each(IDS)('%s: 見え方と 1 区間は、表のとおり。「後」を見て、鳴り始めから', (id) => {
     const { after, before, side, seconds, look, unit } = openingOf(id);
     const experiment = EXPERIMENTS.find((each) => each.id === id)!;
@@ -51,8 +54,8 @@ describe('実験を選んだときに開くもの（UI-17、要件 8.2）', () =
     }
     expect(FIRST_LOOK).toEqual({ figure: 'body', span: 'short', overtone: null, tab: 'values' });
   });
-  it('定義の名前から、使う実験が 1 つに決まる', () => {
-    expect(Object.keys(SAMPLES).map((name) => experimentWith(name as keyof typeof SAMPLES).id)).toEqual(['string', 'open-closed', 'open-closed', 'pluck', 'pluck', 'beats']);
+  it('定義の名前から、使う実験が 1 つに決まる。2 つの実験が使う定義は、「後」に使うほう', () => {
+    expect(Object.keys(SAMPLES).map((name) => experimentWith(name as keyof typeof SAMPLES).id)).toEqual(['string', 'open-closed', 'open-closed', 'pluck', 'pluck', 'beats', 'blow', 'overblow-open', 'overblow-closed', 'overblow-closed']);
   });
 });
 
@@ -88,8 +91,8 @@ describe('見どころ（UI-16）', () => {
   it('出すのは、鳴り始めの場面だけ。ほかの場面では、定義が同じでも出さない', () => {
     for (const id of IDS) {
       const { player, look } = opened(id);
-      for (const scene of ['pulled', 'tap'] as const) expect(guideOf(player, scene, look(), false)?.id).toBe(id);
-      for (const scene of ['playing', 'slow', 'end'] as const) expect(guideOf(player, scene, look(), false)).toBeNull();
+      for (const scene of ['pulled', 'tap', 'blow'] as const) expect(guideOf(player, scene, look(), false)?.id).toBe(id);
+      for (const scene of ['playing', 'slow', 'end', 'unwritten'] as const) expect(guideOf(player, scene, look(), false)).toBeNull();
     }
   });
 
@@ -110,7 +113,7 @@ describe('見どころ（UI-16）', () => {
         expect([id, figure, span, opened(id).lacks({ figure, span })]).toEqual([id, figure, span, wants]);
       }
     });
-    it('音の出ない速さは、弾いて聴く 2 つにだけ。消音は、4 つとも。両方なら、1 つの文にまとめる', () => {
+    it('音の出ない速さは、弾いて聴く 2 つにだけ。消音は、どれも。両方なら、1 つの文にまとめる', () => {
       for (const id of IDS) for (const speed of [1, 200, 1000] as const) for (const isMuted of [false, true]) {
         const { player, lacks } = opened(id);
         player.setSpeed(speed);
@@ -160,6 +163,9 @@ describe('見どころの文（UI-16、GEN-05）', () => {
       'Look for: The length is the same, but closing the left end makes the sound one octave lower and removes the even harmonics. “♪ Before” is the open pipe, “♪ After” the closed pipe.',
       'Look for: Plucking the middle removes the even harmonics and gives a softer sound. “♪ Before” is near the end (10%), “♪ After” is the middle (50%).',
       'Look for: Two strings, 3 Hz apart. Press “▶ Pluck”: the sound swells and fades 3 times a second. It is quiet where the waveform is narrow.',
+      'Look for: “♪ Before” is the pipe when tapped, and it soon dies away. “♪ After” is the same pipe when blown, and it lasts as long as you blow: the breath makes up for what the wave loses on each round trip.',
+      'Look for: The pipe is the same, but blowing harder makes the sound jump about one octave up, to harmonic 2. Harmonics 1, 3, 5 vanish and 2, 4, 6 stay. “♪ Before” is 100 Pa, “♪ After” is 500 Pa. “Before” sounds quieter.',
+      'Look for: A pipe with its left end closed cannot jump to harmonic 2. Blowing harder makes it jump about an octave and a fifth up, to harmonic 3. “♪ Before” is 100 Pa, “♪ After” is 500 Pa. “Before” sounds quieter.',
     ]);
     const start = plain('string', []);
     expect(LACKS.map((lack) => plain('string', [lack]).slice(start.length))).toEqual([' Set “Section” to “1/8”.', ' See “String/pipe”.', ' See “Waveform”, “1 second”.', ' No sound at 1/200x: choose “1x” to listen.', ' “Mute” is on: turn it off to listen.', ' No sound now: choose “1x”, turn off “Mute”.']);
@@ -233,5 +239,59 @@ describe('見どころに書いたことが、計算と合う（UI-16、TST-02�
       expect(Math.abs((i + 0.5) / 50 - (k + 0.5) / gap)).toBeLessThan(0.02); // 要件 8.1 の約 0.17・0.5・0.83 秒
       expect(levels[i]! / levels[Math.round((k * 50) / gap)]!).toBeLessThan(0.25); // 静かになる
     });
+  });
+
+  /** 続けて作った音の、`from` 秒から 0.1 秒の大きさ */
+  const loudAt = (run: Run, from: number): number => Math.hypot(...renderSound(run, Math.round(from * SAMPLE_RATE), SAMPLE_RATE / 10));
+  const decibels = (ratio: number): number => 20 * Math.log10(ratio);
+  it('吹き続ける: たたいた音は、すぐに消え、同じ管を吹いた音は、吹いている間、同じ大きさで続く。吹き終わると、消える', () => {
+    const [tapped, blown] = [runOf('open-pipe-1'), runOf('blow-open-1')];
+    const { blow: _, ...pipe } = SAMPLES['blow-open-1'].bodies[0]!;
+    const { tap: __, ...same } = SAMPLES['open-pipe-1'].bodies[0]!;
+    expect(pipe).toEqual(same); // 違うのは、鳴らし方だけ
+    expect(decibels(loudAt(tapped, 0.4) / loudAt(tapped, 0))).toBeLessThan(-40);
+    expect(tapped.end * tapped.tickSeconds).toBeCloseTo(0.5, 2);
+    expect(Math.abs(decibels(loudAt(blown, 1.8) / loudAt(blown, 1)))).toBeLessThan(0.1);
+    expect(blown.blowEnd! * blown.tickSeconds).toBeCloseTo(2, 3);
+    expect(decibels(loudAt(blown, 2.4) / loudAt(blown, 1.8))).toBeLessThan(-40);
+    expect(guideFor(opened('blow').player, 'blow').leap).toBeNull();
+  });
+  /** 高さの差（セント） */
+  const centsUp = (soft: Run, hard: Run): number => 1200 * Math.log2(steadyOf(hard)!.sound!.pitch / steadyOf(soft)!.sound!.pitch);
+  it('強く吹く（開管）: ほぼ 1 オクターブ上の 2 倍音に跳ぶ。1・3・5 倍音が無くなり、2・4・6 倍音は残る。「前」は、小さく聴こえる', () => {
+    const [soft, hard] = [runOf('blow-open-1'), runOf('blow-open-strong-1')];
+    expect(steadyOf(soft)!.sound!.overtone).toBe(1);
+    const guide = guideFor(opened('overblow-open').player, 'overblow-open');
+    expect(guide.leap).toEqual({ overtone: 2, interval: 'octave', gone: [1, 3, 5], left: [2, 4, 6] });
+    expect(guide.leap).toEqual(leapOf(soft, hard));
+    expect(Math.abs(centsUp(soft, hard) - 1200)).toBeLessThan(20);
+    // 「無くなる」「残る」を、続いている音の値そのもので（TST-02）
+    const [before, after] = [steadyOf(soft)!.sound!.levels, steadyOf(hard)!.sound!.levels];
+    for (const n of guide.leap!.gone) expect([n, isSilent(before[n - 1]!), isSilent(after[n - 1]!)]).toEqual([n, false, true]);
+    for (const n of guide.leap!.left) expect([n, isSilent(after[n - 1]!)]).toEqual([n, false]);
+    expect(guide.pressures).toEqual([SAMPLES['blow-open-1'].bodies[0]!.blow.pressure, SAMPLES['blow-open-strong-1'].bodies[0]!.blow.pressure]);
+    expect(decibels(peakOf(hard) / peakOf(soft))).toBeGreaterThan(6);
+  });
+  it('強く吹く（閉管）: 2 倍音には跳べず、ほぼ 1 オクターブと 5 度上の 3 倍音に跳ぶ。「前」は、小さく聴こえる', () => {
+    const [soft, hard] = [runOf('blow-closed-1'), runOf('blow-closed-strong-1')];
+    const guide = guideFor(opened('overblow-closed').player, 'overblow-closed');
+    expect(guide.leap).toEqual({ overtone: 3, interval: 'twelfth', gone: [1, 5], left: [3] });
+    expect(Math.abs(centsUp(soft, hard) - 1200 * Math.log2(3))).toBeLessThan(20);
+    // どちらの強さでも、偶数倍音は無い。弱く吹くと、奇数倍音が鳴っている
+    const [before, after] = [steadyOf(soft)!.sound!.levels, steadyOf(hard)!.sound!.levels];
+    for (const n of [2, 4, 6]) expect([n, isSilent(before[n - 1]!), isSilent(after[n - 1]!)]).toEqual([n, true, true]);
+    for (const n of [1, 3, 5]) expect([n, isSilent(before[n - 1]!)]).toEqual([n, false]);
+    expect(guide.pressures).toEqual([100, 500]);
+    expect(decibels(peakOf(hard) / peakOf(soft))).toBeGreaterThan(6);
+    // 開管は、同じ強さで 2 倍音へ跳ぶ
+    expect(steadyOf(runOf('blow-open-strong-1'))!.sound!.overtone).toBe(2);
+  });
+  it('跳び方: 跳ばない組、鳴らない組、名前の無い差では、書かない', () => {
+    const at = (pressure: number, left = 'open'): Run => runIn(blown(pressure, { left }));
+    expect(leapOf(at(100), at(120))).toBeNull(); // どちらも基音
+    expect([leapOf(at(20), at(500)), leapOf(at(500), at(20))]).toEqual([null, null]); // 20 Pa の開管は、鳴らない
+    expect(leapOf(runOf('open-pipe-1'), at(500))).toBeNull(); // たたいた管
+    expect(leapOf(at(500), at(100))).toBeNull(); // 弱いほうへは、下がる
+    expect(leapOf(at(100, 'closed'), at(500))).toBeNull(); // 閉管の基音から、開管の 2 倍音は、2 オクターブ
   });
 });

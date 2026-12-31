@@ -1,5 +1,5 @@
-// 波形（UI-07、docs/architecture.md 5.8）。描く値は、どれも `renderSound` のもの。
-import { peakOf, renderSound, type Run, SAMPLE_RATE } from '../../engine';
+// 波形（UI-07、docs/architecture.md 5.8・7.8）。描く値は、どれも `renderSound` のもの。
+import { peakOf, renderSound, type Run, SAMPLE_RATE, steadyOf } from '../../engine';
 import { type Source, sourceOf } from './source';
 import { reachOf, type Scale } from './plot';
 
@@ -62,8 +62,10 @@ export function peakFor(run: Run): number {
   peaks.set(run, peak);
   return peak;
 }
+/** 吹く管の幅は、頭がこれより小さくても、この大きさで決める（Pa、P53）。鳴らない管のかすかな音を、幅いっぱいに描かないため */
+const FAINTEST = 0.01;
 /** 1 秒ぶんの縦の幅。鳴り始めから変えない */
-export const longWidth = (run: Run): number => widthFor(peakFor(run));
+export const longWidth = (run: Run): number => widthFor(run.blowEnd === null ? peakFor(run) : Math.max(peakFor(run), FAINTEST));
 
 /** 減り方の秒数を、いくつに分けて頭を求め直すか。1 つの間に、基音は約 1 dB 減る */
 const STAGES = 64;
@@ -77,14 +79,16 @@ function singlesOf({ definition, run }: Source): readonly Run[] {
   return made;
 }
 const widths = new WeakMap<Run, { readonly stage: number; readonly width: number }>();
-/** 3 周期の縦の幅。境目の近くで行ったり来たりしないように、決まった時刻の頭で決める。弦が 2 本なら、1 本ずつの頭を足す（山が重なったときの大きさ） */
+/** 3 周期の縦の幅。吹いている間は、音の頭で決めて動かさない。初めは平らで、だんだん大きくなるのが見える。鳴らない管も動かさない。ほかは、減り方に合わせて替える（吹く管では、吹き終わりから数える）。境目の近くで行ったり来たりしないように、決まった時刻の頭で決める。弦が 2 本なら、1 本ずつの頭を足す（山が重なったときの大きさ） */
 export function shortWidth(source: Source, seconds: number): number {
   const { definition, run } = source;
+  const blown = (run.blowEnd ?? 0) * run.tickSeconds;
+  if (seconds < blown || steadyOf(run)?.sound === null) return longWidth(run);
   const decay = Math.min(...definition.bodies.map((body) => body.decay ?? Infinity));
-  const stage = Number.isFinite(decay) ? Math.floor((seconds / decay) * STAGES + SLACK) : 0;
+  const stage = Number.isFinite(decay) ? Math.floor(((seconds - blown) / decay) * STAGES + SLACK) : 0;
   const kept = widths.get(run);
   if (kept?.stage === stage) return kept.width;
-  const start = stage === 0 ? 0 : (stage * decay) / STAGES;
+  const start = blown + (stage === 0 ? 0 : (stage * decay) / STAGES);
   const width = widthFor(singlesOf(source).reduce((sum, single) => sum + reachOf(render(single, periodAt(single, start)).values), 0));
   widths.set(run, { stage, width });
   return width;

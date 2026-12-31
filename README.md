@@ -22,7 +22,7 @@ Acoustic Lens is a teaching tool for the sound of strings and pipes that runs in
 
 The interface is in English and Japanese.
 
-## Four experiments
+## Seven experiments
 
 When you choose an experiment, the explanation tells you what to press and what to look and listen for, and the figures are set to suit it. `Restart experiment` always takes you back to its original values and view.
 
@@ -32,6 +32,9 @@ When you choose an experiment, the explanation tells you what to press and what 
 | Open & closed pipes | At the same length, closing the left end lowers the tone by one octave and takes away the even harmonics. With the end correction on in both pipes, the difference shrinks to 1,173 cents |
 | Where you pluck | Plucked in the middle, the string has no even harmonics and sounds soft. Plucked near the end (10%), it has stronger high harmonics and sounds bright |
 | Beats | Two strings at 440.0 Hz and 443.0 Hz get louder and quieter 3 times a second |
+| Keep blowing | A tapped open pipe soon goes quiet, but the same pipe, when blown, sounds as long as the blowing lasts. The breath makes up for what the wave loses on each round trip |
+| Blow harder (open) | The pipe is the same, but raising the blowing pressure from 100 Pa to 500 Pa makes the tone jump about one octave up, to harmonic 2. Harmonics 1, 3 and 5 vanish, and 2, 4 and 6 stay |
+| Blow harder (closed) | With its left end closed, the pipe cannot jump to harmonic 2, even when blown harder. It jumps about an octave and a fifth up, to harmonic 3 |
 
 ![The experiment with open and closed pipes: on the left, bars for the harmonics: the filled bars are the closed pipe, where the odd ones remain and the even ones have no bar and are marked about 0, and the white outlines are the open pipe, which has the even ones too; on the right, an explanation, the cross-section of the pipe, the waveform, and a table comparing the open pipe at 440.0 Hz with the closed pipe at 220.0 Hz](docs/images/harmonics-en.png)
 

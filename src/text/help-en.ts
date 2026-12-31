@@ -27,12 +27,15 @@ export const helpEn: HelpTexts = {
       ['Choose [Standard string] under [Experiment], move [Length] to 0.325 m, and press [▶ Pluck].', 'Half the length gives twice the frequency: 440.0 Hz (A4), one octave higher. Press [Restore] under [Changed values] to put the length back.'],
     ],
     experiments: {
-      heading: 'What to look for in the 4 experiments',
+      heading: 'What to look for in the 7 experiments',
       rows: [
         ['[Standard string]', 'A string 0.65 m long is pulled at a point 23% from the left end, and let go.', 'Look for: the triangle splits into 2 waves, and is a triangle again after one round trip. Harmonics 1–12 all sound.'],
         ['[Open & closed pipes]', 'The left end of a pipe 0.39 m long is tapped. “Before” is open at both ends, and “after” has only its left end closed.', 'Look for: closing the end lowers the tone by one octave and takes away the even harmonics. With [End correction] on in both pipes, the difference shrinks to 1,173 cents, because the correction lengthens 2 ends of the open pipe but only 1 of the closed pipe.'],
         ['[Where you pluck]', 'The same string is plucked near the end (10%) “before”, and in the middle (50%) “after”.', 'Look for: plucked in the middle, the string has no even harmonics and sounds soft. Plucked near the end, it has stronger high harmonics and sounds bright. The [Spectral centroid], a guide to brightness, is 687 Hz “before” and 347 Hz “after”. “Before” lacks only harmonic 10, because the string is plucked at a node of harmonic 10.'],
         ['[Beats]', 'Two strings at 440.0 Hz and 443.0 Hz are plucked together.', 'Look for: the sound gets louder and quieter 3 times a second. In [Waveform] at [1 second], it is quiet where the shape is narrow. Change [Tension 2] under [Rebuild], and the beats get faster or slower.'],
+        ['[Keep blowing]', 'A pipe 0.39 m long is open at both ends. “Before”, its left end is tapped 1 time. “After”, its right end is blown at 100 Pa for 2 s.', 'Look for: the tapped tone ends after 0.5 s, but the blown tone lasts as long as the blowing. The breath makes up for what the wave loses on each round trip. In [Waveform] at [1 second], you can see the tone grow from nothing.'],
+        ['[Blow harder (open)]', 'The same open pipe is blown at 100 Pa “before”, and at 500 Pa “after”.', 'Look for: the pipe is the same, but blowing harder makes the tone jump about one octave up, to harmonic 2. Harmonics 1, 3 and 5 vanish, and 2, 4 and 6 stay. “Before” sounds quieter.'],
+        ['[Blow harder (closed)]', 'A pipe of the same length, with its left end closed, is blown at 100 Pa “before”, and at 500 Pa “after”.', 'Look for: it cannot jump to harmonic 2. It jumps about an octave and a fifth up, to harmonic 3. “Before” sounds quieter.'],
       ],
       note: 'When you choose an experiment, it is stopped at the start of the sound. The large figure, the values panel and [Section] are set to suit it. If it has a “before” and an “after”, you see “after”.',
     },
@@ -69,7 +72,7 @@ export const helpEn: HelpTexts = {
     {
       heading: 'Sounding and stopping',
       rows: [
-        ['[▶ Pluck] and [▶ Tap]', 'Move from the start of the sound. A string has [▶ Pluck], and a pipe has [▶ Tap]. Pressing it while it moves starts over.'],
+        ['[▶ Pluck], [▶ Tap] and [▶ Blow]', 'Move from the start of the sound. A string has [▶ Pluck]. A pipe has [▶ Tap] or [▶ Blow], depending on how it is played. Pressing it while it moves starts over.'],
         ['[⏸ Pause] and [▶ Resume]', 'Stop, and go on from the time shown now. They take turns in the same place.'],
         ['[Speed]', '[1x] is the real speed, and it makes a sound. [1/200x] and [1/1000x] let your eyes follow the waves, and are silent.'],
         ['[Volume] and [Mute]', 'The volume is −12 dB when the page opens. A louder setting is not remembered, so that the next visit does not start with a sudden loud sound.'],
@@ -81,7 +84,7 @@ export const helpEn: HelpTexts = {
       rows: [
         ['[Step ▶] and [◀ Step Back]', 'Go on to the next mark of the length chosen under [Section], or back to the previous one. Every value at a given moment is the same, whether you reach it going forward or back.'],
         ['[Section]', '[1/8] is an eighth of the time a wave takes from end to end. 16 of them make one round trip. You can also choose [Round trip] or [0.1 s].'],
-        ['[Go to]', 'Moves to [Start], [1st trip] or [End] without showing what is in between.'],
+        ['[Go to]', 'Moves to [Start], [1st trip] ([Blow end] in a blown pipe) or [End] without showing what is in between.'],
         ['[Time]', 'The slider moves to any time up to the end of the sound. The arrow keys move it by the smallest step.'],
         ['[Reset]', 'Goes back to the start of the sound and stops. The values you have changed and the view stay as they are.'],
         ['[Restart experiment]', 'Does the same as choosing the current experiment again. Unlike [Reset], it also puts back the values you have changed, the large figure, the values panel and [Section]. [Speed] and [Volume] do not change.'],

@@ -23,12 +23,15 @@ function wanted(id: Experiment['id'], at: number, { language = 'ja', unit = 'eig
   return [title, ...paragraphs];
 }
 
-/** 実験を選んだところの、見どころの全文（設計書 6.3 の表）。製品を通さずに、ここに書く */
+/** 実験を選んだところの、見どころの全文（設計書 6.3 の表と、7.9）。製品を通さずに、ここに書く */
 const GUIDES: Readonly<Record<Experiment['id'], string>> = {
   string: '見どころ: 「Step ▶」で、三角の形が、行きの波と帰りの波に分かれ、1 往復で、また三角に戻ります。「▶ 弾く」で聴きます。',
   'open-closed': '見どころ: 長さは同じなのに、左の端を閉じると 1 オクターブ低くなり、偶数倍音が無くなります。「♪ 前の音」が開管、「♪ 後の音」が閉管です。',
   pluck: '見どころ: 真ん中を弾くと、偶数倍音が無くなり、柔らかい音になります。「♪ 前の音」が端の近く（10%）、「♪ 後の音」が真ん中（50%）です。',
   beats: '見どころ: 高さが 3 Hz 違う 2 本の弦です。「▶ 弾く」で、1 秒に 3 回、大きくなったり小さくなったりします。波形のくびれが、静かな所です。',
+  blow: '見どころ: 「♪ 前の音」は、管をたたいた音で、すぐに消えます。「♪ 後の音」は、同じ管を吹いた音で、吹いている間は続きます。波が往復する間に失われる分を、息が足しているからです。',
+  'overblow-open': '見どころ: 管は同じなのに、強く吹くと、ほぼ 1 オクターブ上の音（2 倍音）に跳びます。1・3・5 倍音は無くなり、2・4・6 倍音が残ります。「♪ 前の音」が 100 Pa、「♪ 後の音」が 500 Pa です。前の音は、小さく聴こえます。',
+  'overblow-closed': '見どころ: 左の端を閉じた管は、2 倍音には跳べません。強く吹くと、ほぼ 1 オクターブと 5 度上の音（3 倍音）に跳びます。「♪ 前の音」が 100 Pa、「♪ 後の音」が 500 Pa です。前の音は、小さく聴こえます。',
 };
 /** 鳴り始め。題はそのままで、見どころと、鳴り始めの説明。「次に押すボタン」の段落は出さない（P34） */
 function opening(id: Experiment['id']): readonly string[] {
@@ -66,7 +69,19 @@ describe('解説（UI-10）', () => {
     for (const sentence of sentences) expect(sentence).not.toMatch(/\d /);
   });
 
-  it.each(EXPERIMENTS.map(({ id }) => id))('実験「%s」で、1 往復め・鳴り終わり・0.1 秒の文が出る', (id) => {
+  /** 吹く管の、鳴り始めのほかの文は、まだ無い（設計書 7.12 の 4） */
+  const isBlown = (id: Experiment['id']): boolean => id === 'blow' || id.startsWith('overblow-');
+  it.each(EXPERIMENTS.map(({ id }) => id).filter(isBlown))('吹く実験「%s」の、鳴り始めと、吹き終わりへ移った所', (id) => {
+    show();
+    choose(id);
+    expect(story()).toEqual(opening(id));
+    expect(heading()).toBe('管の右の端を、吹き始める所です');
+    press('吹き終わりへ移る');
+    const { run } = sourceOf(SAMPLES[EXPERIMENTS.find((each) => each.id === id)!.after]);
+    expect([tick(), tick() * run.tickSeconds]).toEqual([run.blowEnd, expect.closeTo(2, 3)]);
+    expect(story()).toEqual(wanted(id, tick(), { unit: id === 'blow' ? 'tenth' : 'eighth' }));
+  });
+  it.each(EXPERIMENTS.map(({ id }) => id).filter((id) => !isBlown(id)))('実験「%s」で、1 往復め・鳴り終わり・0.1 秒の文が出る', (id) => {
     show();
     choose(id);
     expect(story()).toEqual(opening(id));

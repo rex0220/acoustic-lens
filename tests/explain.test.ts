@@ -4,7 +4,7 @@ import { arrivalsOf, energyOf, harmonicsOf, type InstrumentDefinition, nextMark,
 import { explain, type Scene, type Voiced } from '../src/explain';
 import { beatAt, levelAt } from '../src/explain/loudness';
 import { SAMPLES } from '../src/samples';
-import { instrument, type Json, peakOf, pipe, range, runOf, stateOf, string } from './helpers';
+import { blown, instrument, type Json, peakOf, pipe, range, runOf, stateOf, string } from './helpers';
 
 const RATE = 48_000;
 type SceneOf<Name extends Scene['kind']> = Extract<Scene, { kind: Name }>;
@@ -344,10 +344,17 @@ describe('倍音の段落（UI-10、TST-02）', () => {
 });
 
 it('1x では、高さと音名と、2 本の違いを書く（UI-09・UI-10）', () => {
-  const kinds = Object.entries(SAMPLES).map(([id, { bodies }]) => {
+  // 吹く管の、動いている間の文は、まだ無い（設計書 7.12 の 4）
+  const kinds = Object.entries(SAMPLES).filter(([id]) => !id.startsWith('blow-')).map(([id, { bodies }]) => {
     const { sceneAt } = scenesOf(...(bodies as Json[]));
     const { note, gap, fundamentals } = sceneAt('playing', 0, 'eighth', 1);
     return [id, fundamentals.map((value) => Math.round(value)), `${note.step} ${note.octave}`, gap?.kind ?? null];
   });
   expect(kinds).toEqual([['string-1', [220], '9 3', null], ['open-pipe-1', [440], '9 4', null], ['closed-pipe-1', [220], '9 3', null], ['pluck-end-1', [220], '9 3', null], ['pluck-middle-1', [220], '9 3', null], ['beats-1', [440, 443], '9 4', 'beat']]);
+});
+
+it('吹く管の鳴り始めは、吹く強さと、吹いている長さ（UI-10、要件 8.3）', () => {
+  const start = (pressure: number, changes: Json = {}) => scenesOf(blown(pressure, changes)).at(0);
+  expect(start(100)).toEqual({ kind: 'blown-open', scene: { kind: 'blow', pressure: 100, duration: 2, hasCorrection: false } });
+  expect(start(512.5, { left: 'closed', endCorrection: true })).toEqual({ kind: 'blown-closed', scene: { kind: 'blow', pressure: 512.5, duration: 2, hasCorrection: true } });
 });

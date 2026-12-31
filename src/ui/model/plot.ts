@@ -13,6 +13,12 @@ export function timesFor(limit: number): number {
   return best;
 }
 
+/** `least` 以上で、いちばん小さい、同じ並びの数。吹く管の、音圧の目盛りに使う（7.8） */
+export function scaleAbove(least: number): number {
+  const digit = 10 ** Math.floor(Math.log10(least));
+  return (TIMES.find((each) => each * digit >= least) ?? 10) * digit;
+}
+
 /** 折れ線の `d` */
 export function pathOf(positions: Float64Array, values: Float64Array, x: Scale, y: Scale): string {
   let path = '';

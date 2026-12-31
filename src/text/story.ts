@@ -2,6 +2,7 @@ import type { Kind } from '../engine';
 import type { Beat, Bounce, Head, Overtones, Scene, Story, Voiced } from '../explain';
 import * as f from './format';
 import type { Text } from './index';
+import { writeNumber } from './settings';
 
 // 解説の場面と値（src/explain/）を、文にする（UI-10、docs/architecture.md 5.9）。言い回しは、言語ごとの辞書が持つ。
 
@@ -14,12 +15,14 @@ type SceneOf<Name extends Scene['kind']> = Extract<Scene, { kind: Name }>;
 
 /** 1/8 の `Step` で、1 往復する回数 */
 const STEPS_PER_TRIP = 16;
-const isString = (kind: Kind): boolean => kind === 'string' || kind === 'strings';
 /** 弦か、開管か、閉管か */
-const formOf = (kind: Kind): Exclude<Kind, 'strings'> => (kind === 'strings' ? 'string' : kind);
+const FORMS = { string: 'string', strings: 'string', open: 'open', closed: 'closed', 'blown-open': 'open', 'blown-closed': 'closed' } as const satisfies Record<Kind, Kind>;
+const formOf = (kind: Kind): (typeof FORMS)[Kind] => FORMS[kind];
+const isString = (kind: Kind): boolean => formOf(kind) === 'string';
+const isClosed = (kind: Kind): boolean => formOf(kind) === 'closed';
 const count = (value: number): string => f.fixed(value, 0);
 /** 同じ形に戻るまでの時間。閉管では 2 往復 */
-const periodOf = (kind: Kind, tripTime: number): number => (kind === 'closed' ? 2 : 1) * tripTime;
+const periodOf = (kind: Kind, tripTime: number): number => (isClosed(kind) ? 2 : 1) * tripTime;
 /** 端数も入る、往復の数 */
 const trips1 = (value: number): string => f.fixed(value, 1);
 /** 文の頭を大文字にする。日本語では、何も変わらない */
@@ -65,7 +68,7 @@ function playingStory(kind: Kind, { fundamentals, note, gap: apart, tripTime, ha
     if (apart?.kind === 'apart') return [t.apart(f.hertz(apart.hertz))];
     if (apart?.kind === 'same') return [why(), t.same];
     if (apart?.kind === 'near') return [why(), t.almost(f.smallGap(apart.hertz, tinyGap))];
-    return kind === 'closed' && !hasCorrection ? [why(), t.octave] : [why()];
+    return isClosed(kind) && !hasCorrection ? [why(), t.octave] : [why()];
   };
   const ideal = isString(kind) ? t.idealString : hasCorrection ? t.corrected : t.idealPipe;
   return { title: title(), paragraphs: [[...pitch(), ideal].join(gap), overtonesText(overtones, text)] };
@@ -83,25 +86,30 @@ function endStory(kind: Kind, { time, trips, isFading, overtones }: SceneOf<'end
   return { title: t.title, paragraphs: [told.join(gap), overtonesText(overtones, text)] };
 }
 
-function startStory(kind: Kind, scene: SceneOf<'pulled' | 'tap'>, text: Text): ToldStory {
-  const { story: { start: t, playing, of, gap }, controls } = text;
+/** 鳴り始めの場面と、押すボタンの字 */
+const BEGINS = { pulled: 'string', tap: 'pipe', blow: 'blown' } as const;
+function startStory(kind: Kind, scene: SceneOf<keyof typeof BEGINS>, text: Text): ToldStory {
+  const { story: { start: t, playing, of, gap }, controls, time } = text;
   const millimetres = (value: number): string => `${f.times(value * 1000)} mm`;
-  const told =
-    scene.kind === 'tap'
-      ? [t.tap[kind === 'closed' ? 'closed' : 'open'](`${f.times(scene.pressure)} Pa`, f.moment(scene.duration, text.time)), scene.hasCorrection ? t.corrected : t.idealPipe]
-      : [
-          ...scene.plucks.flatMap(({ at, height }, i) => {
-            const values = [`${at}%`, millimetres(height)] as const;
-            return [scene.plucks.length > 1 ? of(count(i + 1), t.pulled(...values)) : (kind === 'strings' ? t.bothPulled : t.pulled)(...values), t.split(millimetres(height / 2))];
-          }),
-          playing.idealString,
-        ];
-  return { title: t.titles[kind], paragraphs: [told.join(gap), t.guide(controls.step, controls.begin[isString(kind) ? 'string' : 'pipe'])] };
+  const pressure = (value: number): string => `${writeNumber(value)} Pa`;
+  const told = (): readonly string[] => {
+    if (scene.kind !== 'pulled') {
+      const sent = scene.kind === 'tap' ? t.tap[isClosed(kind) ? 'closed' : 'open'](pressure(scene.pressure), f.moment(scene.duration, time)) : t.blow(pressure(scene.pressure), `${f.times(scene.duration)} ${time.second}`);
+      return [sent, scene.hasCorrection ? t.corrected : t.idealPipe];
+    }
+    const pulls = scene.plucks.flatMap(({ at, height }, i) => {
+      const values = [`${at}%`, millimetres(height)] as const;
+      return [scene.plucks.length > 1 ? of(count(i + 1), t.pulled(...values)) : (kind === 'strings' ? t.bothPulled : t.pulled)(...values), t.split(millimetres(height / 2))];
+    });
+    return [...pulls, playing.idealString];
+  };
+  const title = t.titles[scene.kind !== 'pulled' ? scene.kind : kind === 'strings' ? 'strings' : 'string'];
+  return { title, paragraphs: [told().join(gap), t.guide(controls.step, controls.begin[BEGINS[scene.kind]])] };
 }
 
 function tenthStory(kind: Kind, { time, trips, isFading, level, energy, beat }: SceneOf<'tenth'>, text: Text): ToldStory {
   const { story: { tenth: t, byFirst, tiny, tinyGap, gap } } = text;
-  const [how, form] = [kind === 'open' || kind === 'closed' ? 'pipe' : kind, isString(kind) ? 'string' : 'pipe'] as const;
+  const [how, form] = [kind === 'strings' ? kind : isString(kind) ? 'string' : 'pipe', isString(kind) ? 'string' : 'pipe'] as const;
   const quieter = level === null ? null : Math.round(-level);
   const told = [
     t.passed(f.moment(time, text.time), trips1(trips)),
@@ -124,7 +132,7 @@ function bounceText(kind: Kind, { from, to, arrivals }: Bounce, text: Text): str
   const tell = ({ end, incoming, outgoing }: Bounce['arrivals'][number]): string => {
     const head = headText(kind, { way: end, value: incoming }, text);
     if (isString(kind)) return t.string(head, t.ends[end], (outgoing > 0 ? t.crest : t.trough)(write(outgoing)));
-    return kind === 'closed' && end === 'left' ? t.keeps(head, t.closedEnd, write(outgoing)) : t.flips(head, t.openEnds[end], write(outgoing));
+    return isClosed(kind) && end === 'left' ? t.keeps(head, t.closedEnd, write(outgoing)) : t.flips(head, t.openEnds[end], write(outgoing));
   };
   const told = onBodies(kind, arrivals, tell, text);
   return t.between(f.moment(from, text.time), f.moment(to, text.time), told.join(t.joint));
@@ -137,7 +145,7 @@ function countedStory(kind: Kind, { trips, isFlipped, returned: { kind: how, sha
   const { story: { returned: t, tiny, gap } } = text;
   const isChanged = how === 'changed';
   // 閉管では、2 往復で 1 回と数える
-  const title = isFlipped ? (isChanged ? t.flippedPlaceTitle : t.flippedTitle) : (isChanged ? t.placeTitle : t.title)(count(kind === 'closed' ? trips / 2 : trips));
+  const title = isFlipped ? (isChanged ? t.flippedPlaceTitle : t.flippedTitle) : (isChanged ? t.placeTitle : t.title)(count(isClosed(kind) ? trips / 2 : trips));
   const told = [(isFlipped ? t.flipped : t.pressure)[how](count(trips), f.share(share, tiny)), ...(isFlipped ? [t.again] : [])];
   return { title, paragraphs: [told.join(gap), ...bounceParagraphs(kind, bounce, text)] };
 }
@@ -168,7 +176,7 @@ function bouncedStory(kind: Kind, { bounce }: SceneOf<'bounced'>, text: Text): T
   return { title: t.titles[ends.size === 2 ? 'both' : ends.has('left') ? 'left' : 'right'], paragraphs: [bounceText(kind, bounce, text), whyText(kind, ends.has('left') ? 'left' : 'right', text)] };
 }
 /** 端での返り方のわけ。弦と開管は、両端が同じ種類。閉管の両端に、1/8 の間に続けて着くことは無い */
-const whyText = (kind: Kind, end: 'left' | 'right', { story: { bounced: { why } } }: Text): string => (isString(kind) ? why.string : kind === 'closed' && end === 'left' ? why.closed : why.open);
+const whyText = (kind: Kind, end: 'left' | 'right', { story: { bounced: { why } } }: Text): string => (isString(kind) ? why.string : isClosed(kind) && end === 'left' ? why.closed : why.open);
 
 function travellingStory(kind: Kind, { heads, next }: SceneOf<'travelling'>, text: Text): ToldStory {
   const { story: { travelling: t, bounced: { ends }, endOf, gap } } = text;
@@ -189,12 +197,13 @@ export function tellStory({ kind, scene }: Story, text: Text): ToldStory {
       return endStory(kind, scene, text);
     case 'pulled':
     case 'tap':
+    case 'blow':
       return startStory(kind, scene, text);
     case 'tenth':
       return tenthStory(kind, scene, text);
     case 'counting': {
       const { returned: r, gap } = t;
-      const told = [r.counting, r.count[kind === 'closed' ? 'closed' : 'open'](count(STEPS_PER_TRIP), count(2 * STEPS_PER_TRIP)), ...(scene.isFading ? [r.shrinking] : [])];
+      const told = [r.counting, r.count[isClosed(kind) ? 'closed' : 'open'](count(STEPS_PER_TRIP), count(2 * STEPS_PER_TRIP)), ...(scene.isFading ? [r.shrinking] : [])];
       return { title: r.countingTitle, paragraphs: [told.join(gap), ...bounceParagraphs(kind, scene.bounce, text)] };
     }
     case 'counted':
@@ -209,6 +218,8 @@ export function tellStory({ kind, scene }: Story, text: Text): ToldStory {
       return travellingStory(kind, scene, text);
     case 'turning':
       return { title: t.bounced.turningTitles[scene.end], paragraphs: [whyText(kind, scene.end, text)] };
+    case 'unwritten':
+      return { title: t.unwritten.title, paragraphs: [t.unwritten.note] };
     case 'tapping':
       return { title: t.travelling.tappingTitle, paragraphs: [t.travelling.tapping(f.metres(scene.front), f.moment(scene.until, text.time))] };
   }

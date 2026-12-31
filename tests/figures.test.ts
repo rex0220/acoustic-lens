@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { AIR_STIFFNESS, type PipeDefinition, pressureOf, rangeOf, type Run, shapeOf } from '../src/engine';
+import { AIR_STIFFNESS, type PipeDefinition, pressureOf, rangeOf, type Run, shapeOf, steadyOf } from '../src/engine';
 import { SAMPLES } from '../src/samples';
-import { COLUMNS, grainPath, grainsOf, grainTimesOf, pressureBand, pressureLines, pressureReach, restOf, ROWS, tintsOf } from '../src/ui/model/pipe';
-import { bandOf, pathOf, reachOf, timesFor } from '../src/ui/model/plot';
+import { basePressureOf, COLUMNS, grainPath, grainsOf, grainTimesOf, pressureBand, pressureLines, pressureReach, restOf, ROWS, tintsOf } from '../src/ui/model/pipe';
+import { bandOf, pathOf, reachOf, scaleAbove, timesFor } from '../src/ui/model/plot';
 import { sourceOf } from '../src/ui/model/source';
 import { rangesAt, rangeTick, slowState, slowTick } from '../src/ui/model/slow';
 import { heightOf, linesOf, rangeBand, stringFrame } from '../src/ui/model/string';
-import { CORNERS, HARDEST, instrument, type Json, pipe, range, stateOf, string } from './helpers';
+import { blown, CORNERS, HARDEST, instrument, type Json, pipe, range, stateOf, string } from './helpers';
 
 // 弦と管の図の形（UI-03〜06。設計書 5.7）。線と粒の場所を、状態から別に求めた値と比べる。
 
@@ -24,6 +24,9 @@ describe('倍率（UI-03、5.7）', () => {
   it('1・1.5・2・3・4・5・6・8 × 10ⁿ の中で、上限以下のいちばん大きいもの。1 より小さくはしない', () => {
     expect([1, 1.49, 1.5, 7.99, 8, 9.99, 10, 14.9, 15, 99, 100, 599.9, 600, 992, 1500].map(timesFor)).toEqual([1, 1, 1.5, 6, 8, 8, 10, 10, 15, 80, 100, 500, 600, 800, 1500]);
     expect([0, 0.3, -1, Number.NaN, Infinity].map(timesFor)).toEqual([1, 1, 1, 1, 1]);
+  });
+  it('吹く管の目盛りは、同じ並びの数で、下限以上のいちばん小さいもの（7.8）', () => {
+    expect([100, 100.1, 127.5, 150, 151, 205.8, 467.3, 540.8, 800, 801, 0.04, 0.041].map((least) => Number(scaleAbove(least).toPrecision(12)))).toEqual([100, 150, 150, 150, 200, 300, 500, 600, 800, 1000, 0.04, 0.05]);
   });
   it('弦は、窓と長さから決める。どの時刻の線も、段からはみ出さず、1 つ上の倍率では、はみ出す', () => {
     for (const { run } of [STRING, BEATS, make(string({ length: 1.5, tension: 20, decay: null, pluck: { at: 5, height: 3 } })), make(string({ length: 0.2, pluck: { at: 50, height: 3 } }))]) {
@@ -259,5 +262,51 @@ describe('音圧の色と曲線（UI-03・04）', () => {
     expect(band).toHaveLength(2 * moved.high.length);
     expect(band[50]![1]).toBeCloseTo(200 - moved.high[50]!, 0);
     expect(band.at(-51)![1]).toBeCloseTo(200 - moved.low[50]!, 0);
+  });
+});
+
+describe('吹く管の、色と目盛りと粒（UI-03・UI-04、設計書 7.8）', () => {
+  const CASES: readonly (readonly [string, Json, number])[] = [
+    ['標準の開管 100 Pa', blown(100), 300], ['開管 500 Pa', blown(500), 600], ['標準の閉管 100 Pa', blown(100, { left: 'closed' }), 150], ['閉管 500 Pa', blown(500, { left: 'closed' }), 500],
+  ];
+  /** 吹き始めから、吹き終わりの後まで。続いている所と、吹き終わりの前後は細かく */
+  const ticksOf = ({ blowEnd, end, roundTrip }: Run): number[] => [...range(0, 60, Math.floor(end / 60)), ...range(blowEnd! - roundTrip, 60, Math.ceil((2 * roundTrip) / 60)), end].filter((tick) => tick <= end);
+  it.each(CASES)('%s: 基準は、続いている波の音圧を切り上げたもの。どの時刻のどの線も、曲線の幅に入り、幅の半分より大きく振れる', (_, json, base) => {
+    const source = make(json);
+    const { run } = source;
+    expect(basePressureOf(run, pipeOf(source))).toBe(base);
+    const reach = pressureReach(run, pipeOf(source));
+    expect(reach).toBe(base); // 閉じた端でも、重なった後の大きさなので、2 倍にしない
+    let top = 0;
+    for (const tick of ticksOf(run)) {
+      const { forward, backward, total } = pressureOf(stateOf(run, tick), 0)!;
+      top = Math.max(top, ...[forward, backward, total].map(reachOf));
+    }
+    expect(top).toBeLessThanOrEqual(reach);
+    expect(top).toBeGreaterThan(reach / 2);
+  });
+  it.each(CASES)('%s: 粒の動きの頭は、長さの 10%% ほどまで。間隔が元の 3 割より狭くならず、順番も入れ替わらない', (_, json) => {
+    const source = make(json);
+    const { run } = source;
+    const times = grainTimesOf(run, pipeOf(source));
+    let widest = 0;
+    for (const tick of ticksOf(run)) {
+      const shape = shapeOf(stateOf(run, tick), 0);
+      widest = Math.max(widest, (reachOf(shape.total) * times) / run.bodies[0]!.length);
+      const grains = grainsOf(shape, times, false);
+      for (let row = 0; row < ROWS; row++) for (let i = row * COLUMNS; i < (row + 1) * COLUMNS - 1; i++) expect((grains[i + 1]! - grains[i]!) * COLUMNS).toBeGreaterThan(0.3);
+    }
+    expect(widest).toBeLessThan(0.107);
+    expect(widest).toBeGreaterThan(0.03); // 小さすぎて見えないことがない
+  });
+  it('鳴らない管の基準は、吹く強さ。色も曲線も、ほとんど出ない（UI-20）', () => {
+    const source = make(blown(40));
+    const { run } = source;
+    expect(steadyOf(run)!.sound).toBeNull();
+    expect([basePressureOf(run, pipeOf(source)), pressureReach(run, pipeOf(source))]).toEqual([40, 40]);
+    for (const tick of ticksOf(run)) {
+      const pressure = pressureOf(stateOf(run, tick), 0)!;
+      expect(reachOf(pressure.total)).toBeLessThan(4);
+    }
   });
 });

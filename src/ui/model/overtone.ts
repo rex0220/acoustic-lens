@@ -1,5 +1,5 @@
-// 倍音 1 つだけの形（UI-05、P15、docs/architecture.md 5.7）。
-import { harmonicShapeOf, harmonicsOf, type Run, type State, stateAt } from '../../engine';
+// 倍音 1 つだけの形（UI-05、P15、docs/architecture.md 5.7・7.8）。
+import { harmonicShapeOf, harmonicsOf, type Run, type State, stateAt, steadyOf } from '../../engine';
 import { isSilent } from '../../explain';
 import type { Overtone } from '../../share/look';
 import { reachOf, timesFor } from './plot';
@@ -8,7 +8,7 @@ import { reachOf, timesFor } from './plot';
 const PARTS = 16;
 const SHORT = 0.98;
 
-/** たたき終わり（弦では時刻 0）からの、その倍音のいちばん大きい変位（m）。弦が 2 本なら、大きいほう */
+/** たたき終わり（弦では時刻 0、吹く管では、続いている音の終わりの 1 周期前）からの、その倍音のいちばん大きい変位（m）。弦が 2 本なら、大きいほう */
 const heads = new WeakMap<Run, Map<Overtone, number>>();
 export function headOf(run: Run, n: Overtone): number {
   const kept = heads.get(run) ?? new Map<Overtone, number>();
@@ -16,10 +16,14 @@ export function headOf(run: Run, n: Overtone): number {
   const known = kept.get(n);
   if (known !== undefined) return known;
   let head = 0;
+  const steady = steadyOf(run);
+  const sound = steady?.sound;
   run.bodies.forEach(({ fundamental }, index) => {
-    const period = 1 / (n * fundamental * run.tickSeconds);
+    // 吹いた音の高さは、管の倍音から少しずれる。1 周期を、鳴っている高さで分けないと、頭を取りこぼす
+    const period = 1 / (n * (sound ? sound.pitch / sound.overtone : fundamental) * run.tickSeconds);
+    const from = steady === null ? run.tapEnd : Math.round(steady.tick - period);
     for (let part = 0; part < PARTS; part++) {
-      const result = stateAt(run, Math.min(run.tapEnd + Math.round((period * part) / PARTS), run.end));
+      const result = stateAt(run, Math.min(from + Math.round((period * part) / PARTS), run.end));
       const single = result.ok ? harmonicShapeOf(result.state, index, n) : null;
       if (single) head = Math.max(head, reachOf(single.shape));
     }

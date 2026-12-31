@@ -1,0 +1,11 @@
+{
+  "format": "acoustic-lens-instrument",
+  "version": 1,
+  "name": "開管を吹く",
+  "bodies": [
+    {
+      "type": "pipe", "length": 0.39, "left": "open", "temperature": 20, "radius": 10, "endCorrection": false,
+      "decay": 0.5, "damping": 0.1, "blow": { "pressure": 100, "duration": 2, "distance": 4, "thickness": 1, "offset": 0.1, "ratio": 5 }
+    }
+  ]
+}

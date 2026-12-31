@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
 import { VOLUME } from '../../audio/level';
-import { kindOf } from '../../engine';
 import { UNITS } from '../../share/look';
-import { limitOf, settingsOf } from '../../share/settings';
+import { chosenIn, limitOf, settingsOf } from '../../share/settings';
 import type { Text } from '../../text';
 import { decibels, moment } from '../../text/format';
 import { sliderText } from '../../text/settings';
@@ -65,7 +64,7 @@ export function ControlPanel({ stage, player, act, onRestart, text }: ControlPan
   const { state, isGoing, speed, unit, source } = player;
   const { volume, trouble } = stage;
   const { definition, run } = source;
-  const kind = kindOf(definition);
+  const { kind, how } = chosenIn(definition);
   const isAtStart = state.tick === 0;
   const isAtEnd = state.tick === run.end;
   const written = moment(state.seconds, text.time);
@@ -75,7 +74,7 @@ export function ControlPanel({ stage, player, act, onRestart, text }: ControlPan
     <section aria-label={t.title} className="controls flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-line bg-panel px-2.5 py-1.5">
       <div className="flex flex-wrap gap-1.5">
         <Button tone="run" note={t.beginNote} onClick={() => act((p) => p.begin())}>
-          {t.begin[definition.bodies[0].type]}
+          {t.begin[how === null ? 'string' : how === 'blow' ? 'blown' : 'pipe']}
         </Button>
         {/* 字が替わっても、隣がずれない幅 */}
         <Button className="min-w-24" disabled={!isGoing && isAtEnd} note={isGoing ? undefined : isAtEnd ? t.atEnd : t.resumeNote} onClick={() => act((p) => (isGoing ? p.pause() : p.resume()))}>
@@ -144,7 +143,10 @@ export function ControlPanel({ stage, player, act, onRestart, text }: ControlPan
         </div>
         <div className={LABEL}>
           <span aria-hidden="true">{t.jump}</span>
-          <Actions label={t.jump} actions={JUMPS.map((key) => ({ key, label: t.jumps[key][0]!, name: t.jumps[key][1]! }))} onPress={(key) => act((p) => p.jump(key))} />
+          <Actions label={t.jump} actions={JUMPS.map((key) => {
+            const [label, name] = t.jumps[key === 'trip' && how === 'blow' ? 'blown' : key];
+            return { key, label: label!, name: name! };
+          })} onPress={(key) => act((p) => p.jump(key))} />
         </div>
         <label className={`${LABEL} flex-auto`}>
           {t.moment}

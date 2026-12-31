@@ -1,5 +1,5 @@
 // 組み替えと、「前」の決め方（UI-12・UI-14、docs/architecture.md 5.11）。時刻と音のことは、player.ts が決める。
-import { applied, BASES, type ChosenKind, isSameInstrument, type SettingKey, type Settings, turned } from '../../share/settings';
+import { applied, BASES, type Choice, isSameInstrument, kindAfter, type SettingKey, type Settings, turned } from '../../share/settings';
 import { type Source, sourceOf } from './source';
 
 export const SIDES = ['before', 'after'] as const;
@@ -23,7 +23,7 @@ export const otherIn = ({ before, after, side }: Pair): Source | null => (side =
 
 /**
  * 見ているものを `next` に替えた後の 2 つ（「前」の決め方の表の 3〜6）。替える前と同じ値なら、渡した組をそのまま返す。
- * `key` は、替えた値の名前。種類の変更と、標準に戻すときは `null`
+ * `key` は、替えた値の名前。種類と鳴らし方の変更と、標準に戻すときは `null`
  */
 export function rebuilt(pair: Pair, next: Source, key: SettingKey | null): Pair {
   const viewed = viewedIn(pair);
@@ -34,5 +34,5 @@ export function rebuilt(pair: Pair, next: Source, key: SettingKey | null): Pair 
 
 /** 値を替えたもの。もとにした定義の名前は、変えない */
 export const adjusted = ({ definition, base }: Source, changes: Settings): Source => sourceOf(applied(definition, changes), base);
-/** 種類を替えたもの */
-export const turnedInto = ({ definition }: Source, kind: ChosenKind): Source => sourceOf(turned(definition, kind), BASES[kind]);
+/** 種類か、鳴らし方を替えたもの */
+export const turnedInto = ({ definition }: Source, choice: Choice): Source => sourceOf(turned(definition, choice), BASES[kindAfter(definition, choice)]);

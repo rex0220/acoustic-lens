@@ -4,7 +4,7 @@ import { arrivalsOf, energyOf, harmonicsOf, type InstrumentDefinition, nextMark,
 import { explain, type Scene } from '../src/explain';
 import { type Language, tellStory, TEXTS } from '../src/text';
 import { createPlayer, type Player, type Speed } from '../src/ui/model/player';
-import { instrument, type Json, peakOf, pipe, range, runOf, stateOf, string } from './helpers';
+import { blown, instrument, type Json, peakOf, pipe, range, runOf, stateOf, string } from './helpers';
 
 const pluck = (at: number): Json => ({ pluck: { at, height: 3 } });
 const beats = (tension = 81.753, at = 50): readonly Json[] => [string({ length: 0.325, ...pluck(at) }), string({ length: 0.325, tension, ...pluck(at) })];
@@ -25,6 +25,7 @@ describe('すべての場面の文（UI-10）', () => {
     ['標準の弦', [string()]], ['端の近くで弾いた弦', [string(pluck(5))]], ['減らない弦', [string({ decay: null, ...pluck(49.99) })]],
     ['うなり', beats()], ['同じ高さの 2 本', beats(80.65, 23)], ['ほぼ同じ高さの 2 本', beats(80.667, 23)], ['もっと近い 2 本', beats(80.6501)], ['離れた 2 本', beats(20, 23)], ['弾く位置の違う 2 本', [string(), string(pluck(50))]],
     ['開管', [pipe()]], ['閉管', [pipe({ left: 'closed' })]], ['補正を入れた、早く減る長い管', [pipe({ length: 1.5, decay: 0.2, endCorrection: true })]], ['減らない短い閉管', [pipe({ length: 0.2, left: 'closed', decay: null })]],
+    ['吹く開管', [blown()]], ['補正を入れて強く吹く閉管', [blown(500, { left: 'closed', endCorrection: true })]],
   ];
   it.each(books)('%s で、どの場面でも、両方の言語の題と、1 つか 2 つの段落が出る', (_, bodies) => {
     const { run, tell, eighth, tickAt } = book(...bodies);
@@ -238,6 +239,23 @@ describe('文の中の数と、計算の値（UI-10）', () => {
     expect(steady.text(steady.run.end)).toMatch(/減らない設定で.*10\.00 秒で.*\n1〜12 倍音が、どれも残っています。$/);
   });
 
+  it('吹く管の鳴り始めは、吹く強さと長さ、管の計算の理想。強さは、書いたとおりの数で、丸めない（要件 8.3、設計書 7.9）', () => {
+    const at = (pressure: number, changes: Json = {}, language: Language = 'ja') => book(blown(pressure, changes)).tell(0, language);
+    const { title, paragraphs } = at(100);
+    expect(title).toBe('管の右の端を、吹き始める所です');
+    expect(paragraphs[0]).toContain('100 Pa');
+    expect(paragraphs[0]).toContain('2 秒');
+    expect(paragraphs[1]).toMatch(/「Step ▶」.*「▶ 吹く」/);
+    expect(at(512.3456, { left: 'closed' }).paragraphs[0]).toContain('512.3456 Pa');
+    expect(at(1200, {}, 'en').paragraphs.join(' ')).toMatch(/1200 Pa.*2 s.*“▶ Blow”/);
+    // 補正を入れると、理想の文だけが替わる
+    const [plain, corrected] = [at(100).paragraphs[0]!, at(100, { endCorrection: true }).paragraphs[0]!];
+    const tapped = [{}, { endCorrection: true }].map((changes) => book(pipe(changes)).tell(0).paragraphs[0]!);
+    expect(plain).not.toBe(corrected);
+    const tail = (one: string, other: string): string => [...one].reverse().join('').slice(0, [...one].reverse().findIndex((letter, i) => letter !== [...other].reverse()[i]));
+    expect([plain, corrected].map((text, i) => tail(text, tapped[i]!).length > 20)).toEqual([true, true]);
+  });
+
   it('遅い速さでは、何往復めかと、端での返り方。文は、往復の節目を越えたときだけ変わる', () => {
     for (const [body, ends] of [[string(), '両端は固定'], [pipe(), '両端が開いている'], [pipe({ left: 'closed' }), '閉じた左の端では、同じ正負']] as const) {
       const { run, tell } = book(body);
@@ -308,9 +326,9 @@ describe('いつ見ても同じ文（UI-10）', () => {
 });
 
 it('場面の種類は、すべて、どれかのテストで文にしている', () => {
-  const kinds: Record<Scene['kind'], true> = { playing: true, slow: true, end: true, pulled: true, tap: true, tenth: true, counting: true, counted: true, triangle: true, front: true, bounced: true, travelling: true, turning: true, tapping: true };
+  const kinds: Record<Scene['kind'], true> = { playing: true, slow: true, end: true, pulled: true, tap: true, blow: true, unwritten: true, tenth: true, counting: true, counted: true, triangle: true, front: true, bounced: true, travelling: true, turning: true, tapping: true };
   const seen = new Set<string>();
-  for (const bodies of [[string()], [pipe({ left: 'closed' })], [pipe({ decay: null, endCorrection: true, length: 0.2, radius: 20 })]]) {
+  for (const bodies of [[string()], [pipe({ left: 'closed' })], [pipe({ decay: null, endCorrection: true, length: 0.2, radius: 20 })], [blown()]]) {
     const { tell, run, eighth } = book(...bodies);
     for (const tick of [0, 5, ...range(1, 24).map((k) => k * eighth), 133, run.end]) for (const [unit, speed] of [['eighth', null], ['tenth', null], ['eighth', 1], ['eighth', 200]] as const) seen.add(tell(tick, 'ja', unit, speed).scene);
   }

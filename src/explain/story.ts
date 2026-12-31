@@ -51,6 +51,10 @@ export type Scene =
   | { readonly kind: 'pulled'; readonly plucks: readonly { readonly at: number; readonly height: number }[] }
   /** 管の鳴り始め。たたく波の頭（Pa）と、長さ（秒） */
   | { readonly kind: 'tap'; readonly pressure: number; readonly duration: number; readonly hasCorrection: boolean }
+  /** 吹く管の、吹き始める前。吹く強さ（Pa）と、吹いている長さ（秒） */
+  | { readonly kind: 'blow'; readonly pressure: number; readonly duration: number; readonly hasCorrection: boolean }
+  /** 吹く管の、まだ文を書いていない場面。設計書 7.12 の 4 で、無くす */
+  | { readonly kind: 'unwritten' }
   | {
       readonly kind: 'tenth';
       readonly time: number;

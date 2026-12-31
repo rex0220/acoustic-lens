@@ -2,7 +2,7 @@
 // React と DOM は使わない。時計と音は、外から受け取る。
 import { nextMark, previousMark, type State, stateAt, type StepUnit, tickAt } from '../../engine';
 import { FIRST_UNIT } from '../../share/look';
-import { type ChosenKind, type SettingKey, standardOf, type Values } from '../../share/settings';
+import { type Choice, type SettingKey, standardOf, type Values } from '../../share/settings';
 import { adjusted, openPair, type Pair, rebuilt, type Side, turnedInto, viewedIn } from './rebuild';
 import type { Source } from './source';
 
@@ -30,7 +30,7 @@ export interface PlayerOptions {
 
 /** `still` は止まっている、`move` は動いている、`step` は `Step` の途中を見せている */
 export type Motion = 'still' | 'move' | 'step';
-/** 移る先: 鳴り始め、1 往復め、鳴り終わり（STP-08） */
+/** 移る先: 鳴り始め、1 往復め（吹く管では、吹き終わり。P50）、鳴り終わり（STP-08） */
 export const JUMPS = ['start', 'trip', 'end'] as const;
 export type Jump = (typeof JUMPS)[number];
 
@@ -62,7 +62,7 @@ export interface Player {
   /** 最後に移ろうとした時刻か定義を、計算できなかったか（ENG-07） */
   readonly hasFailed: boolean;
 
-  /** 「弾く」「たたく」。いつも時刻 0 から（STP-06） */
+  /** 「弾く」「たたく」「吹く」。いつも時刻 0 から（STP-06） */
   begin(): void;
   pause(): void;
   /** いまの時刻から動かす。鳴り終わりでは、何もしない */
@@ -85,7 +85,8 @@ export interface Player {
   set<Key extends SettingKey>(key: Key, value: Values[Key]): void;
   /** 値を 1 つ、標準に戻す */
   restore(key: SettingKey): void;
-  turnInto(kind: ChosenKind): void;
+  /** 種類か、鳴らし方を替える */
+  turnInto(choice: Choice): void;
   setCalm(isCalm: boolean): void;
   /** 音を出せなくなった。最後に聴こえていた所（秒）から、音なしのまま、ふつうの時計で動かす（AUD-06） */
   silence(seconds: number): void;
@@ -242,8 +243,8 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
     },
     jump(to) {
       conclude();
-      const { roundTrip, end } = source.run;
-      stay({ start: 0, trip: roundTrip, end }[to]);
+      const { roundTrip, blowEnd, end } = source.run;
+      stay({ start: 0, trip: blowEnd ?? roundTrip, end }[to]);
     },
     seek(tick) {
       conclude();
@@ -293,7 +294,7 @@ export function createPlayer(first: Source, { sounder, now, read = stateAt }: Pl
     },
     set: (key, value) => change((viewed) => adjusted(viewed, { [key]: value }), key),
     restore: (key) => change((viewed) => adjusted(viewed, { [key]: standardOf(viewed.definition)[key] }), null),
-    turnInto: (kind) => change((viewed) => turnedInto(viewed, kind), null),
+    turnInto: (choice) => change((viewed) => turnedInto(viewed, choice), null),
     setCalm(next) {
       isCalm = next;
       if (isCalm && move?.kind === 'step') rest();

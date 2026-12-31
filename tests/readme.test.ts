@@ -13,6 +13,7 @@ import type { Settings } from '../src/share/settings';
 import { LANGUAGES, type Language, TEXTS, tellStory } from '../src/text';
 import * as f from '../src/text/format';
 import { HELP_TEXTS } from '../src/text/help';
+import { leapOf } from '../src/ui/model/guide';
 import { adjusted } from '../src/ui/model/rebuild';
 import { type Source, sourceOf } from '../src/ui/model/source';
 import { stateOf } from './helpers';
@@ -126,7 +127,7 @@ describe('README に書いた数（HLP-04）', () => {
     const [open] = SAMPLES['open-pipe-1'].bodies as [PipeDefinition];
     const [near] = SAMPLES['pluck-end-1'].bodies as [StringDefinition];
     const [middle] = SAMPLES['pluck-middle-1'].bodies as [StringDefinition];
-    expect([FIGURES.length, EXPERIMENTS.length, middle.pluck.at, open.length]).toEqual([3, 4, 50, (SAMPLES['closed-pipe-1'].bodies as [PipeDefinition])[0].length]);
+    expect([FIGURES.length, EXPERIMENTS.length, middle.pluck.at, open.length]).toEqual([3, 7, 50, (SAMPLES['closed-pipe-1'].bodies as [PipeDefinition])[0].length]);
     // 写真 1: 1/8 を 2 つ進めた所。左の端で返ったばかり
     const { run, definition } = sample('string-1');
     const tick = nextMark(run, nextMark(run, 0, 'eighth'), 'eighth');
@@ -141,6 +142,10 @@ describe('README に書いた数（HLP-04）', () => {
     const beats = sample('beats-1');
     const gap = gapOf(first(beats), first(beats, 1));
     expect(gap.kind).toBe('beat');
+    // 吹く 3 つ。跳ぶ先と、無くなる倍音は、experiments.test.ts と同じ値から求める
+    const leaps = ([['blow-open-1', 'blow-open-strong-1'], ['blow-closed-1', 'blow-closed-strong-1']] as const).map(([soft, hard]) => leapOf(sample(soft).run, sample(hard).run));
+    expect(leaps).toEqual([{ overtone: 2, interval: 'octave', gone: [1, 3, 5], left: [2, 4, 6] }, { overtone: 3, interval: 'twelfth', gone: [1, 5], left: [3] }]);
+    expect((['blow-open-1', 'blow-open-strong-1', 'blow-closed-1', 'blow-closed-strong-1'] as const).map((id) => SAMPLES[id].bodies[0]!.blow.pressure)).toEqual([100, 500, 100, 500]);
     const hertz = f.hertz;
     const [c, e] = BOTH.map((language) => TEXTS[language].controls);
 
@@ -148,11 +153,13 @@ describe('README に書いた数（HLP-04）', () => {
       ja: [
         `弾いてから ${moment} ミリ秒後の画面`, `選んだ長さ（${Object.values(c!.units).join('、')}）`, '1/8 は、波が端から端まで進む時間の 8 分の 1', `\`${c!.speeds[200]}\` と \`${c!.speeds[1000]}\``, `${FIGURES.length} つの図`, `1x で動いている間のほかは、${FIGURES.length} つとも同じ時刻`, '倍音 1 つだけ', `${EXPERIMENTS.length} つの実験`,
         `${string.length} m・${hertz(first(sample('string-1')))} の弦の、左の端から ${string.pluck.at}% の所`, '2 つの波に分かれ、1 往復で', '1〜12 倍音が、どれも', '1 オクターブ低く', `差は ${shrunk} セントに`, `端の近く（${near.pluck.at}%）`, `${hertz(first(beats))} と ${hertz(first(beats, 1))} の 2 本の弦が、1 秒に ${f.fixed(gap.hertz, 0)} 回`,
+        '吹く強さを 100 Pa から 500 Pa に', 'ほぼ 1 オクターブ上の 2 倍音に', '1・3・5 倍音は無くなり、2・4・6 倍音が残る', '2 倍音には跳べず、ほぼ 1 オクターブと 5 度上の 3 倍音に',
         `開管の ${hertz(first(sample('open-pipe-1')))} と閉管の ${hertz(first(sample('closed-pipe-1')))}`, 'ほぼ 0', '同じ 1 つの計算', '左の端を 1 回たたいて', '1x の速さ', '直近の 1 周期', '1948', '0.6133', '2026 年', `${END_CORRECTION} に直した`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 以上（23 と 25 を除く）',
       ],
       en: [
-        `The standard string ${moment} ms after`, 'the two waves that make it', `(${Object.values(e!.units).slice(0, -1).join(', ').replace('Round', 'round')} or ${Object.values(e!.units).at(-1)})`, '1/8 is an eighth of the time', `\`${e!.speeds[200]}\` and \`${e!.speeds[1000]}\``, 'Compare three figures', `Except while it moves at 1x, all ${FIGURES.length} show the same moment`, 'Four experiments',
+        `The standard string ${moment} ms after`, 'the two waves that make it', `(${Object.values(e!.units).slice(0, -1).join(', ').replace('Round', 'round')} or ${Object.values(e!.units).at(-1)})`, '1/8 is an eighth of the time', `\`${e!.speeds[200]}\` and \`${e!.speeds[1000]}\``, 'Compare three figures', `Except while it moves at 1x, all ${FIGURES.length} show the same moment`, 'Seven experiments',
         `A ${string.length} m string at ${hertz(first(sample('string-1')))} is plucked ${string.pluck.at}% of the way from the left end`, 'splits into 2 waves', 'after one round trip', 'Harmonics 1–12 all', 'by one octave', 'on in both pipes', `shrinks to ${shrunk} cents`, `near the end (${near.pluck.at}%)`, `Two strings at ${hertz(first(beats))} and ${hertz(first(beats, 1))} get louder and quieter ${f.fixed(gap.hertz, 0)} times a second`,
+        'from 100 Pa to 500 Pa', 'about one octave up, to harmonic 2', 'Harmonics 1, 3 and 5 vanish, and 2, 4 and 6 stay', 'cannot jump to harmonic 2', 'about an octave and a fifth up, to harmonic 3',
         `the open pipe at ${hertz(first(sample('open-pipe-1')))} with the closed pipe at ${hertz(first(sample('closed-pipe-1')))}`, 'where the odd ones remain and the even ones have no bar and are marked about 0', 'one and the same calculation', 'its left end 1 time', 'moves at 1x', '1948', '0.6133', 'preprint of 2026', `corrected to ${END_CORRECTION}`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 or later, except 23 and 25',
       ],
     };

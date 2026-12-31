@@ -1,4 +1,4 @@
-import { type PipeDefinition, pressureOf, shapeOf } from '../../engine';
+import { type PipeDefinition, pressureOf, type Run, shapeOf } from '../../engine';
 import { fixed } from '../../text/format';
 import { useShown } from '../hooks/use-player';
 import type { Size } from '../hooks/use-size';
@@ -10,18 +10,18 @@ import { drawnState, rangesAt } from '../model/slow';
 import { Chart, type FigureProps, fontFor, fitting, RANGE_FILL, WavePaths, widthOf } from './chart';
 import { OvertoneMarks, scaleOf, type Space } from './Overtone';
 
-const boundOf = (pipe: PipeDefinition): string => `${fixed(basePressureOf(pipe), 0)} Pa`;
+const boundOf = (run: Run, pipe: PipeDefinition): string => `${fixed(basePressureOf(run, pipe), 0)} Pa`;
 /** 管の図の枠。左と右の余白（ピクセル）と、断面の高さ */
-function frameOf(pipe: PipeDefinition, size: Size, isSmall: boolean) {
+function frameOf(run: Run, pipe: PipeDefinition, size: Size, isSmall: boolean) {
   const { width, height } = size;
   const left = isSmall ? 8 : 14;
   // 閉管の粒は、動きの頭（長さの 10%）だけ、右の端の外へ出る。音圧の目盛りの字も、ここに書く
-  const spare = Math.max((width - left) / 11 + 4, isSmall ? 0 : widthOf(`+${boundOf(pipe)}`, fontFor(size, 12.5)) + 8);
+  const spare = Math.max((width - left) / 11 + 4, isSmall ? 0 : widthOf(`+${boundOf(run, pipe)}`, fontFor(size, 12.5)) + 8);
   return { left, wide: width - left - spare, tall: isSmall ? height * 0.5 : Math.min(height * 0.36, 110) };
 }
 /** 倍音 1 つだけの形に使える所。断面の高さの 9 割まで */
 export function spaceInPipe({ definition, run }: Source, size: Size): Space {
-  const { wide, tall } = frameOf(definition.bodies[0] as PipeDefinition, size, false);
+  const { wide, tall } = frameOf(run, definition.bodies[0] as PipeDefinition, size, false);
   return { room: tall * 0.45, across: wide / run.bodies[0]!.length };
 }
 
@@ -39,8 +39,9 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
 
   const { height } = size;
   const font = fontFor(size, 12.5);
-  const bound = boundOf(pipe);
-  const { left, wide, tall } = frameOf(pipe, size, isSmall);
+  const base = basePressureOf(run, pipe);
+  const bound = boundOf(run, pipe);
+  const { left, wide, tall } = frameOf(run, pipe, size, isSmall);
   const start = shape.positions[0]!; // 補正を入れた開管では、左の端の外
   const stop = shape.positions.at(-1)!;
   const across = wide / (stop - start);
@@ -64,7 +65,7 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
 
   return (
     <Chart size={size} font={font} label={t.names[isClosed ? 'closed' : 'open']}>
-      {isMoving ? tintsOf(pressure, (cell) => Math.max(place(cell / cells), x(0) + push), basePressureOf(pipe), top, bottom).map(({ isHigh, shade, strength, path }) => (
+      {isMoving ? tintsOf(pressure, (cell) => Math.max(place(cell / cells), x(0) + push), base, top, bottom).map(({ isHigh, shade, strength, path }) => (
         <path key={isHigh ? shade : -shade} data-part={isHigh ? 'high' : 'low'} d={path} fill={`var(--color-${isHigh ? 'high' : 'low'})`} opacity={strength * 0.85} />
       )) : null}
       <path data-part="wall" d={`M${x(0)} ${top}H${x(pipe.length)}M${x(0)} ${bottom}H${x(pipe.length)}`} stroke="var(--color-metal)" strokeWidth={4} />
@@ -84,10 +85,10 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
               {t.openEnd}
             </text>
           )}
-          <path d={`M${x(start)} ${y(basePressureOf(pipe))}H${x(stop)}M${x(start)} ${y(-basePressureOf(pipe))}H${x(stop)}`} stroke="var(--color-raised)" />
+          <path d={`M${x(start)} ${y(base)}H${x(stop)}M${x(start)} ${y(-base)}H${x(stop)}`} stroke="var(--color-raised)" />
           <path d={`M${x(start)} ${middle}H${x(stop)}`} stroke="var(--color-line)" />
           {[`+${bound}`, `−${bound}`].map((label, i) => (
-            <text key={label} x={x(stop) + 5} y={y((i === 0 ? 1 : -1) * basePressureOf(pipe)) + font * 0.36}>
+            <text key={label} x={x(stop) + 5} y={y((i === 0 ? 1 : -1) * base) + font * 0.36}>
               {label}
             </text>
           ))}

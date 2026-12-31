@@ -32,6 +32,7 @@ function sceneOf(situation: Situation): Scene {
   const { tick } = state;
   const { roundTrip, tapEnd, end } = run;
   const isPipe = definition.bodies[0].type === 'pipe';
+  if (run.blowEnd !== null) return tick === 0 && speed === null ? begun(situation) : { kind: 'unwritten' };
   if (speed === 1) return playing(situation);
   if (speed !== null) return { kind: 'slow', trip: Math.floor(tick / roundTrip) + 1, tripTime: roundTrip * run.tickSeconds, speed };
   if (tick === end) return ended(situation);
@@ -70,8 +71,10 @@ function ended(situation: Situation): Scene {
 
 function begun({ definition: { bodies } }: Situation): Scene {
   const [body] = bodies;
-  if (body.type === 'pipe' && !body.tap) throw new Error('吹く管の解説は、まだありません'); // 画面からは、まだ選べない（設計書 7.12 の 2 で足す）
-  if (body.type === 'pipe') return { kind: 'tap', pressure: body.tap.pressure, duration: body.tap.duration / 1000, hasCorrection: body.endCorrection };
+  if (body.type === 'pipe') {
+    const hasCorrection = body.endCorrection;
+    return body.blow ? { kind: 'blow', pressure: body.blow.pressure, duration: body.blow.duration, hasCorrection } : { kind: 'tap', pressure: body.tap.pressure, duration: body.tap.duration / 1000, hasCorrection };
+  }
   const plucks = bodies.flatMap((each) => (each.type === 'string' ? [{ at: each.pluck.at, height: each.pluck.height / 1000 }] : []));
   const [one, other] = plucks;
   return { kind: 'pulled', plucks: other !== undefined && one!.at === other.at && one!.height === other.height ? [one!] : plucks };

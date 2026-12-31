@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { harmonicShapeOf, harmonicsOf } from '../src/engine';
+import { harmonicShapeOf, harmonicsOf, steadyOf } from '../src/engine';
 import { isSilent, SILENT } from '../src/explain';
 import { OVERTONES } from '../src/share/look';
 import { SAMPLES } from '../src/samples';
@@ -7,7 +7,7 @@ import { barPath, LEVELS, levelScale, placesFor, strideFor } from '../src/ui/mod
 import { headOf, overtoneStateOf, overtoneTimes, singleOf } from '../src/ui/model/overtone';
 import { sourceOf } from '../src/ui/model/source';
 import { reachOf } from '../src/ui/model/plot';
-import { HARDEST, instrument, type Json, pipe, range, stateOf, string } from './helpers';
+import { blown, HARDEST, instrument, type Json, pipe, range, stateOf, string } from './helpers';
 
 // 倍音 1 つだけの形（UI-05、P15。設計書 5.7）と、倍音の棒の形（UI-08。5.8）
 
@@ -61,6 +61,19 @@ describe('倍音 1 つだけの形の倍率（UI-05、P15）', () => {
       const top = Math.max(...heads);
       expect(headOf(run, n)).toBeLessThanOrEqual(top * 1.001);
       expect(headOf(run, n)).toBeGreaterThanOrEqual(top * 0.98);
+    }
+  });
+  it('吹く管では、続いている音の 1 周期から決める。続いている間のどの時刻の形も収まり、鳴っている倍音は、小さすぎない（7.8）', () => {
+    for (const [json, sounding] of [[blown(100), [1, 3]], [blown(500), [2, 4]], [blown(500, { left: 'closed' }), [3]]] as const) {
+      const run = runOf(json);
+      const { tick } = steadyOf(run)!;
+      for (const n of sounding) {
+        const head = headOf(run, n);
+        const tops = range(0, 200, Math.max(1, Math.round(run.roundTrip / n / 40))).map((back) => reachOf(harmonicShapeOf(stateOf(run, tick - back), 0, n)!.shape));
+        expect(Math.max(...tops) * 0.98).toBeLessThanOrEqual(head);
+        expect(Math.max(...tops)).toBeGreaterThan(head * 0.95);
+        expect(reachOf(harmonicShapeOf(stateOf(run, 200), 0, n)!.shape)).toBeLessThan(head / 10); // 吹き始めの、まだ小さい形からは決めない
+      }
     }
   });
   it('標準の弦では、5 倍音を、基音より 10 倍以上に大きく描く（P15 のわけ）', () => {

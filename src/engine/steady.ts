@@ -8,6 +8,8 @@ import { toDecibels } from './units';
 
 /** 続いている音の値。吹き始めから吹き終わりまで、ずっと同じものを使う（P52） */
 export interface Steady {
+  /** 測る所の終わりの刻み。息が弱まり始める直前 */
+  readonly tick: number;
   /** 測る所での、口の流れの大きさ（2 乗して平均したものの平方根。m/s） */
   readonly speed: number;
   /** その 0.2 秒前と比べて、大きくなっているか、続いているか、小さくなっているか（P58） */
@@ -111,6 +113,7 @@ function measure(voice: Voice): Steady {
   const trend = growth > CHANGED ? 'growing' : growth < 1 / CHANGED ? 'fading' : 'steady';
   const sounds = speed >= SILENT;
   return Object.freeze({
+    tick: end,
     speed,
     trend,
     sound: sounds ? soundOf(voice, { pitch, overtone }, end, width) : null,

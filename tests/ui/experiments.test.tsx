@@ -1,43 +1,15 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { type Experiment, EXPERIMENTS } from '../../src/samples';
 import { TEXTS } from '../../src/text';
-import { button, choose, hear, isPressed, orders, parts, pass, press, region, restart, restarts, settle, show, slide, slider, tick, wait } from './page';
-import { isBooked, rewind, setCalm } from './setup';
+import { button, choose, isPressed, parts, pass, press, region, restart, restarts, settle, show, slide, slider, tick } from './page';
+import { begin, group, guide, reopen, whole } from './restarting';
+import { setCalm } from './setup';
 
 // 実験を選んだ画面、「実験を初めから」、見どころ（UI-16〜18、TST-06。設計書 6.3・6.4）。並びは、本物のブラウザーで確かめる。
 
 const T = TEXTS.ja;
 const IDS = EXPERIMENTS.map(({ id }) => id);
-/**
- * 画面の全部。自動で付く ID は、描くたびに番号がずれるので除く。入力欄の値は、HTML に出ないので足す。
- * 属性は、名前の順に並べる。付け外しのたびに、書かれる順だけが替わるため
- */
-function whole(): string {
-  const written = (node: Node): string => {
-    if (!(node instanceof Element)) return node.textContent ?? '';
-    const attributes = [...node.attributes].map(({ name, value }) => `${name}="${value}"`).sort();
-    const value = node instanceof HTMLInputElement || node instanceof HTMLSelectElement ? `=${node.value}` : '';
-    return `\n<${node.localName} ${attributes.join(' ')}>${value}${[...node.childNodes].map(written).join('')}`;
-  };
-  return written(document.body).replace(/_r_[0-9a-z]+_/g, 'id');
-}
-/** 音の出口に届いた、鳴らす・止めるの注文 */
-const sounds = (): string[] => orders().filter((order) => order !== 'connect');
-const group = (name: string) => within(screen.getByRole('group', { name }));
-/** ページを開き直す */
-function reopen(address = '/'): void {
-  cleanup();
-  rewind();
-  history.replaceState(null, '', address);
-  show();
-}
-/** 解説の段落。見どころが出ていれば、その全文。無ければ `null` */
-const guide = (name = '解説', head = '見どころ: '): string | null => {
-  const first = region(name).querySelector('p')!.textContent.replaceAll('\u00a0', ' ');
-  return first.startsWith(head) ? first : null;
-};
-
 describe('何も書いていない URL（UI-17）', () => {
   it('開いた画面と、「標準の弦」を選んだ画面が、すべて同じ。ほかの実験から選び直しても同じ', () => {
     reopen();
@@ -51,95 +23,21 @@ describe('何も書いていない URL（UI-17）', () => {
     choose('string');
     expect(whole()).toBe(first);
   });
-  it.each(IDS)('%s を選ぶと、大きい図・波形の長さ・倍音・欄・1 区間が、表のとおり（要件 8.2）', (id) => {
+  it.each(IDS)('%s を選ぶと、大きい図・波形の長さ・倍音・欄・1 区間が、表のとおり（要件 8.2・8.3）', (id) => {
     show();
     for (const name of ['5', '倍音', '組み替え', '1 往復']) press(name); // 前の見え方は、残らない
     choose(id);
     const on = (name: string): string => group(name).getByRole('button', { pressed: true }).textContent;
     const seen = ['大きく見る図', '詳しい値', '1 区間'].map(on);
-    expect(seen).toEqual({ string: ['弦と管', '値', '1/8'], 'open-closed': ['弦と管', '前と後', '1/8'], pluck: ['倍音', '前と後', '1/8'], beats: ['波形', '値', '0.1 秒'] }[id]);
+    expect(seen).toEqual({ string: ['弦と管', '値', '1/8'], 'open-closed': ['弦と管', '前と後', '1/8'], pluck: ['倍音', '前と後', '1/8'], beats: ['波形', '値', '0.1 秒'], blow: ['波形', '前と後', '0.1 秒'], 'overblow-open': ['倍音', '前と後', '1/8'], 'overblow-closed': ['倍音', '前と後', '1/8'] }[id]);
     press('波形');
-    expect(on('波形の長さ')).toBe(id === 'beats' ? '1 秒' : '3 周期');
+    expect(on('波形の長さ')).toBe(id === 'beats' || id === 'blow' ? '1 秒' : '3 周期');
     press('弦と管');
     expect(on('重ねる倍音')).toBe('なし');
   });
 });
 
 describe('「実験を初めから」（UI-18）', () => {
-  /** 5.5 の表の場面。入り方と、鳴っているか */
-  const SCENES: Readonly<Record<string, () => void | Promise<void>>> = {
-    鳴り始め: () => {},
-    途中で止まっている: () => slide('時刻', 1234),
-    '`Step` の途中': () => (press('1 往復'), press('Step ▶'), pass(5)),
-    音の開始を待っている: () => press(begin()),
-    '1x で鳴っている': async () => (press(begin()), await hear(), pass(12)),
-    遅い速さで動いている: () => (press('1/200x'), press(begin()), pass(12)),
-    鳴り終わり: () => press('鳴り終わりへ移る'),
-    スライダーを押さえている: () => (fireEvent.pointerDown(slider('長さ')), slide('長さ', 0.5)),
-    '鳴っている間に、スライダーをキーで動かした': async () => (press(begin()), await hear(), pass(12), fireEvent.keyDown(slider('長さ')), slide('長さ', 0.5), pass(3)),
-  };
-  const begin = (): string => (screen.queryByRole('button', { name: '▶ 弾く' }) ? '▶ 弾く' : '▶ たたく');
-  /** 先にしておく、組み替えと見え方 */
-  const CHANGES: Readonly<Record<string, () => void>> = {
-    そのまま: () => {},
-    見え方だけ: () => ['0.1 秒', '弦と管', '3', '波形', '1 秒', '組み替え'].forEach(press),
-    '長さと減り方、書きかけ': () => {
-      press('組み替え');
-      press('減らない');
-      slide('長さ', 0.7);
-      settle();
-      fireEvent.change(screen.getByRole('textbox', { name: '長さ' }), { target: { value: '0.9' } });
-    },
-    '種類を 2 回替えて、「前の音」を見ている': () => {
-      press('組み替え');
-      press('閉管');
-      press('開管');
-      fireEvent.click(group('聴き比べる').getAllByRole('button')[0]!);
-      press('⏸ Pause');
-    },
-  };
-
-  /** 開いたばかりのページで、その実験を選んだ画面。同じものは、控えを使う */
-  const kept = new Map<string, string>();
-  function fresh(id: Experiment['id'], isSlowed: boolean): string {
-    const key = `${id} ${isSlowed}`;
-    if (!kept.has(key)) {
-      reopen();
-      if (isSlowed) press('1/200x');
-      choose(id);
-      settle();
-      kept.set(key, whole());
-    }
-    return kept.get(key)!;
-  }
-
-  for (const [scene, enter] of Object.entries(SCENES)) for (const [name, change] of Object.entries(CHANGES)) {
-    it(`${scene}・${name}: 実験を選び直した画面と、すべて同じ。音は、鳴っていれば 1 回だけ止め、始めない`, async () => {
-      for (const [index, id] of IDS.entries()) {
-        reopen();
-        choose(id);
-        change();
-        await enter();
-        const isSlowed = isPressed('1/200x');
-        const sent = sounds().length;
-        const wasPlaying = sounds().at(-1)?.startsWith('play') ?? false;
-        // 種類を替えると、実験の欄も替わる。やり直すのは、いま欄に出ている実験
-        const current = screen.getByRole<HTMLSelectElement>('combobox').value as Experiment['id'];
-        restart((index % 2) as 0 | 1);
-        await wait();
-        settle();
-        const again = whole();
-        expect(sounds().slice(sent).map((order) => order.split(' ')[0])).toEqual(wasPlaying ? ['stop'] : []);
-        expect([tick(), isBooked(), guide() === null]).toEqual([0, false, false]);
-        expect(isPressed(isSlowed ? '1/200x' : '1x')).toBe(true); // 速さは残る（P24）
-        choose(current);
-        settle();
-        expect(whole()).toBe(again);
-        expect(fresh(current, isSlowed)).toBe(again);
-      }
-    });
-  }
-
   it('速さ・音量・消音・言語は変えない', () => {
     reopen();
     choose('beats');
@@ -201,7 +99,8 @@ describe('見どころが出るとき（UI-16、6.3）', () => {
     press('◀ Step Back');
     expect(guide()).toBe(first);
     press('1/200x');
-    press(id === 'open-closed' ? '▶ たたく' : '▶ 弾く');
+    expect(begin()).toBe({ string: '▶ 弾く', 'open-closed': '▶ たたく', pluck: '▶ 弾く', beats: '▶ 弾く', blow: '▶ 吹く', 'overblow-open': '▶ 吹く', 'overblow-closed': '▶ 吹く' }[id]);
+    press(begin());
     expect(guide()).toBeNull();
     pass(3);
     press('Reset');

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { renderSound, type Run, SAMPLE_RATE } from '../src/engine';
+import { peakOf, renderSound, type Run, SAMPLE_RATE, steadyOf } from '../src/engine';
 import { SAMPLES } from '../src/samples';
 import { type Source, sourceOf } from '../src/ui/model/source';
 import { reachOf } from '../src/ui/model/plot';
 import { BIN, CHUNK, fillSecond, longWidth, periodAt, periodsAt, secondAt, secondPath, type Second, shortWidth, splitPath, widthFor } from '../src/ui/model/wave';
-import { CORNERS, HARDEST, instrument, type Json, pipe, range, string } from './helpers';
+import { blown, CORNERS, HARDEST, instrument, type Json, pipe, range, string } from './helpers';
 
 // 波形（UI-07。設計書 5.8）。描く値を、鳴り始めから続けて作った音と比べる。
 
@@ -134,6 +134,46 @@ describe('縦の幅（UI-07、5.8）', () => {
       const head = reachOf(renderSound(run, 0, Math.min(SAMPLE_RATE, Math.ceil(endOf(run) * SAMPLE_RATE))));
       expect(width).toBeGreaterThan(head);
       expect(width).toBeLessThanOrEqual(head * 1.06 * 1.07 * 2.5001);
+    }
+  });
+});
+
+describe('吹く管の縦の幅（UI-07、P53、設計書 7.8）', () => {
+  const headAt = (run: Run, seconds: number): number => reachOf(periodsAt(run, seconds).values);
+  const blowEndOf = ({ blowEnd, tickSeconds }: Run): number => blowEnd! * tickSeconds;
+  it.each<[string, Json]>([['開管 100 Pa', blown(100)], ['開管 500 Pa', blown(500)], ['閉管 100 Pa', blown(100, { left: 'closed' })], ['減らない開管', blown(100, { decay: null })]])('%s: 吹いている間は、1 秒の幅と同じで動かさない。吹き終わりの後は、減り方に合わせて狭くなり、いつも収まる', (_, json) => {
+    const source = make(json);
+    const { run } = source;
+    const [blowEnd, end] = [blowEndOf(run), endOf(run)];
+    const before = range(0, 40).map((i) => (blowEnd * i) / 40);
+    const after = range(0, 41).map((i) => blowEnd + ((end - blowEnd) * i) / 40);
+    const width = longWidth(run);
+    for (const seconds of before) expect(shortWidth(source, seconds)).toBe(width);
+    // 初めは平らで、育つと、幅の 4 割より大きくなる
+    expect(headAt(run, 0)).toBeLessThan(width / 100);
+    expect(headAt(run, 1.8)).toBeGreaterThan(width * 0.35);
+    const widths = after.map((seconds) => shortWidth(source, seconds));
+    widths.forEach((each, i) => {
+      expect(each).toBeGreaterThan(headAt(run, after[i]!));
+      expect(each).toBeLessThanOrEqual(i === 0 ? width : widths[i - 1]!);
+    });
+    if ((json as { decay: unknown }).decay === null) expect(new Set(widths).size).toBe(1);
+    else expect(widths.at(-1)!).toBeLessThan(width / 100);
+    // 着いた道によらない
+    const again = make(json);
+    expect([...before, ...after].reverse().map((seconds) => shortWidth(again, seconds)).reverse()).toEqual([...before.map(() => width), ...widths]);
+  });
+  it('頭が 0.01 Pa に届かないものは、0.01 Pa で決めた幅のまま。鳴らない管のかすかな音は、大きくは描かない', () => {
+    for (const json of [blown(40), blown(57, { radius: 20 }), blown(400, { length: 1.5 })]) {
+      const source = make(json);
+      const { run } = source;
+      expect(steadyOf(run)!.sound).toBeNull();
+      expect(peakOf(run)).toBeLessThan(0.01);
+      expect(longWidth(run)).toBe(widthFor(0.01));
+      for (const seconds of [0, 0.02, 1, 1.99, 2.01, endOf(run)]) {
+        expect(shortWidth(source, seconds)).toBe(widthFor(0.01));
+        expect(headAt(run, seconds)).toBeLessThan(widthFor(0.01) / 4);
+      }
     }
   });
 });

@@ -21,10 +21,11 @@ export function ChangesPanel({ player, act, text }: ChangesPanelProps) {
   const wordsFor = (change: Difference): readonly [name: string, value?: string, standard?: string] => {
     if (change === 'pair') return [t.pair];
     if (change === 'left') return [s.left, s.ends.closed, s.ends.open];
+    if (change === 'how') return [s.how, s.hows.blow, s.hows.tap];
     return [settingName(change, kind, text), settingText(change, own, text), settingText(change, standard, text)];
   };
   const restore = (change: Exclude<Difference, 'pair'>): void => {
-    act((p) => (change === 'left' ? p.turnInto('open') : p.restore(change)));
+    act((p) => (change === 'left' ? p.turnInto('open') : change === 'how' ? p.turnInto('tap') : p.restore(change)));
     row.current?.focus(); // 押したボタンは消えるので、行にフォーカスを残す
   };
   return (

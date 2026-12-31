@@ -81,7 +81,7 @@ export function createStage(first: Source, { onChange, devices = BROWSER }: Stag
   };
 }
 
-const loudnessOf = ({ definition, run }: Source): Loudness => ({ type: definition.bodies[0].type, peak: peakFor(run) });
+const loudnessOf = ({ definition, run }: Source): Loudness => ({ type: definition.bodies[0].type, isBlown: run.blowEnd !== null, peak: peakFor(run) });
 /** 「前」と「後」が同じ種類なら、2 つに同じ倍率を使う。大きさの差も、聴き比べられるように（P9） */
 function gainFor(pair: Pair): number {
   const other = otherIn(pair);

@@ -1,6 +1,7 @@
 // 吹く管の、続いている音の値と、鳴らないとき（PHY-10・PHY-14〜16、設計書 7.5、AD-29、P56〜P58）。
 import { describe, expect, it } from 'vitest';
 import { arrivalsOf, breathOf, breathRangeOf, harmonicsOf, peakOf as headOf, rangeOf, renderSound, type Run, soundingOf, steadyOf } from '../src/engine';
+import { BREATH_FADE } from '../src/engine/constants';
 import { partOf } from '../src/engine/parts';
 import { voicesIn } from '../src/engine/run';
 import { heardAt } from '../src/engine/sound';
@@ -95,6 +96,20 @@ describe('続いている音（PHY-14・PHY-15）', () => {
 
   it('管の中の音圧の頭は、続いている 1 周期の、どの場所の音圧も超えない（付録 F.4: 100 Pa で約 210 Pa、500 Pa で約 540 Pa）', () => {
     expect([100, 500].map((pressure) => Math.round(steadyIn(blown(pressure)).pressure / 10) * 10)).toEqual([210, 540]);
+  });
+
+  it('測る所の終わりは、息が弱まり始める直前。続いている音の大きさは、その前後で変わらず、その後に弱まる', () => {
+    for (const json of [blown(), blown(500, CLOSED), blown(300, { length: 1.1 })]) {
+      const run = runOf(json);
+      const { tick } = steadyOf(run)!;
+      expect(Number.isInteger(tick)).toBe(true);
+      expect(Math.abs((run.blowEnd! - tick) * run.tickSeconds - BREATH_FADE)).toBeLessThan(1.001 * run.tickSeconds);
+      // 息が足す音圧の頭。測る所の終わりまでは変わらず、吹き終わりの直前には、ほとんど無い
+      const pushOver = (from: number, count: number): number => Math.max(...range(from, count).map((at) => Math.abs(breathOf(stateOf(run, at))!.added)));
+      const trip = Math.round(run.roundTrip);
+      expect(pushOver(tick - trip, trip) / pushOver(tick - 9 * trip, trip)).toBeCloseTo(1, 2);
+      expect(pushOver(run.blowEnd! - 5, 5) / pushOver(tick - trip, trip)).toBeLessThan(0.05);
+    }
   });
 
   it('何度呼んでも同じもので、書き換えられない。弦とたたく管では null（ENG-08）', () => {

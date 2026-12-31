@@ -57,6 +57,16 @@ describe('「前」の決め方の表', () => {
     expect([adjusted(beats, { length: 0.5 }).base, turnedInto(beats, 'string').base, turnedInto(beats, 'closed').base, adjusted(sample('pluck-middle-1'), { at: 10 }).base]).toEqual(['beats-1', 'string-1', 'closed-pipe-1', 'pluck-middle-1']);
   });
 
+  it('鳴らし方を替えると、もとにした定義の名前も替わる。左の端だけを替えたら、吹いたまま（設計書 7.6）', () => {
+    const [open, strong] = [sample('open-pipe-1'), sample('blow-open-strong-1')];
+    expect([turnedInto(open, 'blow').base, turnedInto(turnedInto(open, 'blow'), 'closed').base, turnedInto(strong, 'closed').base, turnedInto(strong, 'tap').base, turnedInto(strong, 'string').base]).toEqual(['blow-open-1', 'blow-closed-1', 'blow-closed-1', 'open-pipe-1', 'string-1']);
+    expect(settingsOf(turnedInto(strong, 'closed').definition).blow).toBe(500);
+    // 押す前と同じなら、何も変えない。続けての変更にもしない
+    const pair = openPair(strong, null);
+    for (const choice of ['open', 'blow'] as const) expect(rebuilt(pair, turnedInto(viewedIn(pair), choice), null)).toBe(pair);
+    const tapped = rebuilt(pair, turnedInto(strong, 'tap'), null);
+    expect([tapped.before!.base, tapped.after.base, tapped.last]).toEqual(['blow-open-strong-1', 'open-pipe-1', null]);
+  });
   it('長さ 5 までの、すべての順で、表のとおりになる（9,330 通り）', () => {
     const OPERATIONS: readonly (readonly [string, (pair: Pair) => Pair])[] = [
       ['長さ', (pair) => slide(pair, 0.6)],

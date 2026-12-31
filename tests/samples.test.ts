@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { createRun, type Instrument, parseInstrument, type Run } from '../src/engine';
 import { EXPERIMENTS, type SampleId, SAMPLES } from '../src/samples';
-import { instrument, pipe, string } from './helpers';
+import { blown, instrument, pipe, string } from './helpers';
 
 const IDS = Object.keys(SAMPLES) as SampleId[];
 function parsed(id: SampleId): Instrument {
@@ -14,7 +14,7 @@ function parsed(id: SampleId): Instrument {
 const runOfSample = (id: SampleId): Run => createRun(parsed(id));
 const half = { pluck: { at: 50, height: 3 }, length: 0.325 };
 
-describe('4 つの実験の定義（要件 8.1、設計書 3.8）', () => {
+describe('7 つの実験の定義（要件 8.1・8.3、設計書 3.8・7.6）', () => {
   it('どのファイルも一覧にあり、検査に通り、どれかの実験で使う', () => {
     const files = readdirSync(fileURLToPath(new URL('../src/samples', import.meta.url))).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5));
     expect([...IDS].sort()).toEqual(files.sort());
@@ -27,6 +27,9 @@ describe('4 つの実験の定義（要件 8.1、設計書 3.8）', () => {
       { id: 'open-closed', before: 'open-pipe-1', after: 'closed-pipe-1' },
       { id: 'pluck', before: 'pluck-end-1', after: 'pluck-middle-1' },
       { id: 'beats', before: null, after: 'beats-1' },
+      { id: 'blow', before: 'open-pipe-1', after: 'blow-open-1' },
+      { id: 'overblow-open', before: 'blow-open-1', after: 'blow-open-strong-1' },
+      { id: 'overblow-closed', before: 'blow-closed-1', after: 'blow-closed-strong-1' },
     ]);
   });
 
@@ -38,6 +41,10 @@ describe('4 つの実験の定義（要件 8.1、設計書 3.8）', () => {
       'pluck-end-1': ['端の近くで弾いた弦', string({ pluck: { at: 10, height: 3 } })],
       'pluck-middle-1': ['中央で弾いた弦', string({ pluck: { at: 50, height: 3 } })],
       'beats-1': ['うなり', string(half), string({ ...half, tension: 81.753 })],
+      'blow-open-1': ['開管を吹く', blown(100)],
+      'blow-open-strong-1': ['開管を強く吹く', blown(500)],
+      'blow-closed-1': ['閉管を吹く', blown(100, { left: 'closed' })],
+      'blow-closed-strong-1': ['閉管を強く吹く', blown(500, { left: 'closed' })],
     };
     for (const id of IDS) {
       const [name, ...bodies] = wanted[id];
@@ -50,6 +57,7 @@ describe('4 つの実験の定義（要件 8.1、設計書 3.8）', () => {
     const wanted: Record<SampleId, [number[], number]> = {
       'string-1': [[220], 216], 'pluck-end-1': [[220], 216], 'pluck-middle-1': [[220], 216],
       'open-pipe-1': [[440.04], 112], 'closed-pipe-1': [[220.02], 112], 'beats-1': [[440, 443], 112],
+      'blow-open-1': [[440.04], 80], 'blow-open-strong-1': [[440.04], 80], 'blow-closed-1': [[220.02], 80], 'blow-closed-strong-1': [[220.02], 80],
     };
     for (const id of IDS) {
       const [pitches, cells] = wanted[id];

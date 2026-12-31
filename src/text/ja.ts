@@ -1,9 +1,9 @@
 import type { Kind } from '../engine';
 import type { Beat, Gap, Returned, Weakness } from '../explain';
 import type { Experiment } from '../samples';
-import type { Lack } from '../share/experiments';
+import type { Lack, Leap } from '../share/experiments';
 import type { Figure, Span, Tab } from '../share/look';
-import type { NumberKey, SettingKey } from '../share/settings';
+import type { How, NumberKey, SettingKey } from '../share/settings';
 import type { ShareProblem } from '../share/url';
 
 // 画面の文（docs/architecture.md 5.2）。en.ts は、これと同じ形にする。
@@ -19,6 +19,9 @@ export const ja = {
     'open-closed': '開管と閉管',
     pluck: '弾く位置',
     beats: 'うなり',
+    blow: '吹き続ける',
+    'overblow-open': '強く吹く（開管）',
+    'overblow-closed': '強く吹く（閉管）',
   } satisfies Record<Experiment['id'], string>,
   /** 選んでいる実験を、初めからやり直す（UI-18） */
   restart: '実験を初めから',
@@ -30,6 +33,13 @@ export const ja = {
     pipes: '長さは同じなのに、左の端を閉じると 1 オクターブ低くなり、偶数倍音が無くなります。「♪ 前の音」が開管、「♪ 後の音」が閉管です。',
     pluck: (end: string, middle: string) => `真ん中を弾くと、偶数倍音が無くなり、柔らかい音になります。「♪ 前の音」が端の近く（${end}）、「♪ 後の音」が真ん中（${middle}）です。`,
     beats: (gap: string) => `高さが ${gap} Hz 違う 2 本の弦です。「▶ 弾く」で、1 秒に ${gap} 回、大きくなったり小さくなったりします。波形のくびれが、静かな所です。`,
+    blow: '「♪ 前の音」は、管をたたいた音で、すぐに消えます。「♪ 後の音」は、同じ管を吹いた音で、吹いている間は続きます。波が往復する間に失われる分を、息が足しているからです。',
+    /** 跳んだ先の高さと、その倍音の番号、無くなる倍音と残る倍音 */
+    overblowOpen: (interval: string, overtone: string, gone: string, left: string) => `管は同じなのに、強く吹くと、${interval}の音（${overtone} 倍音）に跳びます。${gone} 倍音は無くなり、${left} 倍音が残ります。`,
+    overblowClosed: (interval: string, overtone: string) => `左の端を閉じた管は、2 倍音には跳べません。強く吹くと、${interval}の音（${overtone} 倍音）に跳びます。`,
+    /** 「前」と「後」の、吹く強さ */
+    strengths: (before: string, after: string) => `「♪ 前の音」が ${before}、「♪ 後の音」が ${after} です。前の音は、小さく聴こえます。`,
+    intervals: { octave: 'ほぼ 1 オクターブ上', twelfth: 'ほぼ 1 オクターブと 5 度上' } satisfies Record<Leap['interval'], string>,
     /** いまの設定では足りないもの。渡すのは、いまの速さ */
     lacks: {
       unit: () => '1 区間は「1/8」にします。',
@@ -59,8 +69,8 @@ export const ja = {
   },
   controls: {
     title: '操作',
-    /** 鳴り始めから動かす。弦と管で呼び方が違う */
-    begin: { string: '▶ 弾く', pipe: '▶ たたく' },
+    /** 鳴り始めから動かす。弦、たたく管、吹く管で、呼び方が違う */
+    begin: { string: '▶ 弾く', pipe: '▶ たたく', blown: '▶ 吹く' },
     beginNote: '鳴り始めから動かします。速さが 1x なら、音が出ます。',
     pause: '⏸ Pause',
     resume: '▶ Resume',
@@ -81,13 +91,13 @@ export const ja = {
     soundOnly: '音は 1x だけ',
     jump: '移る',
     /** 左は、ボタンの字。右は、読み上げの名前 */
-    jumps: { start: ['鳴り始め', '鳴り始めへ移る'], trip: ['1 往復め', '1 往復めへ移る'], end: ['鳴り終わり', '鳴り終わりへ移る'] },
+    jumps: { start: ['鳴り始め', '鳴り始めへ移る'], trip: ['1 往復め', '1 往復めへ移る'], blown: ['吹き終わり', '吹き終わりへ移る'], end: ['鳴り終わり', '鳴り終わりへ移る'] },
     moment: '時刻',
     /** 押せないわけ */
     atStart: 'いま、鳴り始めにいます。',
     atEnd: 'いま、鳴り終わりにいます。',
   },
-  /** 音を出せないわけ（5.4・5.6）。どれも、「弾く」「たたく」を押すと、音もやり直す */
+  /** 音を出せないわけ（5.4・5.6）。どれも、「弾く」「たたく」「吹く」を押すと、音もやり直す */
   troubles: {
     unsupported: '音を出せません。このブラウザーか機械では、音の出口を作れませんでした。音なしで動かします。',
     blocked: '音を出せません。ブラウザーが、音を止めています。もう一度押すと、出ることがあります。音なしで動かします。',
@@ -169,7 +179,7 @@ export const ja = {
       trips: (time: string, trips: string) => `ここまでの ${time}で、波は ${trips} 往復しました。`,
     },
     start: {
-      titles: { string: '弦を、三角に引っぱった所です', strings: '2 本の弦を、三角に引っぱった所です', open: '管の左の端を、たたき始める所です', closed: '管の左の端を、たたき始める所です' },
+      titles: { string: '弦を、三角に引っぱった所です', strings: '2 本の弦を、三角に引っぱった所です', tap: '管の左の端を、たたき始める所です', blow: '管の右の端を、吹き始める所です' },
       pulled: (at: string, height: string) => `左の端から ${at} の所を、${height} 引っぱりました。`,
       bothPulled: (at: string, height: string) => `どちらも、左の端から ${at} の所を、${height} 引っぱりました。`,
       split: (half: string) => `この三角は、高さ ${half} の、行きの波と帰りの波の足し算です。放すと、行きの波は右へ、帰りの波は左へ進みます。`,
@@ -177,10 +187,13 @@ export const ja = {
         open: (pressure: string, time: string) => `左の開いた端から、頭が ${pressure} の圧力の波を、${time}かけて送り込みます。管の中には、まだ波がありません。`,
         closed: (pressure: string, time: string) => `左の閉じた端から、頭が ${pressure} の圧力の波を、${time}かけて送り込みます。管の中には、まだ波がありません。`,
       },
+      blow: (pressure: string, time: string) => `右の開いた端に、横から ${pressure} の強さの息を当て、${time}の間、吹き続けます。管の中には、まだ波がありません。`,
       idealPipe: '開いた端の外の空気は動かない、理想の管の計算です。',
       corrected: '理想の管に、開口端補正を入れた計算です。',
       guide: (step: string, begin: string) => `「${step}」で、波の進みを少しずつ追えます。「${begin}」で動き続け、速さが 1x なら、音が出ます。`,
     },
+    /** 吹く管の、まだ文を書いていない場面。設計書 7.12 の 4 で、無くす */
+    unwritten: { title: '吹いている音です', note: 'この場面の解説は、まだ書いていません。' },
     tenth: {
       title: (trips: string) => `${trips} 往復しました`,
       earlyTitle: 'まだ、1 往復していません',
@@ -288,12 +301,15 @@ export const ja = {
   },
   /** 組み替えられる値（5.11） */
   settings: {
-    names: { length: '長さ', tension: '張力', tension2: '2 本目の張力', at: '弾く位置', temperature: '気温', radius: '管の半径', correction: '開口端補正', decay: '減り方' } satisfies Record<SettingKey, string>,
+    names: { length: '長さ', tension: '張力', tension2: '2 本目の張力', at: '弾く位置', temperature: '気温', radius: '管の半径', correction: '開口端補正', decay: '減り方', blow: '吹く強さ' } satisfies Record<SettingKey, string>,
     /** 弦が 2 本のときの `tension` */
     firstTension: '1 本目の張力',
-    units: { length: 'm', tension: 'N', tension2: 'N', at: '%', temperature: '℃', radius: 'mm', decay: '秒' } satisfies Record<NumberKey, string>,
+    units: { length: 'm', tension: 'N', tension2: 'N', at: '%', temperature: '℃', radius: 'mm', decay: '秒', blow: 'Pa' } satisfies Record<NumberKey, string>,
     kind: '種類',
-    kinds: { string: '弦', strings: '弦 2 本', open: '開管', closed: '閉管' } satisfies Record<Kind, string>,
+    kinds: { string: '弦', strings: '弦 2 本', open: '開管', closed: '閉管', 'blown-open': '開管（吹く）', 'blown-closed': '閉管（吹く）' } satisfies Record<Kind, string>,
+    /** 管の鳴らし方 */
+    how: '鳴らし方',
+    hows: { tap: 'たたく', blow: '吹く' } satisfies Record<How, string>,
     left: '左の端',
     ends: { open: '開', closed: '閉' },
     corrections: { on: '有', off: '無' },

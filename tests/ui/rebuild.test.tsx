@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { gainOf } from '../../src/audio/level';
 import { harmonicsOf, peakOf, tickAt } from '../../src/engine';
 import { noteOf } from '../../src/explain';
-import { type SampleId, SAMPLES } from '../../src/samples';
+import { type Experiment, type SampleId, SAMPLES } from '../../src/samples';
 import type { Settings } from '../../src/share/settings';
 import { TEXTS } from '../../src/text';
 import { fixed, hertz, moment, signed } from '../../src/text/format';
@@ -211,7 +211,7 @@ describe('スライダー（UI-12）', () => {
 });
 
 describe('組み替えの欄（UI-12・UI-13）', () => {
-  const open = (id: 'string' | 'open-closed' | 'beats' = 'string'): void => {
+  const open = (id: Experiment['id'] = 'string'): void => {
     show();
     choose(id);
     press('組み替え');
@@ -226,6 +226,9 @@ describe('組み替えの欄（UI-12・UI-13）', () => {
     choose('open-closed');
     press('組み替え');
     expect(fields()).toEqual(['長さ 0.39 0.2〜1.5', '気温 20 −10〜40', '管の半径 10 5〜20', '減り方 0.5 0.2〜10']);
+    choose('overblow-closed');
+    press('組み替え');
+    expect(fields()).toEqual(['長さ 0.39 0.2〜1.5', '気温 20 −10〜40', '管の半径 10 5〜20', '減り方 0.5 0.2〜10', '吹く強さ 500 20〜1200']);
     expect(within(screen.getByRole('group', { name: '開口端補正' })).getByRole('button', { pressed: true }).textContent).toBe('無');
   });
   it('長い桁の数を貼り付けても、途中で切れない（1E-02）', () => {
@@ -313,6 +316,27 @@ describe('組み替えの欄（UI-12・UI-13）', () => {
     press('開'); // 操作の欄の「左の端」も、同じもの
     expect([changes(), kinds.getByRole('button', { pressed: true }).textContent]).toEqual([[], '開管']);
   });
+  it('吹く管: 左の端を替えても、吹いたままで、強さも残る。弦を選ぶと標準の弦、そこから管を選ぶと「たたく」（設計書 7.6）', () => {
+    open('overblow-open');
+    const kinds = within(screen.getByRole('group', { name: '種類' }));
+    const chosen = (): string => kinds.getByRole('button', { pressed: true }).textContent;
+    expect([changes(), chosen(), experiment()]).toEqual([['鳴らし方 吹く', '吹く強さ 500 Pa'], '開管', 'overblow-open']);
+    fireEvent.click(kinds.getByRole('button', { name: '閉管' }));
+    expect([changes(), chosen(), button('▶ 吹く').textContent]).toEqual([['左の端 閉', '鳴らし方 吹く', '吹く強さ 500 Pa'], '閉管', '▶ 吹く']);
+    fireEvent.click(kinds.getByRole('button', { name: '弦' }));
+    expect([changes(), experiment()]).toEqual([[], 'string']);
+    fireEvent.click(kinds.getByRole('button', { name: '開管' }));
+    expect([changes(), button('▶ たたく').textContent]).toEqual([[], '▶ たたく']);
+  });
+  it('吹く強さは、数で書いて決める。範囲の外は断る', () => {
+    open('overblow-open');
+    enter('吹く強さ', '20');
+    expect(changes()).toEqual(['鳴らし方 吹く', '吹く強さ 20 Pa']);
+    enter('吹く強さ', '1200.5');
+    expect(changes()).toEqual(['鳴らし方 吹く', '吹く強さ 20 Pa']);
+    enter('吹く強さ', '100');
+    expect(changes()).toEqual(['鳴らし方 吹く']);
+  });
   it('弦が 2 本なら、どの種類も選んでいない。「弦」を選ぶと、1 本目が残る', () => {
     open('beats');
     const kinds = within(screen.getByRole('group', { name: '種類' }));
@@ -360,6 +384,19 @@ describe('標準と違う値（UI-12）', () => {
     press('左の端を標準（開）に戻す');
     expect([changes(), experiment()]).toEqual([[], 'open-closed']);
   });
+  it.each([
+    [['鳴らし方を標準（たたく）に戻す'], [['左の端 閉']]],
+    [['左の端を標準（開）に戻す', '鳴らし方を標準（たたく）に戻す'], [['鳴らし方 吹く', '吹く強さ 500 Pa'], []]],
+    [['吹く強さを標準（100 Pa）に戻す', '左の端を標準（開）に戻す', '鳴らし方を標準（たたく）に戻す'], [['左の端 閉', '鳴らし方 吹く'], ['鳴らし方 吹く'], []]],
+  ])('500 Pa で吹く閉管から、%j の順に戻す', (names, wanted) => {
+    show();
+    choose('overblow-closed');
+    expect(changes()).toEqual(['左の端 閉', '鳴らし方 吹く', '吹く強さ 500 Pa']);
+    names.forEach((name, i) => {
+      press(name);
+      expect([changes(), document.activeElement]).toEqual([wanted[i], region('標準と違う値')]);
+    });
+  });
   it('見ている側について書く', () => {
     show();
     choose('open-closed');
@@ -396,7 +433,7 @@ describe('「前の音」「後の音」（UI-14、AUD-02）', () => {
     expect([isPressed('♪ 後の音'), meter('基音の周波数'), tick()]).toEqual([true, '220.0 Hz', 0]);
     const sent = sound.contexts.flatMap((context) => context.orders.flatMap((order) => (order.type === 'play' ? [order.order] : [])));
     const peaks = (['open-pipe-1', 'closed-pipe-1'] as const).map((id) => peakOf(sourceOf(SAMPLES[id]).run));
-    const wanted = gainOf({ type: 'pipe', peak: Math.max(...peaks) });
+    const wanted = gainOf({ type: 'pipe', isBlown: false, peak: Math.max(...peaks) });
     expect(sent.map(({ from, gain }) => [from, gain])).toEqual([[0, wanted], [0, wanted]]);
     expect(peaks[0]).not.toBe(peaks[1]);
   });

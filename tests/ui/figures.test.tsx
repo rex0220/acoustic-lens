@@ -403,7 +403,7 @@ describe('値の欄（UI-11）', () => {
     expect(valueOf('1 倍音（基音）')).toBe(`220.0 Hz${percent(harmonics[0]!)}%`);
     for (let n = 2; n <= 8; n++) expect(valueOf(`${n} 倍音`)).toBe(`${(n * 220).toLocaleString('en-US', { minimumFractionDigits: 1 })} Hz${percent(harmonics[n - 1]!)}%`);
     expect(valueOf('9 倍音から上')).toBe(`${percent(rest)}%`);
-    expect(valueOf('音の倍率（1 N あたり）')).toBe(significant(gainOf({ type: 'string', peak: peakOf(run) })));
+    expect(valueOf('音の倍率（1 N あたり）')).toBe(significant(gainOf({ type: 'string', isBlown: false, peak: peakOf(run) })));
     expect(within(region('詳しい値')).queryByText('通り抜ける流れ')).toBeNull();
   });
   it('まだ波が無い管では、割合の代わりに、そう書く。閉管には、通り抜ける流れが無い', () => {
@@ -415,7 +415,7 @@ describe('値の欄（UI-11）', () => {
     settle();
     expect(valueOf('1 倍音（基音）')).toMatch(/^220\.0 Hz[\d.]+%$/);
     expect(within(region('詳しい値')).queryByText('通り抜ける流れ')).toBeNull();
-    expect(valueOf('音の倍率（1 Pa あたり）')).toBe(significant(gainOf({ type: 'pipe', peak: Math.max(peakOf(CLOSED), peakOf(sourceOf(SAMPLES['open-pipe-1']).run)) })));
+    expect(valueOf('音の倍率（1 Pa あたり）')).toBe(significant(gainOf({ type: 'pipe', isBlown: false, peak: Math.max(peakOf(CLOSED), peakOf(sourceOf(SAMPLES['open-pipe-1']).run)) })));
   });
   it('開管では、通り抜ける流れの割合・距離・速さも出す', () => {
     const bodies = [pipe()];

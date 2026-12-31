@@ -1,11 +1,14 @@
-// 音の倍率と音量（AUD-01〜03、P9、設計書 5.4）。
+// 音の倍率と音量（AUD-01〜03、P9・P53、設計書 5.4・7.7）。
 import { describe, expect, it } from 'vitest';
 import { gainOf, type Loudness, VOLUME, volumeOf } from '../../src/audio/level';
-import { peakOf, renderSound } from '../../src/engine';
+import { peakOf, renderSound, steadyOf } from '../../src/engine';
 import { SAMPLES } from '../../src/samples';
-import { CORNERS, type Json, peakOf as topOf, runOf, string } from '../helpers';
+import { blown, CORNERS, type Json, peakOf as topOf, pipe, runOf, string } from '../helpers';
 
-const loudnessOf = (...bodies: Json[]): Loudness => ({ type: bodies[0]!['type'] as 'string' | 'pipe', peak: peakOf(runOf(...bodies)) });
+const loudnessOf = (...bodies: Json[]): Loudness => {
+  const run = runOf(...bodies);
+  return { type: bodies[0]!['type'] as 'string' | 'pipe', isBlown: run.blowEnd !== null, peak: peakOf(run) };
+};
 const bodiesOf = ({ bodies }: { bodies: unknown }): Json[] => bodies as Json[];
 /** 初めの 0.3 秒の頭 */
 const heardTop = (...bodies: Json[]): number => topOf(renderSound(runOf(...bodies), 0, 14_400));
@@ -38,7 +41,44 @@ describe('倍率（AUD-03）', () => {
   });
 
   it('音が無いときは、無限大にしない', () => {
-    expect(gainOf({ type: 'pipe', peak: 0 })).toBe(0);
+    expect(gainOf({ type: 'pipe', isBlown: false, peak: 0 })).toBe(0);
+  });
+});
+
+describe('吹く管の倍率（AUD-03、P53）', () => {
+  const decibels = (ratio: number): number => 20 * Math.log10(ratio);
+  /** いちばん小さい音でも、ほかの音と同じ大きさで聴こえるはずの、頭の下限（Pa） */
+  const FAINTEST = 0.01;
+  const ordinary = loudnessOf(blown());
+  it('ふつうに鳴る管は、たたく管と同じ決まり。1 つだけなら 0.5、「前」と「後」なら、2 つに同じ倍率', () => {
+    const strong = loudnessOf(blown(500));
+    const tapped = loudnessOf(pipe());
+    expect([ordinary, strong].map((each) => each.peak * gainOf(each))).toEqual([0.5, 0.5]);
+    for (const [one, other] of [[ordinary, strong], [ordinary, tapped]] as const) {
+      expect(gainOf(one, other)).toBe(gainOf(other, one));
+      expect(Math.max(one.peak, other.peak) * gainOf(one, other)).toBeCloseTo(0.5, 12);
+    }
+    expect(ordinary.peak).toBeGreaterThan(FAINTEST);
+  });
+  it('頭が 0.01 Pa に届かないものは、0.01 Pa とみなす。たたく管には、使わない', () => {
+    for (const peak of [0, 1e-9, 0.0099]) {
+      expect(gainOf({ type: 'pipe', isBlown: true, peak })).toBe(0.5 / FAINTEST);
+      expect(gainOf({ type: 'pipe', isBlown: false, peak })).toBe(peak === 0 ? 0 : 0.5 / peak);
+    }
+    // 2 つとも小さいときも、片方だけのときも
+    const faint = (peak: number): Loudness => ({ type: 'pipe', isBlown: true, peak });
+    expect(gainOf(faint(0.001), faint(0.002))).toBe(0.5 / FAINTEST);
+    expect(gainOf(faint(0.001), ordinary)).toBe(gainOf(ordinary));
+    expect(gainOf(faint(0.001), { type: 'pipe', isBlown: false, peak: 0.004 })).toBe(0.5 / FAINTEST);
+  });
+  it('鳴らない強さで吹いた管の音は、ふつうの音の大きさまで引き上げられない', () => {
+    // 57 Pa・半径 20 mm は、鳴らない中で、いちばん大きく聴こえる組み合わせ（付録 F.7）
+    for (const json of [blown(20), blown(50), blown(57, { radius: 20 })]) {
+      const loudness = loudnessOf(json);
+      expect(steadyOf(runOf(json))!.sound).toBeNull();
+      expect(loudness.peak).toBeGreaterThan(0); // 息の出始めの、かすかな音はある
+      expect(decibels(loudness.peak * gainOf(loudness) / 0.5)).toBeLessThan(-7);
+    }
   });
 });
 

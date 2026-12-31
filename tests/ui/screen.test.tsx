@@ -49,6 +49,15 @@ describe('開いたとき（UI-01・UI-02）', () => {
     expect(button('▶ たたく')).toBeTruthy();
     choose('pluck');
     expect(button('▶ 弾く')).toBeTruthy();
+    // 吹く管では「吹く」になり、移る先の 2 つ目が「吹き終わり」になる
+    const jumps = (): (string | null)[] => within(screen.getByRole('group', { name: '移る' })).getAllByRole('button').map((each) => each.textContent);
+    expect(jumps()).toEqual(['鳴り始め', '1 往復め', '鳴り終わり']);
+    choose('blow');
+    expect([button('▶ 吹く').textContent, jumps()]).toEqual(['▶ 吹く', ['鳴り始め', '吹き終わり', '鳴り終わり']]);
+    press('吹き終わりへ移る');
+    expect(time()).toBe('2.00000 秒');
+    press('♪ 前の音'); // たたいた管を見ている間は、たたく管のもの
+    expect([button('▶ たたく').textContent, jumps()]).toEqual(['▶ たたく', ['鳴り始め', '1 往復め', '鳴り終わり']]);
   });
 });
 
@@ -101,17 +110,17 @@ describe('音を出すとき（AUD-01・AUD-04）', () => {
     const wanted: number[] = [];
     const loudnessOf = (sample: SampleId) => {
       const { definition, run: each } = sourceOf(SAMPLES[sample]);
-      return { type: definition.bodies[0].type, peak: peakOf(each) };
+      return { type: definition.bodies[0].type, isBlown: each.blowEnd !== null, peak: peakOf(each) };
     };
     // 「前」があり、同じ種類なら、2 つのうち大きいほうの頭で決める
-    for (const [experiment, sample, before, begin] of [['string', 'string-1', null, '▶ 弾く'], ['open-closed', 'closed-pipe-1', 'open-pipe-1', '▶ たたく'], ['beats', 'beats-1', null, '▶ 弾く']] as const) {
+    for (const [experiment, sample, before, begin] of [['string', 'string-1', null, '▶ 弾く'], ['open-closed', 'closed-pipe-1', 'open-pipe-1', '▶ たたく'], ['beats', 'beats-1', null, '▶ 弾く'], ['overblow-open', 'blow-open-strong-1', 'blow-open-1', '▶ 吹く']] as const) {
       choose(experiment);
       press(begin);
       await wait();
       wanted.push(gainOf(loudnessOf(sample), before && loudnessOf(before)));
     }
     expect(gainsOf()).toEqual(wanted);
-    expect(new Set(wanted).size).toBe(3);
+    expect(new Set(wanted).size).toBe(4);
   });
   it('遅い速さと `Step` では、鳴らさない。鳴っている間に遅くすると、音を止めて、そこから遅く動く（AUD-04）', async () => {
     show();

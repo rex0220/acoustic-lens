@@ -17,7 +17,7 @@ describe('始まり（AUD-01）', () => {
     player.advance();
     expect(calls).toEqual([]);
   });
-  it('4 つの実験の定義は、どれも読める。読めない定義は、わけを付けて断る', () => {
+  it('どの実験の定義も、読める。読めない定義は、わけを付けて断る', () => {
     for (const { before, after } of EXPERIMENTS) for (const id of [before, after]) if (id !== null) expect(sourceOf(SAMPLES[id]).definition).toBe(SAMPLES[id]);
     expect(() => sourceOf({ ...SAMPLES['string-1'], version: 2 })).toThrow(/version/);
   });
@@ -287,6 +287,21 @@ describe('動いている間の時刻（AUD-05、5.4・5.5）', () => {
       player.jump(to);
       return player.state.tick;
     })).toEqual([0, STRING.run.roundTrip, STRING.run.end]);
+  });
+  it('吹く管では、1 往復の代わりに、吹き終わりへ移る（P50）', () => {
+    const source = sourceOf(SAMPLES['blow-open-1']);
+    const { run } = source;
+    const { player } = studio(source);
+    const found = JUMPS.map((to) => {
+      player.jump(to);
+      return player.state.tick;
+    });
+    expect(found).toEqual([0, run.blowEnd, run.end]);
+    expect(run.blowEnd! * run.tickSeconds).toBeCloseTo(2, 3);
+    // 種類や鳴らし方を替えると、その種類の移る先になる
+    player.turnInto('tap');
+    player.jump('trip');
+    expect([player.source.base, player.state.tick]).toEqual(['open-pipe-1', player.source.run.roundTrip]);
   });
 });
 

@@ -1,4 +1,4 @@
-// 組み替えられる値（UI-12・UI-13、docs/architecture.md 5.11・5.12）。定義から取り出し、当てはめ、標準と比べる。
+// 組み替えられる値（UI-12・UI-13、docs/architecture.md 5.11・5.12・7.6）。定義から取り出し、当てはめ、標準と比べる。
 import { type InstrumentDefinition, type Kind, kindOf, type Limit, LIMITS, type PipeDefinition, type StringDefinition } from '../engine';
 import { type SampleId, SAMPLES } from '../samples';
 
@@ -18,39 +18,62 @@ export interface Values {
   readonly correction: boolean;
   /** `null` は「減らない」 */
   readonly decay: number | null;
+  /** 吹く強さ */
+  readonly blow: number;
 }
 export type SettingKey = keyof Values;
 export type NumberKey = Exclude<SettingKey, 'correction'>;
 /** 値の組。その定義で使わない名前は、入れない */
 export type Settings = Partial<Values>;
-/** 並べる順。共有 URL でも同じ */
-export const SETTING_KEYS = ['length', 'tension', 'tension2', 'at', 'temperature', 'radius', 'correction', 'decay'] as const satisfies readonly SettingKey[];
+/** 並べる順。共有 URL でも同じなので、足すときは終わりに足す（SHR-01） */
+export const SETTING_KEYS = ['length', 'tension', 'tension2', 'at', 'temperature', 'radius', 'correction', 'decay', 'blow'] as const satisfies readonly SettingKey[];
 
 /** 画面で選べる種類。弦 2 本は、実験「うなり」だけのもの */
 export const KINDS = ['string', 'open', 'closed'] as const;
 export type ChosenKind = (typeof KINDS)[number];
+/** 画面で選べる、管の鳴らし方。たたくか、吹くか */
+export const HOWS = ['tap', 'blow'] as const;
+export type How = (typeof HOWS)[number];
+/** 画面で 1 回に替えるもの。種類か、鳴らし方のどちらか */
+export type Choice = ChosenKind | How;
 /** 種類ごとの、もとにする定義（5.12） */
-export const BASES: Readonly<Record<Kind, SampleId>> = { string: 'string-1', strings: 'beats-1', open: 'open-pipe-1', closed: 'closed-pipe-1' };
+export const BASES: Readonly<Record<Kind, SampleId>> = { string: 'string-1', strings: 'beats-1', open: 'open-pipe-1', closed: 'closed-pipe-1', 'blown-open': 'blow-open-1', 'blown-closed': 'blow-closed-1' };
 const sampleOf = (id: SampleId): InstrumentDefinition => SAMPLES[id] as unknown as InstrumentDefinition;
 const isPipe = ({ bodies: [{ type }] }: InstrumentDefinition): boolean => type === 'pipe';
 
+/** いまの種類と鳴らし方。弦が 2 本なら、種類は `null`。弦では、鳴らし方は `null` */
+export function chosenIn({ bodies: [body, second] }: InstrumentDefinition): { readonly kind: ChosenKind | null; readonly how: How | null } {
+  if (body.type === 'string') return { kind: second === undefined ? 'string' : null, how: null };
+  return { kind: body.left, how: body.blow ? 'blow' : 'tap' };
+}
+/** 1 つ替えた後の種類（設計書 7.6 の表）。開管と閉管の間では、鳴らし方を変えない。弦から管へは「たたく」 */
+export function kindAfter(definition: InstrumentDefinition, choice: Choice): Exclude<Kind, 'strings'> {
+  const isHow = choice === 'tap' || choice === 'blow';
+  const now = chosenIn(definition);
+  const [kind, how] = isHow ? [now.kind ?? 'string', choice] : [choice, now.how];
+  if (kind === 'string') return kind;
+  return how === 'blow' ? `blown-${kind}` : kind;
+}
+
 export function settingsOf({ bodies: [body, second] }: InstrumentDefinition): Settings {
   const { length, decay } = body;
-  if (body.type === 'pipe') return { length, temperature: body.temperature, radius: body.radius, correction: body.endCorrection, decay };
+  if (body.type === 'pipe') return { length, temperature: body.temperature, radius: body.radius, correction: body.endCorrection, decay, ...(body.blow ? { blow: body.blow.pressure } : {}) };
   return { length, tension: body.tension, ...(second === undefined ? {} : { tension2: second.tension }), at: body.pluck.at, decay };
 }
 /** 値を当てはめた、新しい定義。その定義で使わない名前は、読まない。範囲は、ここでは見ない */
 export function applied(definition: InstrumentDefinition, changes: Settings): InstrumentDefinition {
   // その定義で使う名前は、すべてそろう
-  const { length, tension, tension2, at, temperature, radius, correction, decay } = { ...settingsOf(definition), ...changes } as Values;
-  const bodies = definition.bodies.map((body: StringDefinition | PipeDefinition, index) =>
-    body.type === 'pipe' ? { ...body, length, temperature, radius, endCorrection: correction, decay } : { ...body, length, tension: index === 0 ? tension : tension2, decay, pluck: { ...body.pluck, at } },
-  );
+  const { length, tension, tension2, at, temperature, radius, correction, decay, blow } = { ...settingsOf(definition), ...changes } as Values;
+  const bodies = definition.bodies.map((body: StringDefinition | PipeDefinition, index) => {
+    if (body.type === 'string') return { ...body, length, tension: index === 0 ? tension : tension2, decay, pluck: { ...body.pluck, at } };
+    const pipe = { ...body, length, temperature, radius, endCorrection: correction, decay };
+    return body.blow ? { ...pipe, blow: { ...body.blow, pressure: blow } } : pipe;
+  });
   return { ...definition, bodies: bodies as unknown as InstrumentDefinition['bodies'] };
 }
-/** 種類を替えた、新しい定義。弦どうし、管どうしなら、ほかの値を引き継ぐ。弦が 2 本なら、1 本目の値を使う */
-export function turned(definition: InstrumentDefinition, kind: ChosenKind): InstrumentDefinition {
-  const base = sampleOf(BASES[kind]);
+/** 種類か鳴らし方を替えた、新しい定義。弦どうし、管どうしなら、ほかの値を引き継ぐ。弦が 2 本なら、1 本目の値を使う。たたく管を吹く管にするとき、吹く強さは標準から */
+export function turned(definition: InstrumentDefinition, choice: Choice): InstrumentDefinition {
+  const base = sampleOf(BASES[kindAfter(definition, choice)]);
   return isPipe(base) === isPipe(definition) ? applied(base, settingsOf(definition)) : base;
 }
 /** 種類と、組み替えられる値が、すべて同じか */
@@ -66,15 +89,16 @@ export function limitOf(definition: InstrumentDefinition, key: NumberKey): Limit
   return limits[key]!;
 }
 
-/** 標準の値（UI-12）。管は、開管 */
+/** 標準の値（UI-12）。管は、たたく開管。吹く強さは、`blow-open-1` のもの */
 export function standardOf(definition: InstrumentDefinition): Settings {
-  const standard = settingsOf(sampleOf(BASES[isPipe(definition) ? 'open' : 'string']));
-  return kindOf(definition) === 'strings' ? { ...standard, tension2: standard.tension! } : standard;
+  const { kind, how } = chosenIn(definition);
+  const standard = settingsOf(sampleOf(BASES[how === null ? 'string' : how === 'blow' ? 'blown-open' : 'open']));
+  return kind === null ? { ...standard, tension2: standard.tension! } : standard;
 }
-/** 標準と違うもの。`pair` は、弦が 2 本。`left` は、左の端が閉じていること */
-export type Difference = 'pair' | 'left' | SettingKey;
+/** 標準と違うもの。`pair` は、弦が 2 本。`left` は、左の端が閉じていること。`how` は、吹くこと */
+export type Difference = 'pair' | 'left' | 'how' | SettingKey;
 export function differencesOf(definition: InstrumentDefinition): readonly Difference[] {
-  const [kind, own, standard] = [kindOf(definition), settingsOf(definition), standardOf(definition)];
-  const extra: readonly Difference[] = kind === 'strings' ? ['pair'] : kind === 'closed' ? ['left'] : [];
+  const [{ kind, how }, own, standard] = [chosenIn(definition), settingsOf(definition), standardOf(definition)];
+  const extra: readonly Difference[] = [...(kind === null ? (['pair'] as const) : []), ...(kind === 'closed' ? (['left'] as const) : []), ...(how === 'blow' ? (['how'] as const) : [])];
   return [...extra, ...SETTING_KEYS.filter((key) => own[key] !== standard[key])];
 }

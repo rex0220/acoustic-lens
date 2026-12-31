@@ -1,4 +1,4 @@
-// 実験を選んだときに開くものと、実験の定義のままかどうか（UI-16〜18、docs/architecture.md 6.3・6.4）。
+// 実験を選んだときに開くものと、実験の定義のままかどうか（UI-16〜18、docs/architecture.md 6.3・6.4・7.6）。
 import type { InstrumentDefinition, StepUnit } from '../engine';
 import { type Experiment, EXPERIMENTS, type SampleId, SAMPLES } from '../samples';
 import { FIRST_LOOK, FIRST_UNIT, type Look } from './look';
@@ -7,17 +7,20 @@ import type { Shared, SharedInstrument } from './url';
 
 export type ExperimentId = Experiment['id'];
 
-/** 実験ごとの、初めの見え方（要件 8.2）。`look` に無いものは、`FIRST_LOOK` のまま */
+/** 実験ごとの、初めの見え方（要件 8.2・8.3）。`look` に無いものは、`FIRST_LOOK` のまま */
 const VIEWS: Readonly<Record<ExperimentId, { readonly look: Partial<Look>; readonly unit: StepUnit }>> = {
   string: { look: {}, unit: FIRST_UNIT },
   'open-closed': { look: { tab: 'compare' }, unit: FIRST_UNIT },
   pluck: { look: { figure: 'bars', tab: 'compare' }, unit: FIRST_UNIT },
   beats: { look: { figure: 'wave', span: 'long' }, unit: 'tenth' },
+  blow: { look: { figure: 'wave', span: 'long', tab: 'compare' }, unit: 'tenth' },
+  'overblow-open': { look: { figure: 'bars', tab: 'compare' }, unit: FIRST_UNIT },
+  'overblow-closed': { look: { figure: 'bars', tab: 'compare' }, unit: FIRST_UNIT },
 };
 const madeOf = (base: SampleId): SharedInstrument => ({ base, definition: SAMPLES[base] as unknown as InstrumentDefinition });
 
-/** その名前の定義を使う実験 */
-export const experimentWith = (sample: SampleId): Experiment => EXPERIMENTS.find(({ before, after }) => before === sample || after === sample)!;
+/** その名前の定義を使う実験。2 つの実験が使う定義もあるので、「後」に使うものを先に探し、無ければ「前」に使うものを、画面の順に探す */
+export const experimentWith = (sample: SampleId): Experiment => (EXPERIMENTS.find(({ after }) => after === sample) ?? EXPERIMENTS.find(({ before }) => before === sample))!;
 
 /**
  * 実験を選んだときに開くもの。共有 URL を読んだ結果と、同じ形（AD-23）。
@@ -42,6 +45,17 @@ export function untouchedIn({ before, after }: Pick<Shared, 'before' | 'after'>)
  * `unit` は、1 区間が 1/8 でない。`wave` は、1 秒の波形を大きく見ていない。`slow` は、音の出ない速さ。`muted` は、消音中。`silent` は、その両方
  */
 export type Lack = 'unit' | 'body' | 'wave' | 'slow' | 'muted' | 'silent';
+/** 強く吹いて、上の倍音へ跳んだこと（要件 8.3）。どれも、計算の値から */
+export interface Leap {
+  /** 跳んだ先の、管の倍音の番号 */
+  readonly overtone: number;
+  /** 高さの差。`octave` は、ほぼ 1 オクターブ、`twelfth` は、ほぼ 1 オクターブと 5 度 */
+  readonly interval: 'octave' | 'twelfth';
+  /** 1〜6 倍音のうち、弱く吹くと鳴っていて、強く吹くと無くなるもの */
+  readonly gone: readonly number[];
+  /** 1〜6 倍音のうち、強く吹いても鳴っているもの */
+  readonly left: readonly number[];
+}
 /** 実験の見どころに書くこと（UI-16） */
 export interface Guide {
   readonly id: ExperimentId;
@@ -49,6 +63,10 @@ export interface Guide {
   readonly plucks: readonly number[];
   /** 2 本の弦の、高さの差（Hz）。1 本なら 0 */
   readonly gap: number;
+  /** 「前」と「後」の、吹く強さ（Pa）。吹かないものは、入れない */
+  readonly pressures: readonly number[];
+  /** 跳ばない実験では `null` */
+  readonly leap: Leap | null;
   /** 書く順 */
   readonly lacks: readonly Lack[];
 }
