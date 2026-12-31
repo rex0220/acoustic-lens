@@ -6,7 +6,7 @@ const out = process.argv[2], J = r => { const { j, dt, rho, P, S1, S2: _ } = r; 
   const at = d => { if (d <= 0) return 0; const f = Math.floor(d), g = d - f; return S2[f] + g * S1[f] + g * (g + 1) / 2 * r.v[f]; };
   // 息の中心の線の、口からの距離 s(0〜1)での横のずれ(m)。エッジ(s = 1)では、計算に使った値そのもの
   return { U, T, bend: (t, s) => { if (s <= 0) return 0; const D = T * s; return j.height * j.ratio / U * Math.exp(j.grow * j.window * s / j.height) * (at(t) - 2 * at(t - D) + at(t - 2 * D)) / (D * D); } }; };
-const grain = (r, t) => { const { b } = r, lap = Math.floor(t / b.L), k = t % b.L, w = ringAt(r, lap); return Array.from({ length: b.N }, (_, i) => { const g = p => { const x = ((p - k) % b.L + b.L) % b.L; return (p - k < 0 ? b.R : 1) * w[x]; }; return (g(i) - g(b.L - 1 - i)) * 1.402 * 101325; }); };
+const grain = (r, t) => { const { b } = r, lap = Math.floor(t / b.L), k = t % b.L, w = ringAt(r, lap); return Array.from({ length: b.N }, (_, i) => { const g = p => { const x = ((p - k) % b.L + b.L) % b.L; return (p - k < 0 ? b.R : 1) * w[x]; }; return (g(i) - g(b.L - 1 - i)) * 1.4 * 101325; }); };
 function figure(r, t, W, H, label) {
   const { bend, U } = J(r), wide = W - 14 - Math.max((W - 14) / 11 + 4, 58), tall = Math.min(H * .36, 110), top = 22, bot = top + tall, end = 14 + wide, k = tall / 4, p = grain(r, t), reach = 2 * Math.max(...p.map(Math.abs), 60); let s = '';
   p.forEach((v, i) => { s += `<rect x="${14 + wide * i / p.length}" y="${top}" width="${wide / p.length + .5}" height="${tall}" fill="${v > 0 ? '#e0604a' : '#4a90e2'}" opacity="${Math.min(1, Math.abs(v) / reach * 2) * .85}"/>`; });
