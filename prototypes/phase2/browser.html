@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>吹く計算の時間</title><pre id="o">計算中…</pre><script type="module">
+import { blow, pitch, rms } from './breath.mjs';
+const lines = [navigator.userAgent.match(/Chrome\/\d+|Version\/[\d.]+ Safari/)?.[0] ?? '?'], mid = f => { const t = [0, 1, 2, 3, 4].map(() => { const a = performance.now(); f(); return performance.now() - a; }); return `初回 ${t[0].toFixed(0)}、中央 ${[...t].sort((x, y) => x - y)[2].toFixed(0)} ms`; };
+for (const [length, decay] of [[.39, .5], [.2, .5], [.65, .5], [1, .5], [1.5, .2], [1.5, null]]) lines.push(`${length} m ${decay} 秒: ${mid(() => blow({ left: 'open', length, decay }, 300))}`);
+for (const [left, P, o] of [['open', 100], ['open', 500], ['closed', 500], ['closed', 1200], ['open', 1200, { length: 1.5, decay: null }]]) { const r = blow({ left, length: .39, decay: .5, ...o }, P), p = pitch(r); lines.push(`${left} ${P} ${p.n} ${p.f} ${rms(r, 1.8, 1.98)}`); }
+document.querySelector('#o').textContent = lines.join('\n'); await fetch('/done', { method: 'POST', body: lines.join('\n') });
+</script>

@@ -1,0 +1,7 @@
+// 仮の値を、それぞれ ±20% にした全部の組み合わせで、実験の 4 つの音の倍音が変わらないか(TST-07)。引数: 0〜3(4 つの音)
+// 届く時間を決める 2 つ(window と slow)は、届く時間が同じになるように、吹く強さを (window ÷ slow)² 倍に直す
+import { blow, cents, MOUTH, pitch, rms } from './breath.mjs'; import { cellsOf } from './fast.mjs';
+const [left, P, want] = [['open', 100, 1], ['open', 500, 2], ['closed', 100, 1], ['closed', 500, 3]][process.argv[2]], base = { ...MOUTH, decay: .5, damp: .1 }, keys = ['height', 'half', 'offset', 'grow', 'ratio', 'vena', 'decay', 'damp'], more = ['window', 'slow'];
+const test = (names, own) => { const { decay, damp, ...jet } = { ...base, ...own }, p = P * ((jet.window / MOUTH.window) / (jet.slow / MOUTH.slow)) ** 2, r = blow({ left, length: .39, decay, damp }, p, { cells: cellsOf({ length: .39 }), exact: true, ...jet, blow: 2 }), z = rms(r, 1.86, 1.98), q = pitch(r); return { ok: z >= 1e-2 && q.n === want, n: z < 1e-2 ? 0 : q.n, z, c: cents(q.f / q.n / r.b.f1) }; };
+const sweep = names => { let bad = [], low = 9, a = 1e9, b = -1e9, all = 1 << names.length; for (let m = 0; m < all; m++) { const t = test(names, Object.fromEntries(names.map((k, i) => [k, base[k] * (m >> i & 1 ? 1.2 : .8)]))); low = Math.min(low, t.z); if (t.ok) { a = Math.min(a, t.c); b = Math.max(b, t.c); } else bad.push(names.map((_, i) => m >> i & 1 ? '+' : '−').join('') + ':' + t.n); } return `${all} とおり、違うもの ${bad.length} ${bad.slice(0, 4).join(' ')} 高さのずれ ${a.toFixed(0)}〜${b.toFixed(0)}c 流れの最小 ${low.toFixed(3)} m/s`; };
+console.log(left, P, '届く時間のほか 8 つ:', sweep(keys), '/ 届く時間の 2 つ:', sweep(more));

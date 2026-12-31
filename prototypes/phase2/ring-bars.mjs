@@ -1,0 +1,3 @@
+// 吹いている途中の輪を、いまの求め方(1 周期ぶんとして分ける)で分けると、無いはずの倍音がどう見えるか(PHY-10・P47 の理由)
+import { part } from '../phase0/model.mjs'; import { blow, dB, levels, pitch, ringAt } from './breath.mjs'; import { cellsOf } from './fast.mjs';
+for (const [left, P] of [['open', 100], ['open', 500], ['closed', 100], ['closed', 500]]) { const r = blow({ left, length: .39, decay: .5 }, P, { cells: cellsOf({ length: .39 }), exact: true }), p = pitch(r), bars = m => dB(Array.from({ length: 8 }, (_, i) => { const x = part(r.b, ringAt(r, m), i + 1); return Math.hypot(x.re, x.im) * (i + 1); })).join(' '); console.log(left, P, '聴く音から', dB(levels(r, p.f / p.n)).slice(0, 8).join(' '), '/ 1.9 秒の輪', bars(Math.floor(1.9 / r.dt / r.b.L)), '/ 吹き終わりの輪', bars(r.laps)); }

@@ -1,0 +1,8 @@
+// Chrome(画面なし)か Safari で、計算の時間と値を見る。使い方: node browser.mjs chrome|safari|node
+import { execFileSync } from 'node:child_process'; import { readFileSync } from 'node:fs'; import { createServer } from 'node:http'; import { fileURLToPath } from 'node:url'; import { launch } from '../phase1/chrome.mjs';
+const root = fileURLToPath(new URL('..', import.meta.url)), which = process.argv[2];
+if (which === 'node') { const { blow, pitch, rms } = await import('./breath.mjs'); for (const [left, P, o] of [['open', 100], ['open', 500], ['closed', 500], ['closed', 1200], ['open', 1200, { length: 1.5, decay: null }]]) { const r = blow({ left, length: .39, decay: .5, ...o }, P), p = pitch(r); console.log(left, P, p.n, p.f, rms(r, 1.8, 1.98)); } process.exit(); }
+let ok; const done = new Promise(r => ok = r), server = createServer((q, a) => { if (q.method === 'POST') { let s = ''; q.on('data', d => s += d).on('end', () => { a.end(); ok(s); }); return; } if (!/^\/phase[012]\/[\w.-]+$/.test(q.url)) { a.writeHead(404).end(); return; } try { const f = readFileSync(root + q.url.slice(1)); a.writeHead(200, { 'content-type': q.url.endsWith('html') ? 'text/html' : 'text/javascript' }).end(f); } catch { a.writeHead(404).end(); } });
+await new Promise(r => server.listen(0, '127.0.0.1', r)); const url = `http://127.0.0.1:${server.address().port}/phase2/browser.html`; let c; setTimeout(() => { console.log('時間切れ'); process.exit(1); }, 50000).unref();
+if (which === 'chrome') { c = await launch(); await c.open(url); } else execFileSync('open', ['-g', '-a', 'Safari', url]);
+console.log(await done); await c?.close(); server.close(); server.closeAllConnections();
