@@ -11,13 +11,16 @@ function marksOf({ roundTrip, tickSeconds }: Run, unit: StepUnit): { readonly sp
   return { spacing, at: (k) => k * spacing };
 }
 
+/** 吹く管では、どの区間の長さでも、吹き終わりを目盛りに足す（設計書 7.4）。`first` と `last` の間（端は含まない）にあれば、それを返す */
+const blowEndIn = ({ blowEnd }: Run, first: number, last: number): number | null => (blowEnd !== null && blowEnd > first && blowEnd < last ? blowEnd : null);
+
 /** いまの時刻より後の、いちばん早い目盛り。鳴り終わりを越えるなら、鳴り終わり（STP-05） */
 export function nextMark(run: Run, tick: number, unit: StepUnit): number {
   checkTick(run, tick);
   const { spacing, at } = marksOf(run, unit);
   let k = Math.floor(tick / spacing);
   while (at(k) <= tick) k++;
-  return Math.min(at(k), run.end);
+  return blowEndIn(run, tick, at(k)) ?? Math.min(at(k), run.end);
 }
 
 /** いまの時刻より前の、いちばん遅い目盛り。鳴り始めより前へは行かない（STP-03） */
@@ -26,7 +29,7 @@ export function previousMark(run: Run, tick: number, unit: StepUnit): number {
   const { spacing, at } = marksOf(run, unit);
   let k = Math.ceil(tick / spacing);
   while (at(k) >= tick) k--;
-  return Math.max(at(k), 0);
+  return blowEndIn(run, at(k), tick) ?? Math.max(at(k), 0);
 }
 
 /** 秒にいちばん近い刻み。鳴り始めから鳴り終わりまでに収める */

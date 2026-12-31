@@ -19,7 +19,7 @@ export function readingsIn({ source: { run }, state }: Player): Readings {
     values: [
       run.end,
       ...run.bodies.flatMap(({ fundamental, waveSpeed }) => [fundamental, waveSpeed]),
-      centroid,
+      centroid ?? 0, // 吹いても鳴らない管には無い
       ...run.bodies.flatMap((_, i) => [energyOf(state, i).total, shapeOf(state, i).total.reduce((most, each) => Math.max(most, Math.abs(each)), 0)]),
       peakOf(run),
     ],

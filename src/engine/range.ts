@@ -15,7 +15,7 @@ const PARTS = 32;
 /** その共鳴体の、直近の 1 周期（鳴り始めから 1 周期がたっていなければ、時刻 0 から）で動いた範囲 */
 export function rangeOf(run: Run, tick: number, index: number): Range {
   checkTick(run, tick);
-  const { body, ring } = voiceOf(run, index);
+  const { body, ring, blown } = voiceOf(run, index);
   const last = ownTickOf(run, tick, index);
   const period = 2 * body.cells * (body.turnSign === 1 ? 1 : 2);
   const first = Math.max(0, last - period + 1);
@@ -25,6 +25,20 @@ export function rangeOf(run: Run, tick: number, index: number): Range {
   const high = new Float64Array(places).fill(-Infinity);
   /** 自分の刻み time の波を、`from` マス手前から count 通りずらして、範囲に入れる */
   const include = (time: number, from = 0, count = 1): void => widen(low, high, lapsOf(body, wavesOf(body, time, ring.valuesAt(time))), from, count);
+
+  if (blown) {
+    // 右の端で波が足されるので、1 つの輪をずらすだけでは足りない。行きの波は、まだ右の端を通っていない、区切りの初めの輪から、帰りの波は、もう通った、区切りの終わりの輪から取る
+    const lapsAt = (time: number): Float64Array => lapsOf(body, wavesOf(body, time, ring.valuesAt(time)));
+    include(last);
+    let newer = lapsAt(last);
+    for (let newest = last; newest > first; ) {
+      const oldest = Math.max(first, newest - Math.ceil(period / PARTS));
+      const older = lapsAt(oldest);
+      widenBetween(low, high, older, newer, newest - oldest);
+      [newest, newer] = [oldest, older];
+    }
+    return { low, high };
+  }
 
   // たたき終わりから後は、区切りの真ん中の時刻の波を、前後へずらす。間に減る分は小さい
   const step = Math.ceil(period / PARTS);
@@ -62,6 +76,21 @@ function widen(low: Float64Array, high: Float64Array, laps: Float64Array, from: 
     let most = high[i]!;
     for (let shift = from; shift < from + count; shift++) {
       const value = laps[size + i + shift]! - laps[mirror - i + shift]!;
+      if (value < least) least = value;
+      if (value > most) most = value;
+    }
+    low[i] = least;
+    high[i] = most;
+  }
+}
+/** `span` 刻み離れた 2 つの時刻の波から、その間のすべての刻み（両端も）の、場所ごとの値を求めて、範囲を広げる */
+function widenBetween(low: Float64Array, high: Float64Array, older: Float64Array, newer: Float64Array, span: number): void {
+  const size = older.length / 3;
+  for (let i = 0; i < low.length; i++) {
+    let least = low[i]!;
+    let most = high[i]!;
+    for (let elapsed = 0; elapsed <= span; elapsed++) {
+      const value = older[size + i - elapsed]! - newer[2 * size - 1 - i + span - elapsed]!;
       if (value < least) least = value;
       if (value > most) most = value;
     }

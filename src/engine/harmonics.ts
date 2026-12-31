@@ -1,17 +1,18 @@
 // 聴く音の、1〜12 倍音の大きさと、スペクトルの重心（PHY-10、AD-11）。
 import type { Body } from './definition/compile';
 import { partOf } from './parts';
-import { snapshotsIn, type State } from './run';
+import { type Snapshot, snapshotsIn, type State } from './run';
 import { pipeGain } from './sound';
+import { centroidOf, FLOOR, HARMONICS, heardNumbers, levelsOf, steadyIn, strongestOf } from './steady';
 import { toDecibels } from './units';
 
 export interface Harmonics {
-  /** 値を求めた刻み。たたき終わりより前なら、たたき終わり */
+  /** 値を求めた刻み。たたき終わりより前なら、たたき終わり。吹いている間は、吹き終わり */
   readonly tick: number;
   /** 共鳴体ごとの倍音。弦が 2 本でも、足し合わせない（R4） */
   readonly bodies: readonly BodyHarmonics[];
-  /** 全部の倍音の、大きさの 2 乗で平均した周波数（Hz） */
-  readonly centroid: number;
+  /** 全部の倍音の、大きさの 2 乗で平均した周波数（Hz）。吹いても鳴らない管では `null` */
+  readonly centroid: number | null;
 }
 export interface BodyHarmonics {
   /** 1〜12 倍音の大きさ（dB）。いちばん大きい倍音（弦が 2 本なら、2 本の中で）が 0。下は −180 で止める */
@@ -20,12 +21,10 @@ export interface BodyHarmonics {
   readonly frequencies: readonly number[];
 }
 
-const HARMONICS = 12;
-const FLOOR = -180;
-
 /** いまの波に含まれる倍音。これから端に着く 1 周期ぶんの波から求める。この先の減りは含まない（R3） */
 export function harmonicsOf(state: State): Harmonics {
   const snapshots = snapshotsIn(state);
+  if (snapshots[0]!.voice.blown) return blownHarmonics(snapshots[0]!, state.tick);
   const found = snapshots.map(({ body, struck }) =>
     Array.from({ length: HARMONICS }, (_, i) => ({ size: heardSize(body, struck, i + 1), frequency: (i + 1) * body.fundamental })));
   const all = found.flat();
@@ -36,6 +35,19 @@ export function harmonicsOf(state: State): Harmonics {
     bodies: found.map((list) => ({ levels: list.map(({ size }) => Math.max(FLOOR, toDecibels(size / top))), frequencies: list.map(({ frequency }) => frequency) })),
     centroid: all.reduce((sum, { size, frequency }) => sum + size ** 2 * frequency, 0) / power,
   };
+}
+
+/** 吹く管の倍音。吹いている間は、続いている音の値（AD-29）。後は、その時刻の輪から。鳴らなかったら、鳴り終わりまで、どの倍音も下限の値 */
+function blownHarmonics({ voice, body, tick, ring }: Snapshot, shown: number): Harmonics {
+  const { sound } = steadyIn(voice)!;
+  const { ticks } = body.blow!;
+  const at = { tick: Math.max(shown, ticks) };
+  if (!sound) return { ...at, bodies: [{ levels: Array.from({ length: HARMONICS }, () => FLOOR), frequencies: Array.from({ length: HARMONICS }, (_, i) => (i + 1) * body.fundamental) }], centroid: null };
+  if (tick < ticks) return { ...at, bodies: [{ levels: [...sound.levels], frequencies: [...sound.frequencies] }], centroid: sound.centroid };
+  const parts = heardNumbers(strongestOf(body, ring)).map((n) => ({ size: heardSize(body, ring, n), frequency: n * body.fundamental }));
+  const top = Math.max(...parts.map(({ size }) => size));
+  const bars = parts.slice(0, HARMONICS);
+  return { ...at, bodies: [{ levels: levelsOf(bars.map(({ size }) => size), top), frequencies: bars.map(({ frequency }) => frequency) }], centroid: centroidOf(parts) };
 }
 
 /** n 倍音の、聴く音（sound.ts の刻みごとの値）での大きさ */

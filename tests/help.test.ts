@@ -388,7 +388,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expect(EVEN.map((n) => isSilent(levelsOf(middle)[n - 1]!))).toEqual(EVEN.map(() => true));
     expect(ODD.map((n) => isSilent(levelsOf(middle)[n - 1]!))).toEqual(ODD.map(() => false));
     expect(levelsOf(near).flatMap((level, i) => (isSilent(level) ? [i + 1] : []))).toEqual([100 / nearAt!]);
-    const centroids = [near, middle].map(({ run }) => f.hertz(harmonicsOf(stateOf(run, 0)).centroid, 0));
+    const centroids = [near, middle].map(({ run }) => f.hertz(harmonicsOf(stateOf(run, 0)).centroid!, 0));
     expectWords(look(2), [`端の近く（${nearAt}%）、後は真ん中（${middleAt}%）`, '偶数倍音が無くなり', `前が ${centroids[0]}、後が ${centroids[1]}`, `前では ${100 / nearAt!} 倍音だけが無くなります`, `${100 / nearAt!} 倍音の節`], [`near the end (${nearAt}%) “before”, and in the middle (${middleAt}%) “after”`, 'no even harmonics', `is ${centroids[0]} “before” and ${centroids[1]} “after”`, `lacks only harmonic ${100 / nearAt!}`, `a node of harmonic ${100 / nearAt!}`]);
     // うなり
     const { run: { bodies: [one, other] } } = sample('beats-1');
@@ -471,7 +471,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expect(f.fixed((Math.PI / 4) * 0.4 ** 2 * 7.85, 3)).toBe(String(STRING.density));
     expectWords(rowOf('about', 4, 0), [`1 m あたりの重さ ${STRING.density} g（直径 0.4 mm`, `張力 ${STRING.tension} N（${f.hertz(sample('string-1').run.bodies[0]!.fundamental, 0)} に`, `高さ ${STRING.pluck.height} mm`], ['The weight of 1 m of string', `${STRING.density} g (worked out as a steel wire 0.4 mm thick)`, `${STRING.tension} N (which gives ${f.hertz(sample('string-1').run.bodies[0]!.fundamental, 0)})`, `the ${STRING.pluck.height} mm it is pulled`]);
     expect(CLOSED.tap).toEqual(OPEN.tap);
-    expectWords(rowOf('about', 4, 1), [`長さ ${OPEN.tap.duration} ミリ秒と、頭の音圧 ${OPEN.tap.pressure} Pa`], [`lasts ${OPEN.tap.duration} ms and peaks at a pressure of ${OPEN.tap.pressure} Pa`]);
+    expectWords(rowOf('about', 4, 1), [`長さ ${OPEN.tap!.duration} ミリ秒と、頭の音圧 ${OPEN.tap!.pressure} Pa`], [`lasts ${OPEN.tap!.duration} ms and peaks at a pressure of ${OPEN.tap!.pressure} Pa`]);
     expect([CLOSED.decay, CLOSED.damping]).toEqual([OPEN.decay, OPEN.damping]);
     expectWords(rowOf('about', 4, 2), [`弦の ${STRING.decay} 秒と、管の ${OPEN.decay} 秒`, `弦の ${STRING.damping} と、管の ${OPEN.damping}`], [`${STRING.decay} s for the string and ${OPEN.decay} s for the pipe`, `${STRING.damping} for the string and ${OPEN.damping} for the pipe`]);
     // 見どころが変わらないことは、outcomes.test.ts（TST-03）で確かめている

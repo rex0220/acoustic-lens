@@ -18,5 +18,7 @@ export const LIMITS = {
     temperature: { min: -10, max: 40 },
     radius: { min: 5, max: 20 },
     decay: { min: 0.2, max: 10 },
+    /** 吹く強さ */
+    blow: { min: 20, max: 1200 },
   },
 } as const satisfies Readonly<Record<'string' | 'pipe', Readonly<Record<string, Limit>>>>;

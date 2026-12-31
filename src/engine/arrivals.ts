@@ -1,4 +1,5 @@
 // 端に着いて返った波の頭（UI-10、設計書 5.3）。解説で、どちらの端に何が起きたかを書くために使う。
+import { AIR_STIFFNESS } from './constants';
 import { checkTick, type Run, type Voice, voicesIn } from './run';
 import { wavesOf } from './shape';
 
@@ -29,7 +30,7 @@ export function arrivalsOf(run: Run, from: number, to: number): Arrival[] {
     .sort((a, b) => a.tick - b.tick || a.index - b.index);
 }
 
-function arrivalsIn(run: Run, { body, ring }: Voice, index: number, from: number, to: number): Arrival[] {
+function arrivalsIn(run: Run, { body, ring, blown }: Voice, index: number, from: number, to: number): Arrival[] {
   const { cells, turnSign, type, tickSeconds } = body;
   const near = Math.floor(cells / 16);
   /** 自分の刻みにいちばん近い、`Run` の刻み */
@@ -66,7 +67,9 @@ function arrivalsIn(run: Run, { body, ring }: Voice, index: number, from: number
       if (incoming === 0 || Math.abs(incoming) < LOUD * endsAt(own).top || !isCrest(own, end, incoming)) continue;
       // 閉じた端だけ、そのままの符号で返る。同じ値から求めるので、半刻みのずれが違いに見えない
       const keeps = type === 'pipe' && end === 'left' && turnSign === -1;
-      found.push({ tick, index, end, incoming, outgoing: keeps ? incoming : -incoming });
+      // 吹いている間の右の端では、息が作った音圧の差の分を足して返る
+      const added = blown && end === 'right' && own < blown.blow.ticks ? AIR_STIFFNESS * blown.breathing().added[own]! : 0;
+      found.push({ tick, index, end, incoming, outgoing: (keeps ? incoming : -incoming) + added });
     }
   }
   return found;

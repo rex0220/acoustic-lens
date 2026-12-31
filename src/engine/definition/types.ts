@@ -16,7 +16,8 @@ export interface StringDefinition {
   readonly pluck: { readonly at: number; readonly height: number };
 }
 
-export interface PipeDefinition {
+/** 管の項目のうち、鳴らし方によらないもの */
+export interface PipeItems {
   readonly type: 'pipe';
   /** 長さ（m） */
   readonly length: number;
@@ -32,9 +33,31 @@ export interface PipeDefinition {
   readonly decay: number | null;
   /** 高い成分の減りやすさ（設計書 3.3 の `r`） */
   readonly damping: number;
+}
+/** 左の端を 1 回たたく管 */
+export interface TappedPipeDefinition extends PipeItems {
   /** たたく波の長さ（ミリ秒）と、頭の音圧（Pa） */
   readonly tap: { readonly duration: number; readonly pressure: number };
+  readonly blow?: undefined;
 }
+/** 右の開いた端に、息を当て続ける管（PHY-13、設計書 7.6） */
+export interface BlownPipeDefinition extends PipeItems {
+  readonly blow: {
+    /** 吹く強さ（Pa） */
+    readonly pressure: number;
+    /** 吹く長さ（秒） */
+    readonly duration: number;
+    /** 息の出口からエッジまでの長さ、息の厚さ、エッジのずれ（mm） */
+    readonly distance: number;
+    readonly thickness: number;
+    readonly offset: number;
+    /** 管の太さは、口の何倍か */
+    readonly ratio: number;
+  };
+  readonly tap?: undefined;
+}
+/** 管は、`tap` と `blow` の、どちらか 1 つだけを持つ */
+export type PipeDefinition = TappedPipeDefinition | BlownPipeDefinition;
 
 export interface InstrumentDefinition {
   readonly format: 'acoustic-lens-instrument';

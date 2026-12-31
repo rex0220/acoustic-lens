@@ -32,3 +32,18 @@ export function smoothingWeights(v: number): Float64Array {
   weights[0] = 1 - sides;
   return weights;
 }
+
+/**
+ * `age` 刻み（0〜2N）の間のならし方。その間に残る割合も掛けてある。一度求めた重みは控えておく。
+ * 重みは刻みの数だけで決まり、控えの有無では変わらない（AD-16）。
+ */
+export function weightsByAge({ cells, smoothing, logGain }: { readonly cells: number; readonly smoothing: number; readonly logGain: number }): (age: number) => Float64Array {
+  const size = 2 * cells;
+  const table: (Float64Array | undefined)[] = [];
+  return (age) => {
+    const kept = table[age];
+    if (kept) return kept;
+    const gain = Math.exp((logGain * age) / size);
+    return (table[age] = smoothingWeights((smoothing * age) / size).map((weight) => weight * gain));
+  };
+}

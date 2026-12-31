@@ -1,6 +1,6 @@
 // 定義の JSON の検査（設計書 3.2）。形と範囲だけを見る。SI 単位への換算は compile.ts で行う。
 import { type Limit, LIMITS } from './limits';
-import type { Diagnostic, InstrumentDefinition, PipeDefinition, StringDefinition } from './types';
+import type { BlownPipeDefinition, Diagnostic, InstrumentDefinition, PipeItems, StringDefinition, TappedPipeDefinition } from './types';
 
 export const FORMAT = 'acoustic-lens-instrument';
 export const VERSION = 1;
@@ -63,7 +63,7 @@ const STRING: ItemsOf<StringDefinition> = {
   damping: only(0.06),
   pluck: { at: between(LIMITS.string.at), height: only(3) },
 };
-const PIPE: ItemsOf<PipeDefinition> = {
+const PIPE: ItemsOf<PipeItems> = {
   type: word('pipe'),
   length: between(LIMITS.pipe.length),
   left: word('open', 'closed'),
@@ -72,8 +72,16 @@ const PIPE: ItemsOf<PipeDefinition> = {
   endCorrection: flag,
   decay: orNull(between(LIMITS.pipe.decay)),
   damping: only(0.1),
-  tap: { duration: only(0.5), pressure: only(100) },
 };
+const TAPPED: ItemsOf<Omit<TappedPipeDefinition, 'blow'>> = { ...PIPE, tap: { duration: only(0.5), pressure: only(100) } };
+const BLOWN: ItemsOf<Omit<BlownPipeDefinition, 'tap'>> = {
+  ...PIPE,
+  blow: { pressure: between(LIMITS.pipe.blow), duration: only(2), distance: only(4), thickness: only(1), offset: only(0.1), ratio: only(5) },
+};
+/** 両方を書いた管。どちらの鳴らし方か分からないので、2 つの中は調べない */
+const UNCLEAR: Items = { ...PIPE, tap: () => undefined, blow: () => ({ kind: 'value', message: '"tap" と "blow" は、どちらか 1 つにしてください。' }) };
+/** 管の項目。`tap` と `blow` は、中の値を見ずに、項目があるかどうかだけで選ぶ。どちらも無ければ、`tap` が無いことになる（設計書 7.6） */
+const pipeItemsFor = (body: Fields): Items => (!Object.hasOwn(body, 'blow') ? TAPPED : Object.hasOwn(body, 'tap') ? UNCLEAR : BLOWN);
 
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
 /** `a.b` という名前の項目と、`a` の中の `b` を区別する */
@@ -138,7 +146,7 @@ function checkBody(body: unknown, where: string): CheckedBody {
 
   const future = futureItems(body, type);
   if (future.length > 0) return { found: future.map(([key, message]) => at(pathOf(where, key), { kind: 'unsupported', message })) };
-  const { values, faults, unknown } = checkItems(body, where, type === 'string' ? STRING : PIPE);
+  const { values, faults, unknown } = checkItems(body, where, type === 'string' ? STRING : pipeItemsFor(body));
   return { found: [...faults, ...unknown], values, type };
 }
 /** 名前は決まっているが、まだ鳴らせない項目（DEF-06）。中の値は調べない */
@@ -146,7 +154,6 @@ function futureItems(body: Fields, type: 'string' | 'pipe'): (readonly [key: str
   if (type === 'string') return Object.hasOwn(body, 'stiffness') ? [['stiffness', '硬い弦は、まだ鳴らせません。']] : [];
   return [
     ...(Object.hasOwn(body, 'holes') ? [['holes', '指穴は、まだ使えません。'] as const] : []),
-    ...(Object.hasOwn(body, 'blow') ? [['blow', '吹き続ける音は、まだ鳴らせません。'] as const] : []),
     ...(Object.hasOwn(body, 'right') && body.right === 'closed' ? [['right', '右の端の閉じた管は、まだ鳴らせません。'] as const] : []),
   ];
 }

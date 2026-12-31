@@ -1,5 +1,6 @@
 // 1 つの定義を鳴らす計算（Run）と、ある時刻の状態（State）（設計書 3.5・3.7）。
-import type { Body, Instrument } from './definition/compile';
+import { type Blown, createBlown } from './blow';
+import type { Blow, Body, Instrument } from './definition/compile';
 import { createRing, type Ring } from './ring';
 
 /** 鳴らす計算。中には速さのための控えだけを持ち、値は、定義と時刻だけで決まる（AD-16） */
@@ -10,8 +11,10 @@ export interface Run {
   readonly tickSeconds: number;
   /** 1 往復の刻みの数 */
   readonly roundTrip: number;
-  /** たたき終わりの刻み。弦は 0 */
+  /** たたき終わりの刻み。弦と吹く管は 0 */
   readonly tapEnd: number;
+  /** 吹き終わりの刻み。吹く管でなければ `null` */
+  readonly blowEnd: number | null;
   readonly bodies: readonly RunBody[];
 }
 export interface RunBody {
@@ -34,9 +37,12 @@ export type StateResult = { readonly ok: true; readonly state: State } | { reado
 export interface Voice {
   readonly body: Body;
   readonly ring: Ring;
+  /** 息の計算。吹く管でなければ `null` */
+  readonly blown: Blown | null;
 }
 /** 状態の中身のうち、共鳴体 1 つぶん。エンジンの中だけで使う */
 export interface Snapshot {
+  readonly voice: Voice;
   readonly body: Body;
   /** その共鳴体の刻みで数えた時刻 */
   readonly tick: number;
@@ -51,11 +57,18 @@ const snapshots = new WeakMap<State, readonly Snapshot[]>();
 export const snapshotsIn = (state: State): readonly Snapshot[] => snapshots.get(state)!;
 
 /** 渡された値を後で書き換えられても変わらないように、写しを持つ（ENG-08）。`{ ...body }` は、受け継いだ項目を落とすので、1 つずつ読む */
-const copyOf = ({ type, length, leftExtension, waveSpeed, fundamental, cells, tickSeconds, duration, stiffness, turnSign, smoothing, logGain, start, tap }: Body): Body =>
+const copyOf = ({ type, length, leftExtension, waveSpeed, fundamental, cells, tickSeconds, duration, stiffness, turnSign, smoothing, logGain, start, tap, blow }: Body): Body =>
   Object.freeze({
     type, length, leftExtension, waveSpeed, fundamental, cells, tickSeconds, duration, stiffness, turnSign, smoothing, logGain,
-    start: Object.freeze([...start]), tap: Object.freeze([...tap]),
+    start: Object.freeze([...start]), tap: Object.freeze([...tap]), blow: blow && copyOfBlow(blow),
   });
+const copyOfBlow = ({ ticks, fadeTicks, speed, delay, density, bend, growth, spread, offset, push, opening }: Blow): Blow =>
+  Object.freeze({ ticks, fadeTicks, speed, delay, density, bend, growth, spread, offset, push, opening });
+
+function voiceFor(body: Body): Voice {
+  const blown = body.blow && createBlown(body, body.blow);
+  return { body, ring: blown ? blown.ring : createRing(body), blown };
+}
 
 export function createRun(instrument: Instrument): Run {
   const bodies = instrument.bodies.map(copyOf);
@@ -65,9 +78,10 @@ export function createRun(instrument: Instrument): Run {
     tickSeconds: first.tickSeconds,
     roundTrip: 2 * first.cells,
     tapEnd: first.tap.length,
+    blowEnd: first.blow && first.blow.ticks,
     bodies: Object.freeze(bodies.map(({ fundamental, waveSpeed, length }) => Object.freeze({ fundamental, waveSpeed, length }))),
   });
-  voices.set(run, bodies.map((body) => ({ body, ring: createRing(body) })));
+  voices.set(run, bodies.map(voiceFor));
   return run;
 }
 
@@ -89,10 +103,11 @@ export const ownTickOf = (run: Run, tick: number, index: number): number => (ind
 export function stateAt(run: Run, time: number): StateResult {
   checkTick(run, time);
   const tick = time + 0; // −0 を 0 にそろえる
-  const found = voicesIn(run).map(({ body, ring }, index): Snapshot => {
+  const found = voicesIn(run).map((voice, index): Snapshot => {
+    const { body, ring } = voice;
     const own = ownTickOf(run, tick, index);
     const values = ring.valuesAt(own);
-    return { body, tick: own, ring: values, struck: own < body.tap.length ? ring.valuesAt(body.tap.length) : values };
+    return { voice, body, tick: own, ring: values, struck: own < body.tap.length ? ring.valuesAt(body.tap.length) : values };
   });
   if (!found.every(({ ring, struck }) => ring.every(Number.isFinite) && struck.every(Number.isFinite))) return { ok: false, reason: 'not-finite' };
   const state: State = Object.freeze({ tick, seconds: tick * run.tickSeconds });

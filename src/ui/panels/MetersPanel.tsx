@@ -5,9 +5,10 @@ import { fixed, hertz, joules, letterOf, metres, metresPerSecond, signed } from 
 import type { Player } from '../model/player';
 
 /** 計測（UI-09、5.10）。弦が 2 本なら、音名の代わりに、高さの違いを出す（P17・P20）。波の速さと波長は、1 本目のもの */
-export function MetersPanel({ player: { source, state }, text: { meters: t } }: { readonly player: Player; readonly text: Text }) {
+export function MetersPanel({ player: { source, state }, text: { meters: t, compare: { nothing } } }: { readonly player: Player; readonly text: Text }) {
   const { bodies, tapEnd } = source.run;
   const [first, second] = [bodies[0]!, bodies[1]];
+  const { centroid } = harmonicsOf(state);
   const energy = bodies.reduce((sum, _, index) => sum + energyOf(state, index).total, 0);
 
   const pitch = (): readonly [label: string, value: string] => {
@@ -23,7 +24,7 @@ export function MetersPanel({ player: { source, state }, text: { meters: t } }: 
     pitch(),
     [t.speed, metresPerSecond(first.waveSpeed)],
     [t.wavelength, metres(first.waveSpeed / first.fundamental)],
-    [state.tick < tapEnd ? t.centroidStruck : t.centroid, hertz(harmonicsOf(state).centroid, 0)],
+    [state.tick < tapEnd ? t.centroidStruck : t.centroid, centroid === null ? nothing : hertz(centroid, 0)],
     [t.energy, joules(energy)],
   ];
   return (

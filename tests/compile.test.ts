@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseInstrument } from '../src/engine';
 import type { Body } from '../src/engine/definition/compile';
 import { smoothingWeights } from '../src/engine/loss';
-import { bodyOf, CORNERS, HARDEST, instrument, type Json, pipe, string, sumOf, uncheckedBodyOf } from './helpers';
+import { blown, bodyOf, CORNERS, HARDEST, instrument, type Json, pipe, string, sumOf, uncheckedBodyOf } from './helpers';
 
 const roundTripOf = (body: Body): number => 2 * body.cells * body.tickSeconds;
 /** 周波数 hz の成分が減る速さ（1/s） */
@@ -18,7 +18,7 @@ describe('定義を、鳴らせる形にする（DEF-01〜05）', () => {
   });
 
   it('中の値は、どれも書き換えられない', () => {
-    for (const json of [string(), pipe()]) {
+    for (const json of [string(), pipe(), blown()]) {
       const result = parseInstrument(instrument([json]));
       expect(result.ok && isDeepFrozen(result.instrument)).toBe(true);
     }

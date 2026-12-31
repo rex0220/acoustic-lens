@@ -24,15 +24,17 @@ function moveOf(run: Run): number {
   }
   return head;
 }
+/** 色と目盛りの基準にする音圧（Pa）。たたく管では、たたく波の頭。吹く管は、画面からはまだ選べないので、仮に吹く強さとする（設計書 7.12 の 2 で、続いている波の頭に替える） */
+export const basePressureOf = ({ tap, blow }: PipeDefinition): number => (tap ?? blow).pressure;
 const grainTimes = new WeakMap<Run, number>();
 /**
  * 粒の動きを、何倍に大きく描くか。動きの頭が管の長さの 10% を超えず、粒の間隔が元の 3 割より狭くならない所まで（1A-07）。
  * 間隔の縮みの上限は、たたく波の頭 ÷ 空気の硬さ。閉じた端では波が重なるので、その 2 倍
  */
-export function grainTimesOf(run: Run, { left, tap }: PipeDefinition): number {
+export function grainTimesOf(run: Run, pipe: PipeDefinition): number {
   const kept = grainTimes.get(run);
   if (kept !== undefined) return kept;
-  const squeeze = (tap.pressure / AIR_STIFFNESS) * (left === 'closed' ? 2 : 1);
+  const squeeze = (basePressureOf(pipe) / AIR_STIFFNESS) * (pipe.left === 'closed' ? 2 : 1);
   const times = timesFor(Math.min((WIDEST_MOVE * run.bodies[0]!.length) / moveOf(run), TIGHTEST / squeeze));
   grainTimes.set(run, times);
   return times;
@@ -104,10 +106,10 @@ const reaches = new WeakMap<Run, number>();
  * 音圧の頭（Pa）。曲線の縦の幅を決める。たたく波の頭か、閉じた端では、波が重なるのでその 2 倍。
  * 減る管では、たたいている間だけ、左の端の 1〜2 マスの音圧が、たたく波の頭を超える（3.4）。線が切れないように、計算した頭も見る
  */
-export function pressureReach(run: Run, { left, tap }: PipeDefinition): number {
+export function pressureReach(run: Run, pipe: PipeDefinition): number {
   const kept = reaches.get(run);
   if (kept !== undefined) return kept;
-  let reach = tap.pressure * (left === 'closed' ? 2 : 1);
+  let reach = basePressureOf(pipe) * (pipe.left === 'closed' ? 2 : 1);
   for (let tick = 1; tick <= run.tapEnd; tick++) {
     const result = stateAt(run, tick);
     if (!result.ok) continue;

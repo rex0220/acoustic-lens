@@ -2,7 +2,7 @@
 import { AIR_STIFFNESS } from './constants';
 import type { Body } from './definition/compile';
 import { partOf } from './parts';
-import { snapshotOf, type State } from './run';
+import { snapshotOf, type State, type Voice } from './run';
 
 /** 変位（m）。弦は上下、管は空気の粒の左右の動き。場所は、マスの境目の N+1 か所 */
 export interface Shape {
@@ -43,9 +43,9 @@ function sum(values: ArrayLike<number>): number {
 const add = (a: Float64Array, b: Float64Array): Float64Array => a.map((value, i) => value + b[i]!);
 
 export function shapeOf(state: State, index: number): Shape {
-  const { body, tick, ring } = snapshotOf(state, index);
+  const { voice, body, tick, ring } = snapshotOf(state, index);
   const { forward, backward } = displacementOf(body, tick, ring);
-  return { positions: boundaries(body), forward, backward, total: add(forward, backward), through: isOpenPipe(body) ? throughOf(body, tick, ring) : null };
+  return { positions: boundaries(body), forward, backward, total: add(forward, backward), through: isOpenPipe(body) ? throughOf(voice, tick, ring) : null };
 }
 
 /** 輪を 1 周ぶん足し合わせて（積分して）、行きと帰りの変位にする。tick は、その共鳴体の刻み */
@@ -70,7 +70,12 @@ export function displacementOf(body: Body, tick: number, ring: Float64Array): Wa
 const meanOf = (ring: Float64Array): number => sum(ring) / ring.length;
 
 /** 開管を通り抜ける流れ。入った波ごとに、減りながら進んだ距離を足す */
-function throughOf({ cells, length, waveSpeed, logGain, tap }: Body, tick: number, ring: Float64Array): { distance: number; speed: number } {
+function throughOf({ body, blown }: Voice, tick: number, ring: Float64Array): { distance: number; speed: number } {
+  const { cells, length, waveSpeed } = body;
+  const size = 2 * cells;
+  return { distance: ((2 * length) / cells / size) * (blown ? blown.passed(tick) : tappedThrough(body, tick)), speed: 2 * waveSpeed * meanOf(ring) };
+}
+function tappedThrough({ cells, logGain, tap }: Body, tick: number): number {
   const size = 2 * cells;
   const loss = -logGain / size; // 流れが 1 刻みに減る割合の対数
   let moved = 0;
@@ -79,7 +84,7 @@ function throughOf({ cells, length, waveSpeed, logGain, tap }: Body, tick: numbe
     const age = tick - i - 1;
     moved += value * (0.5 + (loss === 0 ? age : -Math.expm1(-loss * age) / loss));
   });
-  return { distance: ((2 * length) / cells / size) * moved, speed: 2 * waveSpeed * meanOf(ring) };
+  return moved;
 }
 
 /** 管の中の音圧。弦では `null` */

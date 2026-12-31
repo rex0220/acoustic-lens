@@ -15,6 +15,11 @@ export const string = (changes: Json = {}): Json => ({
 export const pipe = (changes: Json = {}): Json => ({
   type: 'pipe', length: 0.39, left: 'open', temperature: 20, radius: 10, endCorrection: false, decay: 0.5, damping: 0.1, tap: { duration: 0.5, pressure: 100 }, ...changes,
 });
+/** 標準の管の右の端を、吹き続けるもの（設計書 7.6 の例） */
+export const blown = (pressure: unknown = 100, changes: Json = {}): Json => ({
+  type: 'pipe', length: 0.39, left: 'open', temperature: 20, radius: 10, endCorrection: false, decay: 0.5, damping: 0.1,
+  blow: { pressure, duration: 2, distance: 4, thickness: 1, offset: 0.1, ratio: 5 }, ...changes,
+});
 export const instrument = (bodies: unknown, changes: Json = {}): Json => ({ format: 'acoustic-lens-instrument', version: 1, name: '標準の弦', bodies, ...changes });
 
 /** 項目を 1 つ除いた写し */

@@ -4,13 +4,13 @@ import { useShown } from '../hooks/use-player';
 import type { Size } from '../hooks/use-size';
 import { overlapOf } from '../model/overlap';
 import { singleOf } from '../model/overtone';
-import { grainPath, grainsOf, grainTimesOf, pressureBand, pressureLines, pressureReach, ROWS, tintsOf } from '../model/pipe';
+import { basePressureOf, grainPath, grainsOf, grainTimesOf, pressureBand, pressureLines, pressureReach, ROWS, tintsOf } from '../model/pipe';
 import type { Source } from '../model/source';
 import { drawnState, rangesAt } from '../model/slow';
 import { Chart, type FigureProps, fontFor, fitting, RANGE_FILL, WavePaths, widthOf } from './chart';
 import { OvertoneMarks, scaleOf, type Space } from './Overtone';
 
-const boundOf = (pipe: PipeDefinition): string => `${fixed(pipe.tap.pressure, 0)} Pa`;
+const boundOf = (pipe: PipeDefinition): string => `${fixed(basePressureOf(pipe), 0)} Pa`;
 /** 管の図の枠。左と右の余白（ピクセル）と、断面の高さ */
 function frameOf(pipe: PipeDefinition, size: Size, isSmall: boolean) {
   const { width, height } = size;
@@ -64,7 +64,7 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
 
   return (
     <Chart size={size} font={font} label={t.names[isClosed ? 'closed' : 'open']}>
-      {isMoving ? tintsOf(pressure, (cell) => Math.max(place(cell / cells), x(0) + push), pipe.tap.pressure, top, bottom).map(({ isHigh, shade, strength, path }) => (
+      {isMoving ? tintsOf(pressure, (cell) => Math.max(place(cell / cells), x(0) + push), basePressureOf(pipe), top, bottom).map(({ isHigh, shade, strength, path }) => (
         <path key={isHigh ? shade : -shade} data-part={isHigh ? 'high' : 'low'} d={path} fill={`var(--color-${isHigh ? 'high' : 'low'})`} opacity={strength * 0.85} />
       )) : null}
       <path data-part="wall" d={`M${x(0)} ${top}H${x(pipe.length)}M${x(0)} ${bottom}H${x(pipe.length)}`} stroke="var(--color-metal)" strokeWidth={4} />
@@ -84,10 +84,10 @@ export function PipeFigure({ handle, size, isSmall, look: { overtone }, text }: 
               {t.openEnd}
             </text>
           )}
-          <path d={`M${x(start)} ${y(pipe.tap.pressure)}H${x(stop)}M${x(start)} ${y(-pipe.tap.pressure)}H${x(stop)}`} stroke="var(--color-raised)" />
+          <path d={`M${x(start)} ${y(basePressureOf(pipe))}H${x(stop)}M${x(start)} ${y(-basePressureOf(pipe))}H${x(stop)}`} stroke="var(--color-raised)" />
           <path d={`M${x(start)} ${middle}H${x(stop)}`} stroke="var(--color-line)" />
           {[`+${bound}`, `−${bound}`].map((label, i) => (
-            <text key={label} x={x(stop) + 5} y={y(i === 0 ? pipe.tap.pressure : -pipe.tap.pressure) + font * 0.36}>
+            <text key={label} x={x(stop) + 5} y={y((i === 0 ? 1 : -1) * basePressureOf(pipe)) + font * 0.36}>
               {label}
             </text>
           ))}

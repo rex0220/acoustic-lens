@@ -1,9 +1,33 @@
 // 検査の済んだ定義を、計算に使う値にする（設計書 3.3）。SI 単位への換算は、ここだけで行う。
-import { AIR_GAS_CONSTANT, AIR_HEAT_RATIO, AIR_STIFFNESS, CELL_MULTIPLE, END_CORRECTION, ENDLESS_SECONDS, MAX_CELLS, MIN_CELLS, TARGET_RATE } from '../constants';
+import { AIR_GAS_CONSTANT, AIR_HEAT_RATIO, AIR_STIFFNESS, BLOWN_RATE, BREATH_FADE, CELL_MULTIPLE, END_CORRECTION, ENDLESS_SECONDS, JET, MAX_BLOWN_CELLS, MAX_CELLS, MIN_BLOWN_CELLS, MIN_CELLS, TARGET_RATE } from '../constants';
 import { smoothingWeights } from '../loss';
 import { fromGramsPerMeter, fromMilliseconds, fromMillimeters, fromPercent, toKelvin } from '../units';
 import { parseDefinition } from './parse';
-import type { Diagnostic, InstrumentDefinition, PipeDefinition, StringDefinition } from './types';
+import type { BlownPipeDefinition, Diagnostic, InstrumentDefinition, PipeDefinition, StringDefinition } from './types';
+
+/** 右の端に当てる息（設計書 7.3）。吹いている間、どれも変わらない */
+export interface Blow {
+  /** 吹き終わりの刻み */
+  readonly ticks: number;
+  /** 効き目が 0 から 1 になるまでの刻み（端数が出る）。吹き終わりの前も同じ */
+  readonly fadeTicks: number;
+  /** 息の速さ U（m/s） */
+  readonly speed: number;
+  /** 息の出口からエッジまで、揺れが届く時間 T（刻み。端数が出る） */
+  readonly delay: number;
+  /** 空気の密度 ρ（kg/m³） */
+  readonly density: number;
+  /** 口の流れ 1 m/s あたりの、出口での息の横のずれ（m）と、エッジに届くまでに育つ割合の対数 */
+  readonly bend: number;
+  readonly growth: number;
+  /** 流れの幅 b と、エッジのずれ y₀（m） */
+  readonly spread: number;
+  readonly offset: number;
+  /** 流れの分かれ方（m/s）が、1 刻みに 1 変わったときの音圧（Pa） */
+  readonly push: number;
+  /** 口を通る流れの太さの比の 2 乗 */
+  readonly opening: number;
+}
 
 /** 共鳴体 1 つ。波は、行きの波 N 個と、裏返した帰りの波 N 個をつないだ「輪」で持つ（AD-03）。値は、弦では傾き、管では `音圧 / γp₀`（AD-04） */
 export interface Body {
@@ -33,6 +57,8 @@ export interface Body {
   readonly start: readonly number[];
   /** 管の左の端から、1 刻みに 1 つずつ入れる波（P 個）。弦では空 */
   readonly tap: readonly number[];
+  /** 右の端に当てる息。吹く管でなければ `null` */
+  readonly blow: Blow | null;
 }
 
 /** 鳴らせる形にした定義。中の値は、どれも書き換えられない（DEF-05） */
@@ -65,6 +91,7 @@ function compileString(definition: StringDefinition): Body {
     stiffness: definition.tension,
     start: pluckedRing(frame.cells, length, fromPercent(definition.pluck.at), fromMillimeters(definition.pluck.height)),
     tap: [],
+    blow: null,
   });
 }
 
@@ -74,22 +101,54 @@ function compilePipe(definition: PipeDefinition): Body {
   const radius = fromMillimeters(definition.radius);
   const extension = definition.endCorrection ? END_CORRECTION * radius : 0; // 開いた端 1 つぶん
   const leftExtension = closed ? 0 : extension;
-  const frame = frameOf(definition, leftExtension + definition.length + extension, waveSpeed, closed ? -1 : 1);
-  const ticks = Math.round(fromMilliseconds(definition.tap.duration) / frame.tickSeconds);
+  const frame = frameOf(definition, leftExtension + definition.length + extension, waveSpeed, closed ? -1 : 1, definition.blow && BLOWN_CELLS);
   return finish({
     type: 'pipe',
     ...frame,
     leftExtension,
     stiffness: Math.PI * radius ** 2 * AIR_STIFFNESS,
     start: Array.from({ length: 2 * frame.cells }, () => 0),
-    tap: tapWave(ticks, definition.tap.pressure / AIR_STIFFNESS),
+    ...(definition.blow
+      ? { duration: definition.decay === null ? ENDLESS_SECONDS : definition.blow.duration + definition.decay, tap: [], blow: blowOf(definition.blow, waveSpeed, frame.tickSeconds) }
+      : { tap: tapWave(Math.round(fromMilliseconds(definition.tap.duration) / frame.tickSeconds), definition.tap.pressure / AIR_STIFFNESS), blow: null }),
   });
 }
 
+/** 息の値（設計書 7.3 の式の、変わらない所） */
+function blowOf({ pressure, duration, distance, thickness, offset, ratio }: BlownPipeDefinition['blow'], waveSpeed: number, tickSeconds: number): Blow {
+  const [reach, height] = [fromMillimeters(distance), fromMillimeters(thickness)];
+  const density = AIR_STIFFNESS / waveSpeed ** 2;
+  const speed = Math.sqrt((2 * pressure) / density);
+  const spread = JET.spread * height;
+  const depth = (4 / Math.PI) * Math.sqrt(2 * height * reach); // 口の効き目の長さ δ
+  return Object.freeze({
+    ticks: Math.round(duration / tickSeconds),
+    fadeTicks: BREATH_FADE / tickSeconds,
+    speed,
+    delay: reach / (JET.travel * speed) / tickSeconds,
+    density,
+    bend: (height / speed) * ratio,
+    growth: (JET.growth * reach) / height,
+    spread,
+    offset: fromMillimeters(offset),
+    push: (density * depth * spread) / reach / tickSeconds,
+    opening: (JET.narrowing / ratio) ** 2,
+  });
+}
+
+/** 長さの分け方の、1 秒の刻みの数の目安と、N の範囲 */
+interface CellRule {
+  readonly rate: number;
+  readonly min: number;
+  readonly max: number;
+}
+const CELLS: CellRule = { rate: TARGET_RATE, min: MIN_CELLS, max: MAX_CELLS };
+const BLOWN_CELLS: CellRule = { rate: BLOWN_RATE, min: MIN_BLOWN_CELLS, max: MAX_BLOWN_CELLS };
+
 /** 長さの分け方と、損失の係数（PHY-06、AD-02・AD-07） */
-function frameOf({ decay, damping }: Pick<StringDefinition, 'decay' | 'damping'>, length: number, waveSpeed: number, turnSign: 1 | -1) {
+function frameOf({ decay, damping }: Pick<StringDefinition, 'decay' | 'damping'>, length: number, waveSpeed: number, turnSign: 1 | -1, { rate: ticksPerSecond, min, max }: CellRule = CELLS) {
   const crossing = length / waveSpeed; // 端から端まで進む時間 τ
-  const cells = Math.min(MAX_CELLS, Math.max(MIN_CELLS, CELL_MULTIPLE * Math.round((crossing * TARGET_RATE) / CELL_MULTIPLE)));
+  const cells = Math.min(max, Math.max(min, CELL_MULTIPLE * Math.round((crossing * ticksPerSecond) / CELL_MULTIPLE)));
   const roundTrip = 2 * crossing;
   const rate = decay === null ? 0 : Math.log(1000) / decay; // 基音の減る速さ σ₁（1/s）。指定した秒数で 60 dB 小さくなる
   const smoothing = (2 * rate * damping * roundTrip * cells ** 2) / Math.PI ** 2;

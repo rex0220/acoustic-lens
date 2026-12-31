@@ -45,8 +45,12 @@ function momentRows({ before, after }: Comparison, text: Text): readonly Row[] {
     const last = values.map(isSilent).lastIndexOf(false);
     return values.map((value, index) => (isSilent(value) ? bars.silent : `${fixed(value, 1)}${index === last ? ' dB' : ''}`));
   };
+  const centroid = (state: State): string => {
+    const { centroid: value } = harmonicsOf(state);
+    return value === null ? t.nothing : hertz(value, 0);
+  };
   return [
-    both(m.centroid, (state) => hertz(harmonicsOf(state).centroid, 0)),
+    both(m.centroid, centroid),
     ...Array.from({ length: 12 }, (_, i) => both(i === 0 ? values.fundamental : values.overtone(String(i + 1)), (state) => joined(levels(harmonicsOf(state).bodies, i)))),
   ];
 }

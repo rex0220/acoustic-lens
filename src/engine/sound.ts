@@ -1,4 +1,5 @@
 // 聴く音: 刻みごとの値と、48 kHz の音への変換（PHY-08、設計書 3.4「聴く音」、AD-10・AD-13）。
+import type { Blown } from './blow';
 import type { Body } from './definition/compile';
 import { type Run, type Voice, voicesIn } from './run';
 
@@ -9,12 +10,20 @@ export const SAMPLE_RATE = 48_000;
 export const pipeGain = ({ stiffness, waveSpeed, tickSeconds }: Body): number => stiffness / (2 * Math.PI * waveSpeed * tickSeconds);
 
 /** 刻みごとの聴く音。弦は、左の端にかかる力（N）で、時刻は `tick + ½` 刻み。管は、右の開いた端から出る音（Pa）で、時刻は `tick` 刻み */
-export function heardAt({ body, ring }: Voice, tick: number): number {
+export function heardAt(voice: Voice, tick: number): number {
+  const { body, ring } = voice;
   if (tick < 0) return 0;
   if (body.type === 'string') return 2 * body.stiffness * ring.valueAt(tick, 2 * body.cells - 1);
+  if (voice.blown) return pipeGain(body) * (blownOutflow(voice, voice.blown, tick) - (tick === 0 ? 0 : blownOutflow(voice, voice.blown, tick - 1)));
   const end = body.cells - 1;
   return pipeGain(body) * (ring.valueAt(tick, end) - (tick === 0 ? 0 : ring.valueAt(tick - 1, end)));
 }
+/**
+ * 吹く管の、右の端から外へ出る流れ（÷ 2c）。たたく管の「輪の N−1 番」に当たる、`A − q/2`（設計書 7.3）。
+ * 吹き終わりの後も同じ式で、q を 0 とする。1 刻み後の輪の N 番になる。たたく管の式に替えると、1 刻みぶんの減りの段ができる。
+ */
+const blownOutflow = ({ body, ring }: Voice, { blow, breathing }: Blown, tick: number): number =>
+  tick < blow.ticks ? -breathing().flow[tick]! / (2 * body.waveSpeed) : ring.valueAt(tick + 1, body.cells);
 export const heardOffset = ({ type }: Body): number => (type === 'string' ? 0.5 : 0);
 
 /** カイザー窓を掛けた sinc。20 kHz まで通し、28 kHz より上を落とす */
@@ -93,11 +102,18 @@ function addSound(samples: Float64Array, voice: Voice, firstSample: number, coun
 /**
  * 聴く音の頭（弦では N、管では Pa）。音の倍率を決めるために使う（AUD-03、設計書 5.3）。
  * 共鳴体ごとの、初めの 2 周期の標本の頭を足す。音は減るだけなので、頭は初めにある。標本の取り方で、後の周期が最大 6% 高く出ることはある（付録 D.1）。
+ * 吹く管では、鳴り始めから吹き終わりまでの、刻みごとの値の頭。後は小さくなるだけ。
  */
 export function peakOf(run: Run): number {
   return voicesIn(run).reduce((sum, voice) => {
+    if (voice.blown) return sum + blownPeak(voice, voice.blown.blow.ticks);
     const samples = new Float64Array(Math.ceil((2 / voice.body.fundamental) * SAMPLE_RATE));
     addSound(samples, voice, 0, samples.length);
     return sum + samples.reduce((top, value) => Math.max(top, Math.abs(value)), 0);
   }, 0);
+}
+function blownPeak(voice: Voice, ticks: number): number {
+  let top = 0;
+  for (let tick = 0; tick <= ticks; tick++) top = Math.max(top, Math.abs(heardAt(voice, tick)));
+  return top;
 }

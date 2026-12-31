@@ -428,7 +428,7 @@ describe('前と後の表（UI-14）', () => {
     expect(names().slice(0, 7)).toEqual(['種類', '基音の周波数', '音名（A4=440 Hz）', '基音の波長', T.compare.louder, 'この時刻の値', 'スペクトルの重心']);
     expect([row('種類'), row('基音の周波数'), row('音名（A4=440 Hz）'), row('基音の波長')]).toEqual([['開管', '閉管'], ['440.0 Hz', '220.0 Hz'], ['A4 ±0 セント', 'A3 ±0 セント'], ['0.780 m', '1.560 m']]);
     expect(row(T.compare.louder)).toEqual(['0 dB', `${signed(20 * Math.log10(peakOf(closed) / peakOf(open)), 1)} dB`]);
-    expect([row('この時刻の値'), row('スペクトルの重心')]).toEqual([['', ''], [hertz(before!.centroid, 0), hertz(after!.centroid, 0)]]);
+    expect([row('この時刻の値'), row('スペクトルの重心')]).toEqual([['', ''], [hertz(before!.centroid!, 0), hertz(after!.centroid!, 0)]]);
     for (let n = 1; n <= 12; n++) {
       const [left, right] = row(n === 1 ? '1 倍音（基音）' : `${n} 倍音`);
       expect(left).toBe(`${fixed(before!.bodies[0]!.levels[n - 1]!, 1)} dB`);

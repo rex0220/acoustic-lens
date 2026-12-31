@@ -15,7 +15,7 @@ describe('倍音の大きさ（PHY-10、AD-11、R3）', () => {
       expect([tick, bodies.length]).toEqual([0, 1]);
       levelsOf(theory).forEach((level, i) => (level > -60 ? expect(Math.abs(bodies[0]!.levels[i]! - level), `${at}% の ${i + 1} 倍音`).toBeLessThan(0.05) : expect(bodies[0]!.levels[i]).toBeLessThan(-90)));
       bodies[0]!.frequencies.forEach((hertz, i) => expect(hertz / 220).toBeCloseTo(i + 1, 3));
-      expect(centroid / centroidOf(theory, 220)).toBeCloseTo(1, 2);
+      expect(centroid! / centroidOf(theory, 220)).toBeCloseTo(1, 2);
     }
   });
 
@@ -63,7 +63,7 @@ describe('倍音の大きさ（PHY-10、AD-11、R3）', () => {
     const pick = (levels: readonly number[]): number[] => [1, 2, 4, 6, 8, 10, 12].map((n) => Math.round(levels[n - 1]!));
     expect(pick(bodies[0]!.levels)).toEqual([-18, -12, -6, -3, -2, -1, 0]);
     expect(pick(levelsOf(heard))).toEqual([-2, 0, -7, -18, -28, -35, -42]);
-    expect([Math.round(centroid), Math.round(centroidOf(heard, run.bodies[0]!.fundamental))]).toEqual([939, 233]);
+    expect([Math.round(centroid!), Math.round(centroidOf(heard, run.bodies[0]!.fundamental))]).toEqual([939, 233]);
   });
 });
 
@@ -75,7 +75,7 @@ describe('弦が 2 本のとき（PHY-10・12、R4）', () => {
     const { bodies, centroid } = harmonicsAt(0, low, high);
     expect(bodies.map(({ frequencies }) => Math.round(frequencies[1]!))).toEqual([440, 880]);
     expect(bodies.map(({ levels }) => levels.slice(0, 4).map(Math.round))).toEqual([[-6, -9, -14, -27], [0, -2, -8, -21]]);
-    expect(Math.round(centroid)).toBe(811);
+    expect(Math.round(centroid!)).toBe(811);
     // 1 本だけのときと、大きさの比は同じ
     const alone = harmonicsAt(0, low).bodies[0]!.levels;
     bodies[0]!.levels.forEach((level, i) => expect(level - bodies[0]!.levels[0]!).toBeCloseTo(alone[i]! - alone[0]!, 9));
@@ -90,7 +90,7 @@ describe('弦が 2 本のとき（PHY-10・12、R4）', () => {
   it('順を入れ替えると、並びだけが入れ替わる', () => {
     const [a, b] = [harmonicsAt(0, low, high), harmonicsAt(0, high, low)];
     expect([...b.bodies].reverse()).toEqual(a.bodies);
-    expect(b.centroid).toBeCloseTo(a.centroid, 9);
+    expect(b.centroid).toBeCloseTo(a.centroid!, 9);
   });
 
   it('先に消えた弦の倍音も、有限の値のまま小さくなる', () => {

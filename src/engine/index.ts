@@ -15,3 +15,5 @@ export { peakOf, renderSound, SAMPLE_RATE } from './sound';
 export { AIR_STIFFNESS } from './constants';
 export { type Range, rangeOf } from './range';
 export { type Arrival, arrivalsOf } from './arrivals';
+export { type Sounding, soundingOf, type Steady, steadyOf, type SteadySound } from './steady';
+export { type Breath, breathOf, breathRangeOf } from './breath';

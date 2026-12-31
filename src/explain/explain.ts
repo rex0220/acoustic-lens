@@ -70,6 +70,7 @@ function ended(situation: Situation): Scene {
 
 function begun({ definition: { bodies } }: Situation): Scene {
   const [body] = bodies;
+  if (body.type === 'pipe' && !body.tap) throw new Error('吹く管の解説は、まだありません'); // 画面からは、まだ選べない（設計書 7.12 の 2 で足す）
   if (body.type === 'pipe') return { kind: 'tap', pressure: body.tap.pressure, duration: body.tap.duration / 1000, hasCorrection: body.endCorrection };
   const plucks = bodies.flatMap((each) => (each.type === 'string' ? [{ at: each.pluck.at, height: each.pluck.height / 1000 }] : []));
   const [one, other] = plucks;
@@ -125,7 +126,7 @@ function returned(situation: Situation): Scene {
 
 function travelling({ definition: { bodies }, run, state }: Situation): Scene {
   const [body] = bodies;
-  if (body.type === 'pipe' && state.tick < run.tapEnd) return { kind: 'tapping', front: Math.min(run.bodies[0]!.waveSpeed * state.seconds, body.length), until: body.tap.duration / 1000 };
+  if (body.type === 'pipe' && body.tap && state.tick < run.tapEnd) return { kind: 'tapping', front: Math.min(run.bodies[0]!.waveSpeed * state.seconds, body.length), until: body.tap.duration / 1000 };
   const [first, ...rest] = headsOf(run, state, bodies.map(({ length }) => length));
   if (first === undefined) return { kind: 'turning', end: turningEndOf(state) };
   const heads = [first, ...rest] as const;

@@ -1,9 +1,9 @@
 // 計算の時間を測って書き出す（STP-04、設計書 付録 A.7・C.5）。遅い機械もあるので、時間では落とさない。
 // 数字を見るときは、これだけを動かす: npx vitest run tests/time.test.ts --reporter=default
 import { expect, it } from 'vitest';
-import { energyOf, harmonicsOf, pressureOf, renderSound, type Run, shapeOf } from '../src/engine';
+import { breathRangeOf, energyOf, harmonicsOf, peakOf, pressureOf, rangeOf, renderSound, type Run, shapeOf, steadyOf } from '../src/engine';
 import { SAMPLES } from '../src/samples';
-import { HARDEST, type Json, pipe, runOf, stateOf, string } from './helpers';
+import { blown, HARDEST, type Json, pipe, runOf, stateOf, string } from './helpers';
 
 const milliseconds = (work: () => void): number => {
   const start = performance.now();
@@ -53,4 +53,26 @@ it('鳴り終わりへ初めて移る時間と、音を作る時間を書き出�
   console.log(lines.join('\n'));
   expect(measured).toHaveLength(99);
   expect(lines).toHaveLength(9);
+});
+
+it('吹く管の、2 秒ぶんを計算する時間と、1 枚の絵に要る値を読む時間を書き出す（STP-04、設計書 7.3）', () => {
+  const cases: Json[] = [{}, { length: 0.2 }, { length: 0.65 }, { length: 1 }, { length: 1.5, decay: 0.2 }, { length: 1.5, decay: null }, { length: 1.5, decay: 0.2, left: 'closed', temperature: -10, radius: 20, endCorrection: true }];
+  const lines = cases.map((changes) => {
+    let run!: Run;
+    const first = milliseconds(() => {
+      run = runOf(blown(300, changes));
+      steadyOf(run);
+      peakOf(run);
+      readAll(run, Math.round(run.blowEnd! / 2));
+    });
+    const frame = Math.max(...Array.from({ length: 5 }, (_, i) => milliseconds(() => {
+      const tick = Math.round(run.blowEnd! * (0.3 + 0.1 * i));
+      readAll(run, tick);
+      rangeOf(run, tick, 0);
+      breathRangeOf(run, tick);
+    })));
+    return `吹く管: 初めて ${first.toFixed(0)} ms、1x の 1 枚は最大 ${frame.toFixed(1)} ms  ${JSON.stringify(changes)}`;
+  });
+  console.log(lines.join('\n'));
+  expect(lines).toHaveLength(cases.length);
 });

@@ -24,5 +24,27 @@ export const CELL_MULTIPLE = 8;
 export const MIN_CELLS = 96;
 export const MAX_CELLS = 512;
 
+/** 吹く管の、1 秒の刻みの数の目安と、N の範囲（AD-28）。2 秒ぶんを、鳴り始めから順に計算するので、たたく管より粗くする */
+export const BLOWN_RATE = 72_000;
+export const MIN_BLOWN_CELLS = 64;
+export const MAX_BLOWN_CELLS = 256;
+
+/**
+ * 息の式の定数（設計書 7.3）。名前の無い数の比で、単位は無い。
+ * Terrien ほか（arXiv:1403.7487）の (1) 式と、Auvray ほか（arXiv:1601.05545）の値。実物の笛に合わせたものではなく、仮の値として使う。
+ */
+export const JET = {
+  /** 流れの幅 b は、息の厚さのこの倍 */
+  spread: 2 / 5,
+  /** 息に乗って進む間に、揺れが育つ割合。長さ ÷ 息の厚さに掛ける */
+  growth: 0.3,
+  /** 揺れが進む速さは、息の速さのこの倍 */
+  travel: 0.4,
+  /** 口を通る流れが、渦になる前に細くなる割合 */
+  narrowing: 0.6,
+} as const;
+/** 息の効き目を、0 と 1 の間でなめらかにつなぐ時間（秒）。吹き始めと、吹き終わりの前。仮の値で、出典は無い */
+export const BREATH_FADE = 0.02;
+
 /** 「減らない」ときの、鳴り終わりの時刻（秒）（DEF-07） */
 export const ENDLESS_SECONDS = 10;

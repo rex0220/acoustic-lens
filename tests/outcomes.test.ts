@@ -96,7 +96,7 @@ describe('弾く位置（TST-03）', () => {
   it('端の近くのほうが明るい。重心が、中央の 1.5 倍以上。高さは変わらない', () => {
     end.forEach(({ label, run }, i) => {
       const other = middle[i]!.run;
-      expect(harmonicsOf(stateOf(run, 0)).centroid / harmonicsOf(stateOf(other, 0)).centroid, label).toBeGreaterThan(1.5);
+      expect(harmonicsOf(stateOf(run, 0)).centroid! / harmonicsOf(stateOf(other, 0)).centroid!, label).toBeGreaterThan(1.5);
       expect(Math.abs(centsBetween(pitchOf(run), pitchOf(other))), label).toBeLessThan(1);
     });
   });
