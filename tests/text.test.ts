@@ -62,7 +62,7 @@ describe('2 つの言語（UI-10）', () => {
   /** 文を、すべて集める。関数には、目印の文字を渡す */
   const texts = (value: unknown, at = ''): (readonly [string, string])[] => {
     if (typeof value === 'string') return [[at, value]];
-    if (typeof value === 'function') return [[at, (value as (...marks: string[]) => string)('〈1〉', '〈2〉', '〈3〉')]];
+    if (typeof value === 'function') return [[at, (value as (...marks: string[]) => string)('〈1〉', '〈2〉', '〈3〉', '〈4〉', '〈5〉')]];
     return Object.entries(value as object).flatMap(([key, inner]) => texts(inner, `${at}.${key}`));
   };
   it('同じ場所に、空でない文がある。英語の文に日本語が残らず、渡した値を捨てない', () => {

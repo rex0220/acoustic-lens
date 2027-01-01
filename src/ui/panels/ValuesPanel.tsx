@@ -43,7 +43,8 @@ function Values({ handle: { player, stage }, text }: { readonly handle: PlayerHa
   const [body] = definition.bodies;
   const { bodies } = harmonicsOf(state);
   const energies = run.bodies.map((_, index) => energyOf(state, index).shares);
-  const share = (of: (shares: Shares) => number): ReactNode => (energies.some((shares) => shares === null) ? t.noWave : joined(energies.map((shares) => percent(of(shares!))), '%'));
+  // 吹いても鳴らない管では、とても小さい揺れの割合を、倍音として出さない（UI-20）
+  const share = (of: (shares: Shares) => number): ReactNode => (basis === 'silent' ? text.compare.nothing : energies.some((shares) => shares === null) ? t.noWave : joined(energies.map((shares) => percent(of(shares!))), '%'));
   const { through } = shapeOf(state, 0);
   // 吹いた音の 1 倍音は、管の基音とも、鳴っている高さとも違うので、「基音」とは書かない（P48、7.8）
   const nameOf = (i: number): string => (i === 0 && run.blowEnd === null ? t.fundamental : t.overtone(String(i + 1)));

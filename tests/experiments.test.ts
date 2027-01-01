@@ -92,7 +92,7 @@ describe('見どころ（UI-16）', () => {
     for (const id of IDS) {
       const { player, look } = opened(id);
       for (const scene of ['pulled', 'tap', 'blow'] as const) expect(guideOf(player, scene, look(), false)?.id).toBe(id);
-      for (const scene of ['playing', 'slow', 'end', 'unwritten'] as const) expect(guideOf(player, scene, look(), false)).toBeNull();
+      for (const scene of ['playing', 'slow', 'end', 'blown', 'silent', 'mouth'] as const) expect(guideOf(player, scene, look(), false)).toBeNull();
     }
   });
 

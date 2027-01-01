@@ -154,12 +154,19 @@ export const ja = {
       strongest: (number: string, gap: string) => `いま、いちばん強いのは ${number} 倍音で、基音は、それより ${gap} 小さい音です。`,
       fading: '高い倍音ほど早く減るので、音は、だんだん柔らかくなります。',
       steady: '減らない設定なので、この音色のまま続きます。',
-      /** 弱い倍音のわけ（5.9）。右は、弾く位置 */
+      blown: '倍音の大きさは、音が続いているときの値です。',
+      /** 吹く閉管の偶数倍で、聴こえるもの */
+      driven: (numbers: string) => `${numbers} 倍音は、管では響かず、息が口の空気をじかに揺らす、わずかな音です。`,
+      /** 弱い倍音のわけ（5.9）。右は、弾く位置か、吹いて鳴っている倍音の番号 */
       weak: {
         absent: (numbers: string, _at: string) => `${numbers} 倍音は、この管にはありません。片方の端が閉じていると、1 往復で正負が逆になるので、奇数倍だけになります。`,
         node: (numbers: string, at: string) => `${numbers} 倍音は、鳴りません。弾いた ${at} の所が、その倍音の節（動かない所）に当たるからです。`,
         near: (numbers: string, at: string) => `${numbers} 倍音は、初めから、ほぼ 0 です。弾いた ${at} の所が、その倍音の節（動かない所）に近いからです。`,
         untapped: (numbers: string, _at: string) => `${numbers} 倍音は、初めから、ほぼ 0 です。たたいた波に、その高さの成分が、ほとんどありません。`,
+        dull: (numbers: string, _number: string) => `${numbers} 倍音は、ほぼ 0 です。片方の端が閉じていると、1 往復で正負が逆になるので、管は、奇数倍の高さでしか響きません。`,
+        skipped: (numbers: string, number: string) => `${numbers} 倍音は、ほぼ 0 です。${number} 倍音の高さでくり返す音なので、その整数倍だけになるからです。`,
+        uneven: (numbers: string, number: string) => `${numbers} 倍音は、ほぼ 0 です。${number} 倍音の高さでくり返すので、その整数倍だけになり、片方の端が閉じた管は、その中の奇数倍だけで響きます。`,
+        unblown: (numbers: string, _at: string) => `${numbers} 倍音は、吹いている間も、ほぼ 0 です。息が起こす揺れに、その高さの成分が、ほとんどありません。`,
         faded: (numbers: string, _at: string) => `${numbers} 倍音は、鳴っている間に減って、ほぼ 0 になりました。高い倍音ほど、早く減ります。`,
       } satisfies Record<Weakness, unknown>,
     },
@@ -170,6 +177,90 @@ export const ja = {
         string: '両端は固定されていて、動けません。だから、波は、端に着くたびに、正負が逆になって返ります。1 往復で 2 回逆になるので、元の向きに戻ります。',
         open: '両端が開いているので、波は、端に着くたびに、音圧の正負が逆になって返ります。1 往復で 2 回逆になるので、元の向きに戻ります。',
         closed: '開いた右の端では、音圧の正負が逆になって返り、閉じた左の端では、同じ正負のまま返ります。1 往復しても逆のままなので、元に戻るには、2 往復かかります。',
+      },
+      breath: '吹いている間は、右の端で返る波に、息が足した分も加わります。',
+    },
+    /** 吹く管だけの場面（7.9）。1 秒あたりの量は、右の `each` で書く */
+    blown: {
+      /** 1x で動いている間。題は、`playing` と同じ */
+      courses: {
+        rising: '音は、まだ育つ途中です。',
+        unfinished: '音は、まだ育つ途中で、吹き終わるまでには、育ちきりません。',
+        lasting: '息が足す分と、失われる分が釣り合って、同じ大きさで続いています。',
+        fading: '吹き終わって、息が足す分は、もうありません。音は、だんだん小さくなっています。',
+        ringing: '吹き終わって、息が足す分は、もうありません。減らない設定なので、音は、同じ大きさで続いています。',
+      },
+      near: (number: string, natural: string) => `管の ${number} 倍音（${natural}）に近い高さです。`,
+      back: (number: string) => `管の ${number} 倍音の高さです。`,
+      /** 届く時間と、周期の比（UI-19、2B-07） */
+      reach: (delay: string, share: string) => `息が届く時間は ${delay}で、この音の 1 周期の ${share} 倍です。`,
+      best: '息は、周期の 0.3 倍くらいで着くときに、いちばん強く波を押します。',
+      leap: (delay: string, first: string, number: string, share: string) => `息が届く時間は ${delay}で、1 倍音の周期の ${first} 倍、${number} 倍音の ${share} 倍です。`,
+      leapt: {
+        open: (number: string) => `それで、1 倍音より ${number} 倍音のほうが、強く育ちます。`,
+        /** 2 倍音のすぐ次。もっと上では、`higher` */
+        closed: '閉じた管は、2 倍音では響かないので、次の 3 倍音が、1 倍音より強く育ちます。',
+        higher: (number: string) => `閉じた管は、偶数倍では響かないので、奇数倍の中の ${number} 倍音が、1 倍音より強く育ちます。`,
+      },
+      silent: {
+        titles: { losing: '吹いても、鳴りません', late: '育つのが遅くて、鳴りません' },
+        losing: '息が足す分より、失われる分（口の渦と、管の中）のほうが多いので、小さな揺れが育ちません。',
+        late: (duration: string) => `息が足す分のほうが多いので、小さな揺れは、少しずつ育ちます。でも、育つのが遅いので、吹いている ${duration}では、音になりません。`,
+        none: '音が無いので、高さも倍音も、まだありません。',
+      },
+      /** 何を変えると鳴るか（2B-08）。右は、鳴る倍音の番号 */
+      remedies: {
+        blow: (value: string, number: string) => `吹く強さを ${value} にすると、${number} 倍音で鳴ります。`,
+        length: (value: string, number: string) => `長さを ${value} に縮めると、${number} 倍音で鳴ります。`,
+        decay: (value: string, number: string) => `減り方を ${value}に延ばすと、${number} 倍音で鳴ります。`,
+        none: '標準の値に戻すと、鳴ります。',
+      },
+      released: {
+        title: '吹き終わりです',
+        unfinished: 'まだ育っている途中ですが、息を止めました。',
+        stopped: '息を止めました。',
+        fading: (time: string) => `息が足す分が無くなったので、ここからは、減り方のとおりに小さくなります。基音なら、${time}で 60 dB です。`,
+        ringing: '息が足す分は無くなりましたが、減らない設定なので、ここからも、同じ大きさで続きます。',
+        back: (pitch: string, number: string, natural: string) => `高さは、吹いている間の ${pitch} から、管の ${number} 倍音の ${natural} に戻ります。`,
+        same: (number: string, natural: string) => `高さは、管の ${number} 倍音の ${natural} のままです。`,
+      },
+      growing: {
+        titles: { rising: '音が、育つ途中です', unfinished: '音が、育ちきりません', lasting: '同じ大きさで、続いています' },
+        passed: (time: string, trips: string) => `吹き始めから ${time}で、波は ${trips} 往復しました。`,
+        why: '管の中の波が、息をわずかに揺らし、遅れて着いたその揺れが、波を押して、大きくします。',
+        share: (share: string) => `いまの大きさは、続いているときの ${share} です。`,
+        same: 'いまの大きさは、続いているときと、ほぼ同じです。',
+        last: (share: string) => `いまの大きさは、吹き終わる直前の ${share} です。吹いている間には、育ちきりません。`,
+        balance: (fed: string, vortex: string, pipe: string) => `続いているときは、息が足す分（1 秒に ${fed}）と、失われる分（口の渦で ${vortex}、管の中で ${pipe}）が、釣り合います。だから、それより大きくも、小さくもなりません。`,
+        /** 減らない設定では、失われるのは口の渦だけ */
+        alone: (fed: string) => `続いているときは、息が足す分（1 秒に ${fed}）が、そのまま、口の渦で失われます。だから、それより大きくも、小さくもなりません。減らない設定なので、管の中では失われません。`,
+      },
+      lap: (time: string) => `吹き始めから ${time}です。`,
+      mouth: {
+        titles: { inward: '口の空気は、中へ動いています', outward: '口の空気は、外へ動いています', still: '口の空気は、まだ動いていません' },
+        inward: (speed: string) => `口の空気は、いま、${speed} で、管の中へ動いています。`,
+        outward: (speed: string) => `口の空気は、いま、${speed} で、管の外へ動いています。`,
+        still: '管の中に、まだ波が無いので、口の空気は動いていません。',
+        late: (delay: string, share: string) => `息は、口を横切るのに ${delay}（この音の 1 周期の ${share} 倍）かかるので、空気の動きに遅れて着きます。この遅れが、ちょうどよいときに、音が育ちます。`,
+        share: (inward: string) => `いま着いている息は、${inward} が管の中へ、残りが外へ向いています。`,
+      },
+      /** 右の端で返った波に、息が足した分 */
+      fed: (head: string, end: string, flipped: string, added: string, after: string) => `${head}が${end}に着き、正負が逆（${flipped}）になり、息が足した ${added} と合わせて、${after} になって返りました`,
+      end: {
+        faded: (time: string) => `吹き終わりから ${time}で、基音が 60 dB 小さくなりました。大きさは、吹き終わりの 1000 分の 1 です。`,
+        higher: (time: string, number: string) => `吹き終わりから ${time}たちました。基音なら、60 dB 小さくなる時間です。鳴っていた ${number} 倍音は、それより早く減りました。`,
+      },
+      after: {
+        passed: (time: string, trips: string) => `吹き終わりから ${time}で、波は ${trips} 往復しました。`,
+        quieter: (level: string) => `音の大きさは、吹き終わりより ${level} 小さくなりました。`,
+        energy: (share: string) => `残っているエネルギーは、吹き終わりの ${share} です。`,
+        counting: '吹き終わって、息が足す分は、もうありません。図の下の、音圧の曲線の形を、覚えておいてください。',
+        trips: (trips: string, time: string) => `吹き始めから ${trips} 往復しました。吹き終わりから ${time}です。`,
+        /** 上の倍音で鳴っているときの、高さのわけ */
+        pitch: {
+          open: (time: string, number: string, count: string) => `1 往復（${time}）の間に、同じ形を ${number} 回くり返すので、1 秒に ${count} 回です。これが、音の高さです。`,
+          closed: (time: string, number: string, count: string) => `左の端が閉じているので、2 往復（${time}）の間に、同じ形を ${number} 回くり返し、1 秒に ${count} 回です。これが、音の高さです。`,
+        },
       },
     },
     end: {
@@ -192,8 +283,6 @@ export const ja = {
       corrected: '理想の管に、開口端補正を入れた計算です。',
       guide: (step: string, begin: string) => `「${step}」で、波の進みを少しずつ追えます。「${begin}」で動き続け、速さが 1x なら、音が出ます。`,
     },
-    /** 吹く管の、まだ文を書いていない場面。設計書 7.12 の 4 で、無くす */
-    unwritten: { title: '吹いている音です', note: 'この場面の解説は、まだ書いていません。' },
     tenth: {
       title: (trips: string) => `${trips} 往復しました`,
       earlyTitle: 'まだ、1 往復していません',
@@ -393,6 +482,8 @@ export const ja = {
     tapping: 'まだ、たたいている途中です。形の線は、たたき終わってから引きます。',
     silent: (n: string) => `${n} 倍音は、鳴っていません。`,
     absent: (n: string) => `この管には、${n} 倍音はありません。`,
+    /** 吹く閉管の偶数倍。響かないが、わずかに鳴ることはある */
+    dull: (n: string) => `この管は、${n} 倍音の高さでは響きません。`,
   },
   wave: {
     title: '波形の長さ',

@@ -58,6 +58,12 @@ const wave = (value: number, unit: string, small: string): string => {
 export const waveHeight = (metres: number): string => wave(metres * 1e3, 'mm', 'µm');
 /** 管の音圧。「+98.2 Pa」「−45.3 mPa」 */
 export const wavePressure = (pascals: number): string => wave(pascals, 'Pa', 'mPa');
+/** 口を通る空気の速さ（m/s）の大きさ。有効数字 3 桁で、小さければ mm/s か µm/s で書く。「0.257 m/s」「7.90 mm/s」 */
+export function airSpeed(value: number): string {
+  const size = Math.abs(value);
+  const [each, unit] = size >= 0.1 ? [1, 'm/s'] : size >= 1e-4 ? [1e3, 'mm/s'] : [1e6, 'µm/s'];
+  return `${significant(size * each)} ${unit}`;
+}
 export const millimetres = (value: number): string => `${fixed(value * 1e3, 2)} mm`;
 export const millimetresPerSecond = (value: number): string => `${fixed(value * 1e3, 1)} mm/s`;
 

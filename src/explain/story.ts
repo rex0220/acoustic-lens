@@ -11,8 +11,8 @@ export interface Story {
 /** 倍音の段落。弦が 2 本で、1 本ずつ違えば 2 つ */
 export interface Overtones {
   readonly voices: readonly [Voiced] | readonly [Voiced, Voiced];
-  /** この先の変わり方。鳴り終わりでは `null` */
-  readonly course: 'fading' | 'steady' | null;
+  /** この先の変わり方。`blown` は、吹いて育つ途中で、続いているときの値。`lasting` は、吹いて続いている間。鳴り終わりでは `null` */
+  readonly course: 'fading' | 'steady' | 'blown' | 'lasting' | null;
 }
 /** 元の形と比べた結果。`near` は少し、`changed` はだいぶ、形が変わった。`share` は、振れ幅の割合（0〜1） */
 export interface Returned {
@@ -24,6 +24,21 @@ export interface Bounce {
   readonly from: number;
   readonly to: number;
   readonly arrivals: readonly Arrival[];
+  /** 吹いている間か。右の端で返る波に、息が足した分が入る */
+  readonly isBlown: boolean;
+}
+/** 吹いている間の、大きさの移り方（P58）。`rising` は、育っている途中。`unfinished` は、吹き終わるまでに育ちきらない。`lasting` は、釣り合って続いている */
+export type Growth = 'rising' | 'unfinished' | 'lasting';
+/** 息が届く時間と、周期の比（UI-19、2B-07） */
+export interface Reach {
+  /** 届く時間（秒） */
+  readonly delay: number;
+  /** 鳴っているのが、管の何倍音か */
+  readonly number: number;
+  /** 鳴っている倍音の周期の、何倍か */
+  readonly share: number;
+  /** 1 倍音の周期の、何倍か */
+  readonly first: number;
 }
 /** 2 本の基音のずれ。`offset` は、1 周期の中の割合（0〜0.5） */
 export interface Beat {
@@ -45,16 +60,38 @@ export type Scene =
       readonly overtones: Overtones;
     }
   /** 遅い速さ。`trip` は、何往復めか。`speed` は、何分の 1 の速さか */
-  | { readonly kind: 'slow'; readonly trip: number; readonly tripTime: number; readonly speed: number }
-  | { readonly kind: 'end'; readonly time: number; readonly trips: number; readonly isFading: boolean; readonly overtones: Overtones }
+  | { readonly kind: 'slow'; readonly trip: number; readonly tripTime: number; readonly speed: number; readonly isBlown: boolean }
+  /** `after` は、吹く管で、吹き終わりからの時間（秒）と、鳴っていた倍音。ほかでは `null` */
+  | { readonly kind: 'end'; readonly time: number; readonly trips: number; readonly isFading: boolean; readonly overtones: Overtones; readonly after: { readonly time: number; readonly number: number } | null }
   /** 弦の鳴り始め。`at` は %、`height` は m。2 本とも同じなら 1 つ */
   | { readonly kind: 'pulled'; readonly plucks: readonly { readonly at: number; readonly height: number }[] }
   /** 管の鳴り始め。たたく波の頭（Pa）と、長さ（秒） */
   | { readonly kind: 'tap'; readonly pressure: number; readonly duration: number; readonly hasCorrection: boolean }
   /** 吹く管の、吹き始める前。吹く強さ（Pa）と、吹いている長さ（秒） */
   | { readonly kind: 'blow'; readonly pressure: number; readonly duration: number; readonly hasCorrection: boolean }
-  /** 吹く管の、まだ文を書いていない場面。設計書 7.12 の 4 で、無くす */
-  | { readonly kind: 'unwritten' }
+  /** 吹く管が、1x で動いている。`natural` は、鳴っている倍音の、管の高さ。`reach` は、吹き終わりの後では `null` */
+  | {
+      readonly kind: 'blown';
+      readonly pitch: number;
+      readonly note: Note;
+      readonly number: number;
+      readonly natural: number;
+      readonly course: Growth | 'fading' | 'ringing';
+      readonly reach: Reach | null;
+      readonly hasCorrection: boolean;
+      readonly overtones: Overtones;
+    }
+  /** 吹いても鳴らない（UI-20）。`losing` は、育たない。`late` は、育つのが遅く、吹いている `duration` 秒では足りない */
+  | { readonly kind: 'silent'; readonly why: 'losing' | 'late'; readonly duration: number }
+  /** 吹き終わり。高さは、`pitch` から、管の倍音 `natural` に戻る。`decay` は、減り方（秒） */
+  | { readonly kind: 'released'; readonly isUnfinished: boolean; readonly decay: number | null; readonly number: number; readonly pitch: number; readonly natural: number }
+  /** 吹いている間の、0.1 秒の目盛り。`share` は、続いているときの大きさとの比。足す分と失う分は、続いているときの、1 秒あたり（W）。`pipe` は、減らない設定では `null` */
+  | { readonly kind: 'growing'; readonly time: number; readonly trips: number; readonly growth: Growth; readonly share: number; readonly fed: number; readonly vortex: number; readonly pipe: number | null }
+  /** 吹いている間の、往復の節目 */
+  | { readonly kind: 'lap'; readonly trips: number; readonly time: number; readonly reach: Reach; readonly bounce: Bounce | null }
+  /** 吹いている間の、ほかの所。口の空気の速さ（m/s、管の中へが正）と、遅れて着いた息が中へ向いている割合 */
+  | { readonly kind: 'mouth'; readonly flow: number; readonly inward: number; readonly reach: Reach }
+  /** `time` と `trips` は、鳴り始めから。吹く管では、吹き終わりから */
   | {
       readonly kind: 'tenth';
       readonly time: number;
@@ -80,8 +117,8 @@ export type Scene =
       readonly other: { readonly tripTime: number; readonly gap: Gap } | null;
       readonly bounce: Bounce | null;
     }
-  /** 管の往復の節目 */
-  | { readonly kind: 'front'; readonly trips: number; readonly time: number; readonly tripTime: number; readonly fundamental: number; readonly bounce: Bounce | null }
+  /** 管の往復の節目。`trips` は、鳴り始めから。`time` も同じで、吹く管では、吹き終わりから。`number` は、鳴っている倍音（たたく管では 1） */
+  | { readonly kind: 'front'; readonly trips: number; readonly time: number; readonly tripTime: number; readonly fundamental: number; readonly number: number; readonly bounce: Bounce | null }
   | { readonly kind: 'bounced'; readonly bounce: Bounce }
   /** `next` は、次に端に着くまでの時間と、着く端 */
   | { readonly kind: 'travelling'; readonly heads: readonly [Head, ...Head[]]; readonly next: { readonly index: number; readonly time: number; readonly end: 'left' | 'right' | 'both' } }

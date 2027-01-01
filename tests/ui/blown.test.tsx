@@ -224,6 +224,17 @@ describe('吹いた音の、計測と値（UI-09・UI-11・UI-14、P48・P52）'
     showPair({ after: TAPPED, tick: 1000 });
     expect([meter('基音の周波数'), meter('基音の波長'), document.querySelectorAll('.meters-panel p').length]).toEqual(['440.0 Hz', '0.780 m', 0]);
   });
+  it('値の欄: 鳴らない管では、倍音ごとの割合を「—」にする。とても小さい揺れから、倍音を出さない（UI-20）。鳴る管では出る', () => {
+    const shares = (): (string | undefined)[] => { const now = readings(); return ['1 倍音', '2 倍音', '8 倍音', '9 倍音から上', '通り抜ける流れ'].map((name) => now.get(name)); };
+    showPair({ after: SILENT, tick: at(SILENT, 1) });
+    for (const seconds of [1, 2.2]) {
+      seek(at(SILENT, seconds));
+      for (const written of shares()) expect(written).toMatch(/—$/);
+      expect(shares().join()).not.toContain('%');
+    }
+    showPair({ after: WEAK, tick: at(WEAK, 1) });
+    expect(shares()[0]).toMatch(/97\.\d\d%$/);
+  });
   it('値の欄: 息が足す分と、失う分、速さ、届く時間、周期との比。吹き終わると「—」。たたく管には無い', () => {
     const NAMES = ['息が足す分（1 秒に）', '口の渦で失う分（1 秒に）', '管の中で失う分（1 秒に）', '息の速さ', '息が届く時間', '届く時間 ÷ 音の周期'];
     const first = (): (string | undefined)[] => { const now = readings(); return NAMES.map((name) => now.get(name)); };

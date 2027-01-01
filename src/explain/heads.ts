@@ -39,3 +39,24 @@ export function headsOf(run: Run, state: State, lengths: readonly number[]): Hea
     );
   });
 }
+
+/** 頭とみなす、いちばん大きい値に対する割合と、比べる幅（マスの数の、何分の 1）。端に着いた波の数え方（engine/arrivals.ts）と同じ */
+const LOUD = 0.3;
+const WIDTH = 1 / 16;
+/** 吹く管の、行きと帰りの波の、先に端に着く頭。上の倍音で鳴る管では、山と谷がいくつも並ぶので、向きごとに 1 つだけ選ぶ */
+export function nextHeadsOf(run: Run, state: State, length: number): Head[] {
+  const { positions, forward, backward } = pressureOf(state, 0)!;
+  const { length: reached, waveSpeed } = run.bodies[0]!;
+  const top = [forward, backward].flatMap((wave) => Array.from(wave, Math.abs)).reduce((a, b) => Math.max(a, b), 0);
+  const isHead = (wave: Float64Array, place: number): boolean => {
+    const [value, near] = [wave[place]!, Math.floor(wave.length * WIDTH)];
+    return Math.abs(value) >= LOUD * top && wave.subarray(Math.max(0, place - near), place + near + 1).every((other) => other * Math.sign(value) <= Math.abs(value));
+  };
+  return ([['right', forward], ['left', backward]] as const).flatMap(([way, wave]): Head[] => {
+    const places = Array.from(wave, (_, place) => place).filter((place) => place > 0 && place < wave.length - 1 && isHead(wave, place));
+    const place = way === 'right' ? places.at(-1) : places[0];
+    if (place === undefined) return [];
+    const share = (place + 0.5) / wave.length;
+    return [{ index: 0, way, value: wave[place]!, place: Math.min(Math.max(positions[place]!, 0), length), time: ((way === 'right' ? 1 - share : share) * reached) / waveSpeed }];
+  });
+}

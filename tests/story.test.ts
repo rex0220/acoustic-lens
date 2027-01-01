@@ -326,11 +326,11 @@ describe('いつ見ても同じ文（UI-10）', () => {
 });
 
 it('場面の種類は、すべて、どれかのテストで文にしている', () => {
-  const kinds: Record<Scene['kind'], true> = { playing: true, slow: true, end: true, pulled: true, tap: true, blow: true, unwritten: true, tenth: true, counting: true, counted: true, triangle: true, front: true, bounced: true, travelling: true, turning: true, tapping: true };
+  const kinds: Record<Scene['kind'], true> = { playing: true, slow: true, end: true, pulled: true, tap: true, blow: true, blown: true, silent: true, released: true, growing: true, lap: true, mouth: true, tenth: true, counting: true, counted: true, triangle: true, front: true, bounced: true, travelling: true, turning: true, tapping: true };
   const seen = new Set<string>();
-  for (const bodies of [[string()], [pipe({ left: 'closed' })], [pipe({ decay: null, endCorrection: true, length: 0.2, radius: 20 })], [blown()]]) {
+  for (const bodies of [[string()], [pipe({ left: 'closed' })], [pipe({ decay: null, endCorrection: true, length: 0.2, radius: 20 })], [blown()], [blown(40)]]) {
     const { tell, run, eighth } = book(...bodies);
-    for (const tick of [0, 5, ...range(1, 24).map((k) => k * eighth), 133, run.end]) for (const [unit, speed] of [['eighth', null], ['tenth', null], ['eighth', 1], ['eighth', 200]] as const) seen.add(tell(tick, 'ja', unit, speed).scene);
+    for (const tick of [0, 5, ...(run.blowEnd === null ? [] : [run.blowEnd]), ...range(1, 24).map((k) => k * eighth), 133, run.end]) for (const [unit, speed] of [['eighth', null], ['tenth', null], ['eighth', 1], ['eighth', 200]] as const) seen.add(tell(tick, 'ja', unit, speed).scene);
   }
   expect([...seen].sort()).toEqual(Object.keys(kinds).sort());
   const turning = book(pipe({ decay: null, endCorrection: true, length: 0.2, radius: 20 }));

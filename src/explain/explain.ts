@@ -1,58 +1,36 @@
 // いまの場面を選び、解説に書く値を集める（UI-10、docs/architecture.md 5.9）。
-import { arrivalsOf, energyOf, harmonicsOf, type InstrumentDefinition, kindOf, nextMark, previousMark, pressureOf, type Run, shapeOf, type State, stateAt, type StepUnit } from '../engine';
+import { energyOf, kindOf, nextMark, pressureOf, type Run, shapeOf, soundingOf, type State, steadyOf } from '../engine';
+import { blownSceneOf } from './blown';
 import { returnedOf } from './compare';
-import { headsOf, turningEndOf } from './heads';
+import { headsOf, nextHeadsOf, turningEndOf } from './heads';
 import { beatAt, levelAt } from './loudness';
-import { voicedOf } from './overtones';
 import { gapOf, noteOf } from './pitch';
-import type { Bounce, Overtones, Scene, Story } from './story';
-
-/** 解説するもの。同じ値からは、いつも同じ解説になる */
-export interface Situation {
-  readonly definition: InstrumentDefinition;
-  readonly run: Run;
-  readonly state: State;
-  readonly unit: StepUnit;
-  /** 動いているときの、実際の何分の 1 の速さか。止まっていれば `null` */
-  readonly speed: number | null;
-}
-
-/** 鳴り始めと、たたき終わりの状態は、いつも計算できる */
-function stateIn(run: Run, tick: number): State {
-  const result = stateAt(run, tick);
-  if (!result.ok) throw new Error('鳴り始めを計算できません');
-  return result.state;
-}
+import { bounceOf, freeFrom, hasCorrectionIn, isBlowing, isFadingIn, overtonesOf, type Situation, stateIn } from './situation';
+import type { Scene, Story } from './story';
 
 export const explain = (situation: Situation): Story => ({ kind: kindOf(situation.definition), scene: sceneOf(situation) });
 
-/** 上から順に見て、初めに当てはまった場面 */
-function sceneOf(situation: Situation): Scene {
+/** 上から順に見て、初めに当てはまった場面。吹く管では、先に、吹く管だけの場面を見る（7.9）。残るのは、遅い速さ、鳴り始め、吹き終わりの後 */
+const sceneOf = (situation: Situation): Scene => blownSceneOf(situation) ?? sharedSceneOf(situation);
+function sharedSceneOf(situation: Situation): Scene {
   const { definition, run, state, unit, speed } = situation;
   const { tick } = state;
-  const { roundTrip, tapEnd, end } = run;
+  const { roundTrip, end } = run;
+  const free = freeFrom(run);
   const isPipe = definition.bodies[0].type === 'pipe';
-  if (run.blowEnd !== null) return tick === 0 && speed === null ? begun(situation) : { kind: 'unwritten' };
   if (speed === 1) return playing(situation);
-  if (speed !== null) return { kind: 'slow', trip: Math.floor(tick / roundTrip) + 1, tripTime: roundTrip * run.tickSeconds, speed };
+  if (speed !== null) return { kind: 'slow', trip: Math.floor(tick / roundTrip) + 1, tripTime: roundTrip * run.tickSeconds, speed, isBlown: isBlowing(situation) };
   if (tick === end) return ended(situation);
   if (tick === 0) return begun(situation);
-  if (unit === 'tenth' && tick >= tapEnd) return tenth(situation);
-  const first = nextMark(run, tapEnd, 'eighth');
+  if (unit === 'tenth' && tick >= free) return tenth(situation);
+  const first = nextMark(run, free, 'eighth');
   if (isPipe && tick >= first && (tick - first) % roundTrip === 0) return counted(situation, first);
   if (tick % roundTrip === 0) return returned(situation);
   const bounce = bounceOf(situation);
   return bounce === null ? travelling(situation) : { kind: 'bounced', bounce };
 }
 
-const isFadingIn = ({ bodies }: InstrumentDefinition): boolean => bodies.some(({ decay }) => decay !== null);
-const hasCorrectionIn = ({ bodies: [body] }: InstrumentDefinition): boolean => body.type === 'pipe' && body.endCorrection;
 const tripTimeOf = ({ length, waveSpeed }: Run['bodies'][number]): number => (2 * length) / waveSpeed;
-
-function overtonesOf({ definition, run, state }: Situation, isOver = false): Overtones {
-  const voices = voicedOf(definition, harmonicsOf(state).bodies, harmonicsOf(stateIn(run, run.tapEnd)).bodies);
-  return { voices, course: isOver ? null : isFadingIn(definition) ? 'fading' : 'steady' };
-}
 
 function playing(situation: Situation): Scene {
   const { definition, run } = situation;
@@ -66,7 +44,10 @@ function playing(situation: Situation): Scene {
 
 function ended(situation: Situation): Scene {
   const { definition, run, state } = situation;
-  return { kind: 'end', time: state.seconds, trips: run.end / run.roundTrip, isFading: isFadingIn(definition), overtones: overtonesOf(situation, true) };
+  return {
+    kind: 'end', time: state.seconds, trips: run.end / run.roundTrip, isFading: isFadingIn(definition), overtones: overtonesOf(situation, true),
+    after: run.blowEnd === null ? null : { time: (run.end - run.blowEnd) * run.tickSeconds, number: steadyOf(run)!.sound!.overtone },
+  };
 }
 
 function begun({ definition: { bodies } }: Situation): Scene {
@@ -81,24 +62,18 @@ function begun({ definition: { bodies } }: Situation): Scene {
 }
 
 function tenth({ definition, run, state }: Situation): Scene {
-  const { bodies, roundTrip, tapEnd } = run;
+  const { bodies, roundTrip, blowEnd, tickSeconds } = run;
+  const ticks = state.tick - (blowEnd ?? 0);
   const energyAt = (at: State): number => bodies.reduce((sum, _, index) => sum + energyOf(at, index).total, 0);
   const [one, other] = bodies;
   const gap = other === undefined ? null : gapOf(one!.fundamental, other.fundamental);
   const isBeating = gap?.kind === 'near' || gap?.kind === 'beat';
   return {
-    kind: 'tenth', time: state.seconds, trips: state.tick / roundTrip, isFading: isFadingIn(definition),
+    kind: 'tenth', time: ticks * tickSeconds, trips: ticks / roundTrip, isFading: isFadingIn(definition),
     level: gap === null || isBeating ? levelAt(run, state.seconds, 1 / one!.fundamental) : null,
-    energy: energyAt(state) / energyAt(stateIn(run, tapEnd)),
+    energy: energyAt(state) / energyAt(stateIn(run, freeFrom(run))),
     beat: isBeating ? beatAt(gap, state.seconds) : null,
   };
-}
-
-/** 「この間」（1 つ前の 1/8 の目盛りから、いままで）に、端に着いた波。無ければ `null` */
-function bounceOf({ run, state }: Situation): Bounce | null {
-  const from = previousMark(run, state.tick, 'eighth');
-  const arrivals = arrivalsOf(run, from, state.tick);
-  return arrivals.length === 0 ? null : { from: from * run.tickSeconds, to: state.seconds, arrivals };
 }
 
 /** 管の、数え始めか、そこから 1 往復ずつの所。音圧の曲線で比べる */
@@ -119,7 +94,9 @@ function returned(situation: Situation): Scene {
   const bounce = bounceOf(situation);
   const [one, other] = run.bodies;
   const [trips, tripTime, fundamental] = [state.tick / run.roundTrip, tripTimeOf(one!), one!.fundamental];
-  if (definition.bodies[0].type === 'pipe') return { kind: 'front', trips, time: state.seconds, tripTime, fundamental, bounce };
+  if (definition.bodies[0].type === 'pipe') {
+    return { kind: 'front', trips, time: (state.tick - (run.blowEnd ?? 0)) * run.tickSeconds, tripTime, fundamental, number: soundingOf(state)?.overtone ?? 1, bounce };
+  }
   return {
     kind: 'triangle', trips, tripTime, fundamental, bounce,
     returned: returnedOf(shapeOf(stateIn(run, 0), 0).total, shapeOf(state, 0).total, { isFading: definition.bodies[0].decay !== null }),
@@ -130,7 +107,7 @@ function returned(situation: Situation): Scene {
 function travelling({ definition: { bodies }, run, state }: Situation): Scene {
   const [body] = bodies;
   if (body.type === 'pipe' && body.tap && state.tick < run.tapEnd) return { kind: 'tapping', front: Math.min(run.bodies[0]!.waveSpeed * state.seconds, body.length), until: body.tap.duration / 1000 };
-  const [first, ...rest] = headsOf(run, state, bodies.map(({ length }) => length));
+  const [first, ...rest] = run.blowEnd === null ? headsOf(run, state, bodies.map(({ length }) => length)) : nextHeadsOf(run, state, body.length);
   if (first === undefined) return { kind: 'turning', end: turningEndOf(state) };
   const heads = [first, ...rest] as const;
   const soonest = heads.reduce((best, head) => (head.time < best.time ? head : best));

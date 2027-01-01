@@ -62,7 +62,7 @@ describe('場面の選び方（UI-10）', () => {
     const { run, sceneAt, eighth } = scenesOf(string({ pluck: { at: 5, height: 3 } }));
     for (const unit of ['eighth', 'round-trip'] as const) {
       const { bounce } = sceneAt('triangle', run.roundTrip, unit);
-      expect(bounce).toEqual({ from: 15 * eighth * run.tickSeconds, to: run.roundTrip * run.tickSeconds, arrivals: arrivalsOf(run, 15 * eighth, run.roundTrip) });
+      expect(bounce).toEqual({ isBlown: false, from: 15 * eighth * run.tickSeconds, to: run.roundTrip * run.tickSeconds, arrivals: arrivalsOf(run, 15 * eighth, run.roundTrip) });
       expect(bounce!.arrivals).toHaveLength(1);
     }
     // 目盛りの途中でも、1 つ前の目盛りから
