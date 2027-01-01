@@ -17,6 +17,15 @@ export const AIR_STIFFNESS = AIR_HEAT_RATIO * ATMOSPHERE;
  */
 export const END_CORRECTION = 0.6127;
 
+/** 標準の弦の太さ（m）と線密度（kg/m）。太さを書いた弦の線密度は、太さの 2 乗に比例させる（DEF-02、設計書 8.3） */
+export const STRING_DIAMETER = 0.0004;
+export const STRING_DENSITY = 0.000986;
+
+/** 音の標本の数（1 秒あたり） */
+export const SAMPLE_RATE = 48_000;
+/** 太さを書いた弦の聴く音に足す倍音の、高さの上限（Hz、AD-32） */
+export const HEARD_LIMIT = 20_000;
+
 /** 1 秒の刻みの数の目安。長さの分け方 N は、`CELL_MULTIPLE × round(τ × TARGET_RATE / CELL_MULTIPLE)` を、下の範囲に収める（AD-02） */
 export const TARGET_RATE = 96_000;
 /** N を 8 の倍数にして、`Step` の「1/8」を刻みちょうどにする（STP-02） */

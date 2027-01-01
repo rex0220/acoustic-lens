@@ -1,9 +1,9 @@
 // 計算の時間を測って書き出す（STP-04、設計書 付録 A.7・C.5）。遅い機械もあるので、時間では落とさない。
 // 数字を見るときは、これだけを動かす: npx vitest run tests/time.test.ts --reporter=default
 import { expect, it } from 'vitest';
-import { breathRangeOf, energyOf, harmonicsOf, peakOf, pressureOf, rangeOf, renderSound, type Run, shapeOf, steadyOf } from '../src/engine';
+import { breathRangeOf, ceilingOf, energyOf, harmonicsOf, peakOf, pressureOf, rangeOf, renderSound, type Run, shapeOf, steadyOf, swingOf } from '../src/engine';
 import { SAMPLES } from '../src/samples';
-import { blown, HARDEST, type Json, pipe, runOf, stateOf, string } from './helpers';
+import { blown, HARDEST, type Json, pipe, runOf, stateOf, string, wire } from './helpers';
 
 const milliseconds = (work: () => void): number => {
   const start = performance.now();
@@ -72,6 +72,29 @@ it('吹く管の、2 秒ぶんを計算する時間と、1 枚の絵に要る値
       breathRangeOf(run, tick);
     })));
     return `吹く管: 初めて ${first.toFixed(0)} ms、1x の 1 枚は最大 ${frame.toFixed(1)} ms  ${JSON.stringify(changes)}`;
+  });
+  console.log(lines.join('\n'));
+  expect(lines).toHaveLength(cases.length);
+});
+
+it('太さを書いた弦の、初めて鳴らすまでの時間と、1 枚の絵に要る値を読む時間と、音を作る時間を書き出す（STP-04、設計書 8.3・8.6）', () => {
+  const cases: Json[] = [{}, { stiffness: null }, { length: 1.5, tension: 20, diameter: 1.2, decay: 10 }, { length: 1.5, tension: 20, diameter: 1.2, decay: null }, { length: 1.5, tension: 20, diameter: 1.2, decay: null, stiffness: null }];
+  const lines = cases.map((changes) => {
+    let run!: Run;
+    const first = milliseconds(() => {
+      run = runOf(wire(changes));
+      ceilingOf(run);
+      swingOf(run);
+      readAll(run, run.end);
+    });
+    const frame = Math.max(...Array.from({ length: 10 }, (_, i) => milliseconds(() => {
+      const tick = Math.round(run.end * (0.05 + 0.09 * i));
+      readAll(run, tick);
+      rangeOf(run, tick, 0);
+    })));
+    const sound = milliseconds(() => renderSound(run, 0, 48_000));
+    const block = Math.max(...Array.from({ length: 40 }, (_, i) => milliseconds(() => renderSound(run, 128 * i, 128))));
+    return `太さを書いた弦: 初めて ${first.toFixed(0)} ms、1x の 1 枚は最大 ${frame.toFixed(1)} ms、音 1 秒ぶん ${sound.toFixed(1)} ms、128 個は最大 ${block.toFixed(2)} ms  ${JSON.stringify(changes)}`;
   });
   console.log(lines.join('\n'));
   expect(lines).toHaveLength(cases.length);

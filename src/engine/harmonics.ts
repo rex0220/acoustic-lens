@@ -5,6 +5,7 @@ import { type Snapshot, snapshotsIn, type State } from './run';
 import { pipeGain } from './sound';
 import { centroidOf, FLOOR, HARMONICS, heardNumbers, levelsOf, steadyIn, strongestOf } from './steady';
 import { toDecibels } from './units';
+import { bentBy, pitchOf } from './wire';
 
 export interface Harmonics {
   /** 値を求めた刻み。たたき終わりより前なら、たたき終わり。吹いている間は、吹き終わり */
@@ -26,7 +27,7 @@ export function harmonicsOf(state: State): Harmonics {
   const snapshots = snapshotsIn(state);
   if (snapshots[0]!.voice.blown) return blownHarmonics(snapshots[0]!, state.tick);
   const found = snapshots.map(({ body, struck }) =>
-    Array.from({ length: HARMONICS }, (_, i) => ({ size: heardSize(body, struck, i + 1), frequency: (i + 1) * body.fundamental })));
+    Array.from({ length: HARMONICS }, (_, i) => ({ size: heardSize(body, struck, i + 1), frequency: body.wire ? pitchOf(body.wire, i + 1) : (i + 1) * body.fundamental })));
   const all = found.flat();
   const top = Math.max(...all.map(({ size }) => size));
   const power = all.reduce((sum, { size }) => sum + size ** 2, 0);
@@ -53,6 +54,8 @@ function blownHarmonics({ voice, body, tick, ring }: Snapshot, shown: number): H
 /** n 倍音の、聴く音（sound.ts の刻みごとの値）での大きさ */
 function heardSize(body: Body, ring: Float64Array, n: number): number {
   const { cosine, sine, phase } = partOf(body, ring, n);
+  // 太さを書いた弦の音は、輪を通さずに作る（AD-32）。輪の値は、傾きをマスごとに平均したものなので、その分を戻し、曲げの分を足す
+  if (body.wire) return 2 * body.stiffness * bentBy(body.wire, n) * (phase / 2 / Math.sin(phase / 2)) * Math.hypot(cosine, sine);
   // 管の音は、1 刻みごとの差なので、位相の進みの分だけ大きさが変わる
   return (body.type === 'string' ? 2 * body.stiffness : pipeGain(body) * 2 * Math.sin(phase / 2)) * Math.hypot(cosine, sine);
 }

@@ -1,6 +1,6 @@
 // 定義の JSON の検査（設計書 3.2）。形と範囲だけを見る。SI 単位への換算は compile.ts で行う。
 import { type Limit, LIMITS } from './limits';
-import type { BlownPipeDefinition, Diagnostic, InstrumentDefinition, PipeItems, StringDefinition, TappedPipeDefinition } from './types';
+import type { BlownPipeDefinition, Diagnostic, InstrumentDefinition, PipeItems, PlainStringDefinition, TappedPipeDefinition, WireDefinition } from './types';
 
 export const FORMAT = 'acoustic-lens-instrument';
 export const VERSION = 1;
@@ -54,15 +54,25 @@ const checkName: Check = (value) => {
   return length >= 1 && length <= MAX_NAME ? undefined : { kind: 'range', message: `1〜${MAX_NAME} 文字にしてください。` };
 };
 
-const STRING: ItemsOf<StringDefinition> = {
+/** 弦の項目。`weight` は、重さを決めるもの */
+const stringItems = <T extends Items>(weight: T) => ({
   type: word('string'),
   length: between(LIMITS.string.length),
   tension: between(LIMITS.string.tension),
-  density: only(0.986),
+  ...weight,
   decay: orNull(between(LIMITS.string.decay)),
   damping: only(0.06),
   pluck: { at: between(LIMITS.string.at), height: only(3) },
-};
+});
+const PLAIN: ItemsOf<Omit<PlainStringDefinition, 'diameter' | 'stiffness'>> = stringItems({ density: only(0.986) });
+const THICKNESS = { diameter: between(LIMITS.string.diameter), stiffness: orNull(only(207)) };
+const WIRE: ItemsOf<Omit<WireDefinition, 'density'>> = stringItems(THICKNESS);
+/** 線密度と、太さか硬さの、両方を書いた弦。線密度は太さから決まるので、食い違うことがある */
+const WEIGHED: Items = stringItems({ density: () => ({ kind: 'value', message: '"diameter" と "density" は、どちらか 1 つにしてください。' }), ...THICKNESS });
+/** 太さと硬さの項目。中の値は見ない */
+const thicknessIn = (body: Fields): string[] => Object.keys(THICKNESS).filter((key) => Object.hasOwn(body, key));
+/** 弦の項目。太さか硬さがあれば、新しい書き方とみなす（設計書 8.5） */
+const stringItemsFor = (body: Fields): Items => (thicknessIn(body).length === 0 ? PLAIN : Object.hasOwn(body, 'density') ? WEIGHED : WIRE);
 const PIPE: ItemsOf<PipeItems> = {
   type: word('pipe'),
   length: between(LIMITS.pipe.length),
@@ -136,7 +146,8 @@ interface CheckedBody {
   /** 種類が分かり、まだ鳴らせない項目も無いときだけ入れる。組み合わせを調べるのに使う */
   readonly type?: 'string' | 'pipe';
 }
-function checkBody(body: unknown, where: string): CheckedBody {
+/** `isPaired` は、弦が 2 本の定義のうちの 1 本 */
+function checkBody(body: unknown, where: string, isPaired: boolean): CheckedBody {
   if (!isFields(body)) return { found: [at(where, NOT_FIELDS)] };
   const { type } = body;
   const place = pathOf(where, 'type');
@@ -144,14 +155,14 @@ function checkBody(body: unknown, where: string): CheckedBody {
   if (type === 'cone') return { found: [at(place, { kind: 'unsupported', message: '円錐形の管（"cone"）は、まだ鳴らせません。' })] };
   if (type !== 'string' && type !== 'pipe') return { found: [at(place, word('string', 'pipe')(type) as Fault)] };
 
-  const future = futureItems(body, type);
+  const future = futureItems(body, type, isPaired);
   if (future.length > 0) return { found: future.map(([key, message]) => at(pathOf(where, key), { kind: 'unsupported', message })) };
-  const { values, faults, unknown } = checkItems(body, where, type === 'string' ? STRING : pipeItemsFor(body));
+  const { values, faults, unknown } = checkItems(body, where, (type === 'string' ? stringItemsFor : pipeItemsFor)(body));
   return { found: [...faults, ...unknown], values, type };
 }
 /** 名前は決まっているが、まだ鳴らせない項目（DEF-06）。中の値は調べない */
-function futureItems(body: Fields, type: 'string' | 'pipe'): (readonly [key: string, message: string])[] {
-  if (type === 'string') return Object.hasOwn(body, 'stiffness') ? [['stiffness', '硬い弦は、まだ鳴らせません。']] : [];
+function futureItems(body: Fields, type: 'string' | 'pipe', isPaired: boolean): (readonly [key: string, message: string])[] {
+  if (type === 'string') return isPaired ? thicknessIn(body).map((key) => [key, '2 本の弦では、太さと硬さは、まだ変えられません。']) : [];
   return [
     ...(Object.hasOwn(body, 'holes') ? [['holes', '指穴は、まだ使えません。'] as const] : []),
     ...(Object.hasOwn(body, 'right') && body.right === 'closed' ? [['right', '右の端の閉じた管は、まだ鳴らせません。'] as const] : []),
@@ -179,7 +190,8 @@ export function parseDefinition(input: unknown): DefinitionResult {
   if (!Array.isArray(bodies)) return failed([...found, at('bodies', { kind: 'type', message: '配列にしてください。' })]);
   if (bodies.length === 0) return failed([...found, at('bodies', { kind: 'range', message: '共鳴体を 1 つ以上書いてください。' })]);
 
-  const checked = bodies.map((body: unknown, index) => checkBody(body, `bodies[${index}]`));
+  const isPaired = bodies.length === 2 && bodies.every((body: unknown) => isFields(body) && body.type === 'string');
+  const checked = bodies.map((body: unknown, index) => checkBody(body, `bodies[${index}]`, isPaired));
   for (const each of checked) append(found, each.found);
   const types = checked.map(({ type }) => type);
   if (!types.includes(undefined) && !PLAYABLE.includes(types.join('+')))

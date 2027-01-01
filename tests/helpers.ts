@@ -12,6 +12,10 @@ export type Json = Record<string, unknown>;
 export const string = (changes: Json = {}): Json => ({
   type: 'string', length: 0.65, tension: 80.65, density: 0.986, decay: 4, damping: 0.06, pluck: { at: 23, height: 3 }, ...changes,
 });
+/** 太さと硬さを書いた弦（設計書 8.5 の例）。`stiffness: null` で、太いだけの弦 */
+export const wire = (changes: Json = {}): Json => ({
+  type: 'string', length: 0.65, tension: 80.65, diameter: 1, stiffness: 207, decay: 4, damping: 0.06, pluck: { at: 23, height: 3 }, ...changes,
+});
 export const pipe = (changes: Json = {}): Json => ({
   type: 'pipe', length: 0.39, left: 'open', temperature: 20, radius: 10, endCorrection: false, decay: 0.5, damping: 0.1, tap: { duration: 0.5, pressure: 100 }, ...changes,
 });
@@ -36,7 +40,7 @@ export const uncheckedBodyOf = (json: Json): Body => compileInstrument(instrumen
 /** DEF-07 の範囲で、いちばん早く減る管 */
 export const HARDEST: Json = { length: 1.5, temperature: -10, radius: 20, endCorrection: true, decay: 0.2 };
 
-const combine = (choices: Record<string, readonly unknown[]>): Json[] =>
+export const combine = (choices: Record<string, readonly unknown[]>): Json[] =>
   Object.entries(choices).reduce<Json[]>((list, [key, values]) => list.flatMap((json) => values.map((value) => ({ ...json, [key]: value }))), [{}]);
 /** DEF-07 の範囲の端どうしの、全部の組み合わせ（弦 24 通り、管 96 通り） */
 export const CORNERS: readonly Json[] = [

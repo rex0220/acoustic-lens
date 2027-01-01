@@ -1,7 +1,8 @@
 // 1 つの定義を鳴らす計算（Run）と、ある時刻の状態（State）（設計書 3.5・3.7）。
 import { type Blown, createBlown } from './blow';
-import type { Blow, Body, Instrument } from './definition/compile';
+import type { Blow, Body, Instrument, Wire } from './definition/compile';
 import { createRing, type Ring } from './ring';
+import { createTones, createWireRing, type Tones } from './wire';
 
 /** 鳴らす計算。中には速さのための控えだけを持ち、値は、定義と時刻だけで決まる（AD-16） */
 export interface Run {
@@ -18,9 +19,9 @@ export interface Run {
   readonly bodies: readonly RunBody[];
 }
 export interface RunBody {
-  /** 基音（Hz） */
+  /** 基音（Hz）。硬い弦では、硬さも入れた 1 倍音の高さ */
   readonly fundamental: number;
-  /** 波の速さ（m/s） */
+  /** 波の速さ（m/s）。硬い弦では、1 倍音の波の速さ */
   readonly waveSpeed: number;
   /** 計算する長さ（m） */
   readonly length: number;
@@ -39,6 +40,8 @@ export interface Voice {
   readonly ring: Ring;
   /** 息の計算。吹く管でなければ `null` */
   readonly blown: Blown | null;
+  /** 太さを書いた弦の聴く音。ほかでは `null` */
+  readonly tones: Tones | null;
 }
 /** 状態の中身のうち、共鳴体 1 つぶん。エンジンの中だけで使う */
 export interface Snapshot {
@@ -57,17 +60,20 @@ const snapshots = new WeakMap<State, readonly Snapshot[]>();
 export const snapshotsIn = (state: State): readonly Snapshot[] => snapshots.get(state)!;
 
 /** 渡された値を後で書き換えられても変わらないように、写しを持つ（ENG-08）。`{ ...body }` は、受け継いだ項目を落とすので、1 つずつ読む */
-const copyOf = ({ type, length, leftExtension, waveSpeed, fundamental, cells, tickSeconds, duration, stiffness, turnSign, smoothing, logGain, start, tap, blow }: Body): Body =>
+const copyOf = ({ type, length, leftExtension, waveSpeed, fundamental, cells, tickSeconds, duration, stiffness, turnSign, smoothing, logGain, start, tap, blow, wire }: Body): Body =>
   Object.freeze({
     type, length, leftExtension, waveSpeed, fundamental, cells, tickSeconds, duration, stiffness, turnSign, smoothing, logGain,
-    start: Object.freeze([...start]), tap: Object.freeze([...tap]), blow: blow && copyOfBlow(blow),
+    start: Object.freeze([...start]), tap: Object.freeze([...tap]), blow: blow && copyOfBlow(blow), wire: wire && copyOfWire(wire),
   });
 const copyOfBlow = ({ ticks, fadeTicks, speed, delay, density, bend, growth, spread, offset, push, opening }: Blow): Blow =>
   Object.freeze({ ticks, fadeTicks, speed, delay, density, bend, growth, spread, offset, push, opening });
+const copyOfWire = ({ bend, ideal, at, height, give }: Wire): Wire => Object.freeze({ bend, ideal, at, height, give });
 
 function voiceFor(body: Body): Voice {
-  const blown = body.blow && createBlown(body, body.blow);
-  return { body, ring: blown ? blown.ring : createRing(body), blown };
+  const { blow, wire } = body;
+  if (wire) return { body, ring: createWireRing(body, wire), blown: null, tones: createTones(body, wire) };
+  const blown = blow && createBlown(body, blow);
+  return { body, ring: blown ? blown.ring : createRing(body), blown, tones: null };
 }
 
 export function createRun(instrument: Instrument): Run {

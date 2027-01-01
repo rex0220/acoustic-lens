@@ -12,6 +12,8 @@ export const LIMITS = {
     /** 弾く位置 */
     at: { min: 5, max: 50 },
     decay: { min: 1, max: 10 },
+    /** 太さ（mm） */
+    diameter: { min: 0.4, max: 1.2 },
   },
   pipe: {
     length: { min: 0.2, max: 1.5 },

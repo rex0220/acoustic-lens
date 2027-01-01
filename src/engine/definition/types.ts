@@ -1,13 +1,12 @@
 // 定義の JSON の形と、検査の知らせ（設計書 3.2）。値は JSON の単位のまま（m、N、g/m、℃、mm、%、ミリ秒、Pa、秒）。
 
-export interface StringDefinition {
+/** 弦の項目のうち、2 つの書き方に共通なもの */
+export interface StringItems {
   readonly type: 'string';
   /** 長さ（m） */
   readonly length: number;
   /** 張力（N） */
   readonly tension: number;
-  /** 線密度（g/m） */
-  readonly density: number;
   /** 基音が 60 dB 小さくなるまでの時間（秒）。`null` は「減らない」 */
   readonly decay: number | null;
   /** 高い成分の減りやすさ（設計書 3.3 の `r`） */
@@ -15,6 +14,22 @@ export interface StringDefinition {
   /** 弾く位置（左の端から、長さの %）と、引っぱる高さ（mm） */
   readonly pluck: { readonly at: number; readonly height: number };
 }
+/** 太さ 0.4 mm で、硬さの無い弦 */
+export interface PlainStringDefinition extends StringItems {
+  /** 線密度（g/m） */
+  readonly density: number;
+  readonly diameter?: undefined;
+  readonly stiffness?: undefined;
+}
+/** 太さと硬さを書く弦（P74、設計書 8.5）。線密度は、太さから計算する */
+export interface WireDefinition extends StringItems {
+  /** 太さ（mm） */
+  readonly diameter: number;
+  /** ヤング率（GPa）。`null` は「硬さ無し」 */
+  readonly stiffness: number | null;
+  readonly density?: undefined;
+}
+export type StringDefinition = PlainStringDefinition | WireDefinition;
 
 /** 管の項目のうち、鳴らし方によらないもの */
 export interface PipeItems {
@@ -63,8 +78,8 @@ export interface InstrumentDefinition {
   readonly format: 'acoustic-lens-instrument';
   readonly version: 1;
   readonly name: string;
-  /** 弦 1 本、弦 2 本、管 1 本のどれか（DEF-01） */
-  readonly bodies: readonly [StringDefinition] | readonly [StringDefinition, StringDefinition] | readonly [PipeDefinition];
+  /** 弦 1 本、弦 2 本、管 1 本のどれか（DEF-01）。弦 2 本では、太さと硬さを書けない（P64） */
+  readonly bodies: readonly [StringDefinition] | readonly [PlainStringDefinition, PlainStringDefinition] | readonly [PipeDefinition];
 }
 
 /**

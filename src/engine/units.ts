@@ -8,6 +8,7 @@ export const toKelvin = (celsius: number): number => celsius + ZERO_CELSIUS;
 // 割り算にする。`0.986 * 0.001` は 0.000986 からわずかにずれるが、`0.986 / 1000` はずれない
 export const fromMillimeters = (millimeters: number): number => millimeters / 1000;
 export const fromGramsPerMeter = (gramsPerMeter: number): number => gramsPerMeter / 1000;
+export const fromGigapascals = (gigapascals: number): number => gigapascals * 1e9;
 export const fromMilliseconds = (milliseconds: number): number => milliseconds / 1000;
 export const fromPercent = (percent: number): number => percent / 100;
 

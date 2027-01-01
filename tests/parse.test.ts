@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseDefinition } from '../src/engine/definition/parse';
-import { blown, instrument, type Json, pipe, string, without } from './helpers';
+import { blown, instrument, type Json, pipe, string, wire, without } from './helpers';
 
 /** 知らせを「種類 場所」の並びにする。順と件数も確かめられる */
 const faults = (input: unknown): string[] => {
@@ -14,16 +14,16 @@ const read = (text: string): unknown => JSON.parse(text) as unknown;
 
 describe('読める定義（DEF-01〜03）', () => {
   it('弦 1 本、弦 2 本、管 1 本を読める', () => {
-    for (const bodies of [[string()], [string(), string({ tension: 90 })], [pipe()], [pipe({ left: 'closed' })], [blown()], [blown(1200, { left: 'closed', decay: null })]]) {
+    for (const bodies of [[string()], [wire()], [wire({ diameter: 0.4, stiffness: null })], [string(), string({ tension: 90 })], [pipe()], [pipe({ left: 'closed' })], [blown()], [blown(1200, { left: 'closed', decay: null })]]) {
       const json = instrument(bodies);
       expect(parseDefinition(json)).toEqual({ ok: true, definition: json });
     }
   });
 
-  it('テストの標準の弦と管と、吹く管は、設計書 3.2・7.6 の例と同じ', () => {
+  it('テストの標準の弦と管と、吹く管と、太さを書いた弦は、設計書 3.2・7.6・8.5 の例と同じ', () => {
     const design = readFileSync(new URL('../docs/architecture.md', import.meta.url), 'utf8');
     const examples = [...design.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => read(match[1] ?? ''));
-    expect(examples).toEqual([instrument([string()]), pipe(), blown()]);
+    expect(examples).toEqual([instrument([string()]), pipe(), blown(), wire()]);
   });
 
   it('渡した値を後で書き換えても、返した定義は変わらない（DEF-05）', () => {
@@ -50,6 +50,11 @@ describe('迷いやすい入力（設計書 3.2 の表の全部の行）', () =>
     ['管に right: "open"', instrument([pipe({ right: 'open' })]), ['unknown bodies[0].right']],
     ['管に right: "clsoed"', instrument([pipe({ right: 'clsoed' })]), ['unknown bodies[0].right']],
     ['管に right: "closed"', instrument([pipe({ right: 'closed' })]), ['unsupported bodies[0].right']],
+    ['硬さと線密度の両方がある弦', instrument([wire({ density: 0.986 })]), ['value bodies[0].density']],
+    ['太さが無く、硬さだけがある弦', instrument([without(wire(), 'diameter')]), ['missing bodies[0].diameter']],
+    ['硬さが無く、太さだけがある弦', instrument([without(wire(), 'stiffness')]), ['missing bodies[0].stiffness']],
+    ['太さも硬さも線密度も無い弦', instrument([without(string(), 'density')]), ['missing bodies[0].density']],
+    ['硬い弦 2 本', instrument([wire(), wire()]), ['diameter', 'stiffness', 'diameter', 'stiffness'].map((key, i) => `unsupported bodies[${i < 2 ? 0 : 1}].${key}`)],
     ['blow が数で、tap が無い管', instrument([blown(100, { blow: 1 })]), ['type bodies[0].blow']],
     ['blow と tap の両方がある管', instrument([pipe({ blow: {} })]), ['value bodies[0].blow']],
     ['blow も tap も無い管', instrument([without(pipe(), 'tap')]), ['missing bodies[0].tap']],
@@ -94,12 +99,31 @@ describe('検査の順（設計書 3.2 の 1〜8、DEF-04・DEF-06）', () => {
   it('5: まだ鳴らせない項目があれば、ほかの項目も、その中の値も調べない', () => {
     expect(bodyFaults({ type: 'cone', length: 9 })).toEqual(['unsupported bodies[0].type']);
     for (const value of [1, null, 'x', {}]) {
-      expect(bodyFaults(string({ stiffness: value, length: 9, extra: 1 }))).toEqual(['unsupported bodies[0].stiffness']);
       expect(bodyFaults(pipe({ right: 'closed', blow: value, holes: value, length: 9 }))).toEqual(['holes', 'right'].map((key) => `unsupported bodies[0].${key}`));
     }
     // 種類の違う共鳴体に書いたものは、ただの知らない項目
     expect(bodyFaults(pipe({ stiffness: 1 }))).toEqual(['unknown bodies[0].stiffness']);
     expect(bodyFaults(string({ holes: 1, blow: 1, right: 'closed' }))).toEqual(['holes', 'blow', 'right'].map((key) => `unknown bodies[0].${key}`));
+  });
+
+  it('5: 太さと硬さは、どちらも弦の 2 本のときだけ未対応。中の値と、その弦のほかの項目は調べず、もう片方の弦は調べる（DEF-06、設計書 8.5）', () => {
+    for (const value of [1, null, 'x', {}]) {
+      expect(faults(instrument([string({ stiffness: value, length: 9, extra: 1 }), string({ tension: 9 })]))).toEqual(['unsupported bodies[0].stiffness', 'range bodies[1].tension']);
+      expect(faults(instrument([string(), string({ diameter: value, length: 9 })]))).toEqual(['unsupported bodies[1].diameter']);
+    }
+    // 片方が弦でないときや、3 本のときは、1 本の弦と同じに調べてから、組み合わせを知らせる
+    expect(faults(instrument([wire({ length: 9 }), pipe()]))).toEqual(['range bodies[0].length', 'unsupported bodies']);
+    expect(faults(instrument([wire(), { type: 'cone' }]))).toEqual(['unsupported bodies[1].type']);
+    expect(faults(instrument([wire(), string(), string()]))).toEqual(['unsupported bodies']);
+    const paired = parseDefinition(instrument([wire(), string()]));
+    expect(!paired.ok && new Set(paired.diagnostics.map(({ message }) => message))).toEqual(new Set(['2 本の弦では、太さと硬さは、まだ変えられません。']));
+  });
+
+  it('5・6: 太さか硬さの項目があれば、中の値を見ずに、新しい書き方とみなす。線密度もあれば、どちらか 1 つにする（P74、設計書 8.5）', () => {
+    expect(bodyFaults(string({ stiffness: 1, length: 9, extra: 1 }))).toEqual(['range bodies[0].length', 'value bodies[0].density', 'missing bodies[0].diameter', 'fixed bodies[0].stiffness', 'unknown bodies[0].extra']);
+    for (const density of [0.986, 6, null, 'x']) expect(bodyFaults(wire({ density }))).toEqual(['value bodies[0].density']);
+    expect(bodyFaults(wire({ diameter: 'x', stiffness: 1, pluck: 0 }))).toEqual(['type bodies[0].diameter', 'fixed bodies[0].stiffness', 'type bodies[0].pluck']);
+    expect(bodyFaults(wire({ diameter: undefined, stiffness: undefined }))).toEqual(['type bodies[0].diameter', 'type bodies[0].stiffness']);
   });
 
   it('5・6: tap と blow は、中の値を見ずに、項目があるかどうかで選ぶ。両方あれば、2 つの中は調べず、ほかの項目は調べる（設計書 7.6）', () => {
@@ -173,6 +197,7 @@ describe('項目の型と範囲（DEF-07）', () => {
     ['弦の長さ', string, 'length', 0.2, 1.5, 0.19999999999999998, 1.5000000000000002],
     ['張力', string, 'tension', 20, 150, 19.999999999999996, 150.00000000000003],
     ['弦の減り方', string, 'decay', 1, 10, 0.9999999999999999, 10.000000000000002],
+    ['弦の太さ', wire, 'diameter', 0.4, 1.2, 0.39999999999999997, 1.2000000000000002],
     ['弾く位置', string, 'pluck.at', 5, 50, 4.999999999999999, 50.00000000000001],
     ['管の長さ', pipe, 'length', 0.2, 1.5, 0.19999999999999998, 1.5000000000000002],
     ['気温', pipe, 'temperature', -10, 40, -10.000000000000002, 40.00000000000001],
@@ -190,6 +215,7 @@ describe('項目の型と範囲（DEF-07）', () => {
     ['線密度', string, 'density', 0.986],
     ['弦の damping', string, 'damping', 0.06],
     ['引っぱる高さ', string, 'pluck.height', 3],
+    ['弦の硬さ', wire, 'stiffness', 207],
     ['管の damping', pipe, 'damping', 0.1],
     ['たたく波の長さ', pipe, 'tap.duration', 0.5],
     ['たたく波の強さ', pipe, 'tap.pressure', 100],
@@ -201,17 +227,17 @@ describe('項目の型と範囲（DEF-07）', () => {
     expect(bodyFaults(inside(body, key, String(standard)))).toEqual([`type bodies[0].${key}`]);
   });
 
-  it('null を書けるのは decay だけ', () => {
-    for (const body of [string, pipe]) {
-      expect(bodyFaults(body({ decay: null }))).toEqual([]);
-      for (const key of Object.keys(body()).filter((name) => name !== 'decay')) expect(bodyFaults(body({ [key]: null })), key).toEqual([`type bodies[0].${key}`]);
+  it('null を書けるのは、decay と、弦の stiffness だけ', () => {
+    for (const body of [string, wire, pipe]) {
+      for (const key of ['decay', ...(body === wire ? ['stiffness'] : [])]) expect(bodyFaults(body({ [key]: null }))).toEqual([]);
+      for (const key of Object.keys(body()).filter((name) => name !== 'decay' && name !== 'stiffness')) expect(bodyFaults(body({ [key]: null })), key).toEqual([`type bodies[0].${key}`]);
     }
     for (const key of ['at', 'height']) expect(bodyFaults(inside(string, `pluck.${key}`, null))).toEqual([`type bodies[0].pluck.${key}`]);
     for (const key of ['duration', 'pressure']) expect(bodyFaults(inside(pipe, `tap.${key}`, null))).toEqual([`type bodies[0].tap.${key}`]);
   });
 
   it('項目は、どれも必須', () => {
-    for (const body of [string(), pipe()]) for (const key of Object.keys(body)) expect(bodyFaults(without(body, key)), key).toEqual([`missing bodies[0].${key}`]);
+    for (const body of [string(), wire(), pipe()]) for (const key of Object.keys(body)) expect(bodyFaults(without(body, key)), key).toEqual([`missing bodies[0].${key}`]);
   });
 
   it('左の端と、開口端補正', () => {

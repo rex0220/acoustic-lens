@@ -1,10 +1,8 @@
 // 聴く音: 刻みごとの値と、48 kHz の音への変換（PHY-08、設計書 3.4「聴く音」、AD-10・AD-13）。
 import type { Blown } from './blow';
+import { SAMPLE_RATE } from './constants';
 import type { Body } from './definition/compile';
 import { type Run, type Voice, voicesIn } from './run';
-
-/** 音の標本の数（1 秒あたり） */
-export const SAMPLE_RATE = 48_000;
 
 /** 1 刻みの間の、管の端の値の変わり方を、音圧（Pa）にする係数。流れの速さは `2c × 値`、音圧は `断面積 × ρ × 流れの変化 ÷ (4π·dt)` で、1 m 離れた所の値 */
 export const pipeGain = ({ stiffness, waveSpeed, tickSeconds }: Body): number => stiffness / (2 * Math.PI * waveSpeed * tickSeconds);
@@ -80,6 +78,7 @@ export function renderSound(run: Run, firstSample: number, count: number): Float
 /** 共鳴体 1 つの音を、samples の初めから count 個に足す */
 function addSound(samples: Float64Array, voice: Voice, firstSample: number, count: number): void {
   const { body } = voice;
+  if (voice.tones) return voice.tones.addTo(samples, firstSample, count);
   const table = tableOf(body);
   const reach = HALF_WIDTH / body.tickSeconds;
   /** 標本の時刻を、刻みごとの値の番号で数えたもの */
@@ -102,10 +101,11 @@ function addSound(samples: Float64Array, voice: Voice, firstSample: number, coun
 /**
  * 聴く音の頭（弦では N、管では Pa）。音の倍率を決めるために使う（AUD-03、設計書 5.3）。
  * 共鳴体ごとの、初めの 2 周期の標本の頭を足す。音は減るだけなので、頭は初めにある。標本の取り方で、後の周期が最大 6% 高く出ることはある（付録 D.1）。
- * 吹く管では、鳴り始めから吹き終わりまでの、刻みごとの値の頭。後は小さくなるだけ。
+ * 吹く管では、鳴り始めから吹き終わりまでの、刻みごとの値の頭。後は小さくなるだけ。硬い弦では、後の周期のほうが高いことがあるので、探し方を替える（設計書 8.6）。
  */
 export function peakOf(run: Run): number {
   return voicesIn(run).reduce((sum, voice) => {
+    if (voice.tones) return sum + voice.tones.peak();
     if (voice.blown) return sum + blownPeak(voice, voice.blown.blow.ticks);
     const samples = new Float64Array(Math.ceil((2 / voice.body.fundamental) * SAMPLE_RATE));
     addSound(samples, voice, 0, samples.length);
@@ -116,4 +116,13 @@ function blownPeak(voice: Voice, ticks: number): number {
   let top = 0;
   for (let tick = 0; tick <= ticks; tick++) top = Math.max(top, Math.abs(heardAt(voice, tick)));
   return top;
+}
+
+/**
+ * 音の倍率と、波形の縦の幅を決めるときの、基準の大きさ（弦では N、管では Pa。AUD-03、設計書 8.6）。
+ * 「減らない」硬い弦では、どの時刻でも越えない上限（P73）。山がいつ重なるかを、先に全部は調べきれないため。ほかは `peakOf` と同じで、後の標本が、わずかに越えることがある。
+ */
+export function ceilingOf(run: Run): number {
+  const [{ body, tones }] = voicesIn(run) as readonly [Voice];
+  return tones !== null && body.wire!.bend > 0 && body.logGain === 0 ? tones.bound : peakOf(run);
 }
