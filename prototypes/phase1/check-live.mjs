@@ -14,7 +14,7 @@ const choose = (id) => page.run(`(() => { const s = document.querySelector('sele
 const clock = () => page.run(`[...document.querySelectorAll('.controls input')].at(-1).getAttribute('aria-valuetext')`);
 const start = () => page.run(`[...document.querySelectorAll('.controls button')][0].textContent`);
 /** 押すと共鳴体が替わり、音が止まるもの（設計どおり）。途切れの確かめでは押さない */
-const PIPES = ['開管', '閉管', 'Open pipe', 'Closed pipe'];
+const PIPES = ['弦', '開管', '閉管', 'たたく', '吹く', 'String', 'Open pipe', 'Closed pipe', 'Tapping', 'Blowing'];
 const ended = () => page.run(`live.notices.filter((n) => n.type === 'ended')`);
 await page.size(1280, 800); await page.open(SITE); await click('JA'); await sleep(200);
 console.log(SITE, await page.run(`JSON.stringify({ 安全な接続: isSecureContext, 特別なヘッダー: crossOriginIsolated, Chrome: navigator.userAgent.match(/Chrome\\/\\S+/)?.[0] })`));
