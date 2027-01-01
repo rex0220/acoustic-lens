@@ -1,0 +1,4 @@
+// 設計レビュー 3A-03 の測り直し: N − 1 倍音で打ち切った、弾いた所の高さ（＝時刻 0 のエネルギー ÷ 仕事）の不足の、範囲の中でいちばん大きいもの。長さと太さを細かく
+// 動かし方: cd prototypes/phase3/review && node --import ../../phase1/hooks.mjs cut.mjs
+import { valuesOf } from '../voice.mjs';
+for (const young of [2.07e11, 1e-3]) { let worst = [0, '']; for (let length = 0.2; length < 1.51; length += 0.005) for (const tension of [20, 60, 100, 150]) for (const diameter of [0.4, 0.5, 0.6, 0.8, 1, 1.2]) for (const at of [5, 6, 8, 12, 23, 50]) { if (young < 1 && diameter === 0.4) continue; const v = valuesOf({ length, tension, diameter: diameter * 1e-3, at, young, decay: null }); let made = 0; for (let n = v.cells - 1; n > 0; n -= 1) made += v.size(n) * Math.sin((n * Math.PI * at) / 100); const gap = (1 - made / 3e-3) * 100; if (gap > worst[0]) worst = [gap, `${length.toFixed(2)} m ${tension} N ${diameter} mm ${at}% N=${v.cells}`]; } console.log(young > 1 ? '硬い弦' : '太いだけの弦', `${worst[0].toFixed(3)}%`, worst[1]); }
