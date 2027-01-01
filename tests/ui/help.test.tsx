@@ -95,7 +95,7 @@ describe('`?` のボタンと中身（HLP-01・02）', () => {
     await wait();
     look();
     press(t.controls.pause);
-    for (const { id } of [{ id: 'open-closed' }, { id: 'pluck' }, { id: 'beats' }, { id: 'blow' }, { id: 'string' }] satisfies { id: Experiment['id'] }[]) {
+    for (const { id } of [{ id: 'open-closed' }, { id: 'pluck' }, { id: 'beats' }, { id: 'blow' }, { id: 'stiff' }, { id: 'string' }] satisfies { id: Experiment['id'] }[]) {
       choose(id);
       for (const figure of Object.values(t.figures.names)) {
         press(figure);

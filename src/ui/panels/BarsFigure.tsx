@@ -3,7 +3,7 @@ import { type BodyHarmonics, harmonicsOf } from '../../engine';
 import { isSilent } from '../../explain';
 import { fixed, hertz, numbersText } from '../../text/format';
 import { useReading, useShown } from '../hooks/use-player';
-import { barPath, LEVELS, levelScale, placesFor, strideFor } from '../model/bars';
+import { barPath, isCramped, LEVELS, levelScale, levelStrideFor, placesFor, strideFor } from '../model/bars';
 import { type Basis, basisOf, isSteady, overlayOf, spacingOf, type Told, toldIn, toldOf } from '../model/other';
 import type { Player } from '../model/player';
 import { otherIn } from '../model/rebuild';
@@ -41,9 +41,12 @@ export function BarsFigure({ handle, size, isSmall, text }: FigureProps) {
   const over = Math.max(0, (widthOf(frequencies[0]!, font) - (right - names) / slots) / 2);
   const left = isSmall ? 2 : names + over;
   const top = isSmall ? 4 : font * 2;
-  const bottom = size.height - font * (isSmall ? 1.4 : spread === null ? 3.3 : 4.55);
+  /** 周波数の行を書くか。硬い弦があり、図が低いときは、ずれの行だけを残す */
+  const hasFrequency = spread === null || !isCramped(size.height, font);
+  const bottom = size.height - font * (isSmall ? 1.4 : spread === null || !hasFrequency ? 3.3 : 4.55);
   const area: BarArea = { left, right, top, bottom, font };
   const y = levelScale(top, bottom);
+  const levelStride = levelStrideFor(top, bottom, font);
   const each = (right - left) / count;
   const places = placesFor(each, bodies.length);
 
@@ -68,20 +71,19 @@ export function BarsFigure({ handle, size, isSmall, text }: FigureProps) {
       {isSmall ? <path d={`M${left} ${bottom}H${right}`} stroke="var(--color-line)" /> : LEVELS.map((level, i) => (
         <g key={level}>
           <path d={`M${names} ${y(level)}H${right}`} stroke={`var(--color-${level === LEVELS.at(-1) ? 'line' : 'raised'})`} />
-          {/* 低い図では、目盛りの数を 1 つおきにする */}
-          {i % 2 === 1 && y(-10) - y(0) < font * 1.1 ? null : <text x={names - 6} y={y(level) + font * 0.36} textAnchor="end">{fixed(level, 0)}</text>}
+          {i % levelStride !== 0 ? null : <text x={names - 6} y={y(level) + font * 0.36} textAnchor="end">{fixed(level, 0)}</text>}
         </g>
       ))}
       {isSmall ? null : (
         <>
           <text x={names - 6} y={font * 1.05} textAnchor="end">dB</text>
           <text x={names - 6} y={bottom + font * 1.75} textAnchor="end">{t.order}</text>
-          <text x={names - 6} y={bottom + font * 3} textAnchor="end">Hz</text>
-          {spread === null ? null : <text x={names - 6} y={bottom + font * 4.25} textAnchor="end" className="fill-changed">{t.shift}</text>}
+          {hasFrequency ? <text x={names - 6} y={bottom + font * 3} textAnchor="end">Hz</text> : null}
+          {spread === null ? null : <text x={names - 6} y={bottom + font * (hasFrequency ? 4.25 : 3)} textAnchor="end" className="fill-changed">{t.shift}</text>}
           {tag === null ? null : <text data-part="tag" x={right} y={font * 1.05} textAnchor="end" className="fill-changed">{tag}</text>}
         </>
       )}
-      {spread !== null ? <SpreadBars own={{ source, harmonics: bodies[0]! }} other={other} area={area} slots={spread} size={size} isSmall={isSmall} text={text} /> : Array.from({ length: count }, (_, i) => {
+      {spread !== null ? <SpreadBars own={{ source, harmonics: bodies[0]! }} other={other} area={area} slots={spread} hasFrequency={hasFrequency} size={size} isSmall={isSmall} text={text} /> : Array.from({ length: count }, (_, i) => {
         const middle = left + each * (i + 0.5);
         const levels = bodies.map((body) => body.levels[i]!);
         const isAllSilent = levels.every(isSilent);

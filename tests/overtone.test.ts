@@ -3,7 +3,7 @@ import { harmonicShapeOf, harmonicsOf, steadyOf } from '../src/engine';
 import { isSilent, SILENT } from '../src/explain';
 import { OVERTONES } from '../src/share/look';
 import { SAMPLES } from '../src/samples';
-import { barPath, LEVELS, levelScale, placesFor, strideFor } from '../src/ui/model/bars';
+import { barPath, isCramped, LEVELS, levelScale, levelStrideFor, placesFor, strideFor } from '../src/ui/model/bars';
 import { headOf, overtoneStateOf, overtoneTimes, singleOf } from '../src/ui/model/overtone';
 import { sourceOf } from '../src/ui/model/source';
 import { reachOf } from '../src/ui/model/plot';
@@ -155,6 +155,24 @@ describe('倍音の棒（UI-08）', () => {
   });
   it('字が入る、いちばん細かい間隔で書く', () => {
     expect([30, 31, 60, 61, 90, 100, 130, 200].map((needed) => strideFor(needed, 30))).toEqual([1, 2, 2, 3, 3, 4, 6, 12]);
+  });
+  it('大きさの目盛りの数は、上下に重ならないところまで書く。低ければ 1 つおき、もっと低ければ、上と下の端だけ', () => {
+    for (let height = 12; height <= 400; height++) for (const font of [12, 24]) {
+      const stride = levelStrideFor(20, 20 + height, font);
+      const written = LEVELS.filter((_, i) => i % stride === 0);
+      expect([height, font, [[...LEVELS], [0, -20, -40], [0, -50]].some((each) => each.join() === written.join())]).toEqual([height, font, true]);
+      // 書く字の間は、字の高さの 1.1 倍より広い。端だけにしても入らない高さは、別
+      const gap = (height / 5) * stride;
+      if (height >= font * 1.1) expect([height, font, gap >= font * 1.1]).toEqual([height, font, true]);
+      // 減らしすぎない: もう 1 段細かくすると、入らない
+      const finer = stride === 5 ? 2 : stride === 2 ? 1 : null;
+      if (finer !== null) expect([height, font, (height / 5) * finer < font * 1.1]).toEqual([height, font, true]);
+    }
+    expect([67, 65, 34, 32].map((height) => levelStrideFor(0, height, 12))).toEqual([1, 2, 2, 5]);
+  });
+  it('3 行を書くと、棒が文字 3 つ分より低くなる図では、周波数の行を省く', () => {
+    expect([114, 115, 200, 360].map((height) => isCramped(height, 12))).toEqual([true, false, false, false]);
+    expect([229, 230].map((height) => isCramped(height, 24))).toEqual([true, false]);
   });
   it('棒の高さのもとは、エンジンの値。いちばん大きい倍音が 0 dB（弦が 2 本なら、2 本の中で）', () => {
     const { bodies } = harmonicsOf(stateOf(runOf(string(), string({ decay: 1 })), 20000));

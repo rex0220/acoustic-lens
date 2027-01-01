@@ -161,5 +161,27 @@ describe('手順（HLP-04）', () => {
     fireEvent.click(within(region(T.changes.title)).getAllByRole('button')[0]!);
     await hear(); // 鳴っていたので、元の長さで鳴らし直す
     expect([values().includes('220.0 Hz'), region(T.changes.title).querySelectorAll('[data-change]')]).toEqual([true, expect.objectContaining({ length: 0 })]);
+
+    // 14〜15。硬い弦を 1 往復させる。形は戻りきらない。倍音の図で、枠線（前）は点線の上、塗った棒（後）は離れる
+    choose('stiff');
+    seesBody();
+    expect(isPressed(c.units.eighth)).toBe(true); // 前の手順で何を選んでいても、1/8 になる
+    const first = background();
+    go(c.step, presses(14));
+    says(14, T.samples.stiff, c.step);
+    const { title, near } = T.story.returned.stiff;
+    for (const word of [title('1'), near]) expect(story()).toContain(word);
+    expect(background() === first).toBe(false);
+    expect(steps[14]![0]).toContain(`[${T.figures.names.bars}]`);
+    press(T.figures.names.bars);
+    // 棒も枠線も、12 個とも残っている（TST-02）。数字は、幅に入る分だけが出る
+    const drawn = (part: string): readonly (string | null)[] => [...region(T.figures.names.bars).querySelectorAll(part)].map((each) => each.textContent);
+    expect([drawn('[data-bar]').length, drawn('[data-part=outline]').length]).toEqual([12, 12]);
+    expect([drawn('[data-part=shift]')[0], drawn('[data-part=shift]')[7]]).toEqual(['0', '+147']);
+    for (const name of [before, after]) {
+      await listen(name);
+      says(15, name);
+    }
+    says(15, T.figures.names.bars, '147');
   });
 });

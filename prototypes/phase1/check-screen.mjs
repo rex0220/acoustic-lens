@@ -30,6 +30,7 @@ const probe = `(async () => {
   const mute = async () => { controls().find((e) => /^(消音|Mute)$/.test(e.textContent)).click(); await drawn(); };
   // 時刻（秒）へ移る。つまみの右の端が、鳴り終わり
   const seek = async (seconds) => { const s = [...document.querySelectorAll('.controls label')].find((e) => /^(時刻|Time)/.test(e.textContent)).querySelector('input'); const end = { 'overblow-open': 2.5, 'overblow-closed': 2.5, blow: 2.5 }[one('select').value] ?? 10; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, String(Math.round((Number(s.max) * seconds) / end))); s.dispatchEvent(new Event('input', { bubbles: true })); await drawn(); };
+  const harden = async (...values) => { await choose('string'); await tab(1); for (const [i, value] of values.entries()) if (value !== null) await write(fields()[i], value); group('硬さ', 'Stiffness').children[1].click(); await drawn(); };
   const SCENES = {
     '始め 標準の弦': async () => { await choose('string'); await slow(1); },
     '始め 標準の弦 足りない': async () => { await choose('string'); await slow(1); await mute(); group('1 区間', 'Section').children[2].click(); await drawn(); },
@@ -70,6 +71,19 @@ const probe = `(async () => {
     '息を弱める': async () => { await choose('overblow-open'); group('1 区間', 'Section').children[2].click(); await drawn(); await seek(1.99); },
     '吹く 閉 1x': async () => { await choose('overblow-closed'); await press(BEGIN); },
     '吹く管を組み替え': async () => { await choose('overblow-closed'); await tab(1); const [length, temperature, radius] = fields(); await write(length, '1.2345'); await write(temperature, '-7.25'); await write(radius, '12.75'); await write(one('[data-field=blow] input'), '1123.5'); group('開口端補正', 'End correction').children[1].click(); await drawn(); [...document.querySelectorAll('[data-field=decay] button')].at(-1).click(); await drawn(); await seek(1); await press(STEP); },
+    // 硬い弦（付録 C.32）。範囲の端の 2 つは、ずれがいちばん大きいもの（12 倍音が、基音の 66 倍）と、いちばん低いもの
+    '始め 硬い弦': async () => { await choose('stiff'); },
+    '始め 硬い弦 足りない': async () => { await choose('stiff'); await slow(1); await mute(); group('1 区間', 'Section').children[2].click(); await drawn(); },
+    '始め 長い弦と短い弦': async () => { await choose('stiff-length'); },
+    '始め 長い弦と短い弦 足りない': async () => { await choose('stiff-length'); await slow(2); await mute(); },
+    '硬い弦 1 往復': async () => { await choose('stiff'); for (let i = 0; i < 16; i += 1) await press(STEP); },
+    '硬い弦 前の音': async () => { await choose('stiff-length'); one('.changes [role=group] button').click(); await drawn(); await press(STEP); },
+    '硬い弦の終わり': async () => { await choose('stiff'); group('移る', 'Go to').children[2].click(); await drawn(); },
+    '硬い弦 端のずれ': async () => { await harden('0.2', '20', '5', null, '1.2'); await press(STEP); },
+    '硬い弦 低い端': async () => { await harden('1.5', '20', '50', null, '1.2'); for (let i = 0; i < 3; i += 1) await press(STEP); },
+    '硬い弦と閉管': async () => { await choose('stiff'); await tab(1); group('種類', 'Kind').children[2].click(); await drawn(); },
+    '硬い弦 1x': async () => { await choose('stiff'); await press(BEGIN); },
+    '硬い弦を組み替え': async () => { await harden('1.2345', '101.25', '33.25', '3.125', '1.125'); await press(STEP); },
     '弾く位置の終わり': async () => { await choose('pluck'); group('移る', 'Go to').children[2].click(); await drawn(); },
   };
   if (${Boolean(process.env.SILENT)}) { globalThis.AudioContext = undefined; for (const name of Object.keys(SCENES)) if (!name.endsWith('1x')) delete SCENES[name]; }
@@ -101,12 +115,12 @@ const probe = `(async () => {
         const isShown = (e) => e && box(e).width > 0;
         // 見ていない側の枠線（6.5）。弦 2 本の側があるとき、「前」が無いとき、同じ定義のとき、「前」が鳴り終わった後（吹く 続く）、「前」が鳴らないとき（吹く管を組み替え）は出ない
         const base = scene.replace(' 足りない', ''), outlines = [...document.querySelectorAll('[data-part=outline]')].filter(isShown);
-        const wants = ['始め 開管と閉管', '始め 弾く位置', '弾く位置 前の音', '閉管', '閉管 1x', '管を組み替え', 'たたいている途中', '弾く位置の終わり', '弦と閉管', '閉管と弦', '減り方が違う', '始め 吹き続ける', '始め 強く吹く 開', '始め 強く吹く 閉', '吹く 開 返る', '吹く 開 口', '吹く 閉 口', '吹く 育つ途中', '吹き終わり', '吹く 後', '吹く 前の音', '鳴らない', '鳴らない 遅い', '息を弱める', '吹く 閉 1x'].includes(base) && (fig === 2 || innerWidth >= 48 * rem);
+        const wants = ['始め 開管と閉管', '始め 弾く位置', '弾く位置 前の音', '閉管', '閉管 1x', '管を組み替え', 'たたいている途中', '弾く位置の終わり', '弦と閉管', '閉管と弦', '減り方が違う', '始め 吹き続ける', '始め 強く吹く 開', '始め 強く吹く 閉', '吹く 開 返る', '吹く 開 口', '吹く 閉 口', '吹く 育つ途中', '吹き終わり', '吹く 後', '吹く 前の音', '鳴らない', '鳴らない 遅い', '息を弱める', '吹く 閉 1x', '始め 硬い弦', '始め 長い弦と短い弦', '硬い弦 1 往復', '硬い弦 前の音', '硬い弦の終わり', '硬い弦 端のずれ', '硬い弦 低い端', '硬い弦と閉管', '硬い弦 1x', '硬い弦を組み替え'].includes(base) && (fig === 2 || innerWidth >= 48 * rem);
         if (wants !== outlines.length > 0) add('枠線が、出るはずと違う', at + ' ' + outlines.length);
         for (const e of outlines) { const b = e.getBBox(), r = box(e.ownerSVGElement); if (b.x < 0 || b.x + b.width > r.width || b.y < 0) add('枠線が、枠の外', at); }
         // 重なりの字（6.7）。「弦と管」を大きく見て、止まっているときだけ。「前の音」の場面は、止めた時刻が決まらないので見ない。
         // いちばん低い窓（高さ 272）の「うなり 4 回め」は、減った波の山が 4 ピクセルに届かないことがあるので、書かなくてもよい
-        const flat = document.querySelectorAll('[data-part=overlap]').length; if (base !== '弾く位置 前の音' && !(base === 'うなり 4 回め' && innerHeight < 300 && flat === 0) && flat !== (fig >= 1 ? 0 : { '始め 標準の弦': 1, '始め 弾く位置': 1, '始め うなり': 2, 'うなり 4 回め': 1, '弦と閉管': 1 }[base] ?? 0)) add('重なりの字が、出るはずと違う', at + ' ' + flat);
+        const flat = document.querySelectorAll('[data-part=overlap]').length; if (base !== '弾く位置 前の音' && !(base === 'うなり 4 回め' && innerHeight < 300 && flat === 0) && flat !== (fig >= 1 ? 0 : { '始め 標準の弦': 1, '始め 弾く位置': 1, '始め うなり': 2, 'うなり 4 回め': 1, '弦と閉管': 1, '始め 硬い弦': 1, '始め 長い弦と短い弦': 1 }[base] ?? 0)) add('重なりの字が、出るはずと違う', at + ' ' + flat);
         // 閉じた端の壁（6.6）。管の図の中にあり、上下の壁の間から出ない
         for (const e of document.querySelectorAll('[data-part=closed-end]')) { const b = e.getBBox(), w = e.ownerSVGElement.querySelector('[data-part=wall]').getBBox(); if (b.x < w.x - 0.1 || b.x > w.x + w.width * 0.06) add('閉じた端の壁が、離れすぎている', at + ' ' + Math.round(b.x - w.x)); }
         const again = [...document.querySelectorAll('.restart')].filter(isShown).length; if (again !== (innerWidth >= 48 * rem || open ? 1 : 0)) add('「初めから」の数が違う', at + ' ' + again); }
@@ -114,7 +128,7 @@ const probe = `(async () => {
       if (note && !big && (innerWidth >= 1200 ? innerHeight >= 600 : innerWidth >= 768 && innerHeight >= 680)) { const over = document.documentElement.scrollHeight - innerHeight; if (over > 64) add('知らせの分より、高くなる ' + over, at); }
       if (note === 'manual' && box(one('.notice input')).width < 150) add('URL の欄が狭い ' + Math.round(box(one('.notice input')).width), at);
       if (note && !big && box(one('.notice')).bottom > innerHeight) add('知らせが、窓に入らない', at);
-      { const [a, ...rest] = [one('h1'), ...document.querySelectorAll('header button, header select')].map(box); /* 幅 360 より狭い窓では、「強く吹く（開管）」の名前が入らず、2 段になる */ if (innerWidth >= (lang === 'ja' ? (one('select').value.startsWith('overblow') ? 360 : 320) : 390) && !big && rest.some((b) => b.top >= a.bottom)) add('題名の行が 2 段になる', at); }
+      { const [a, ...rest] = [one('h1'), ...document.querySelectorAll('header button, header select')].map(box); /* 幅 360 より狭い窓では、「強く吹く（開管）」と「長い弦と短い弦」の名前が入らず、2 段になる */ if (innerWidth >= (lang === 'ja' ? (/^(overblow|stiff-length)/.test(one('select').value) ? 360 : 320) : 390) && !big && rest.some((b) => b.top >= a.bottom)) add('題名の行が 2 段になる', at); }
       if (document.documentElement.scrollWidth > innerWidth) add('横にはみ出す ' + (document.documentElement.scrollWidth - innerWidth), at);
       const panels = [...document.querySelectorAll('header, .notice, .controls, .story, .figure, .minis > section, .meters-panel, .values, .changes')].filter((e) => box(e).width > 0);
       panels.forEach((a, i) => panels.slice(i + 1).forEach((b) => { if (hit(box(a), box(b))) add('欄が重なる ' + a.className.slice(0, 40) + ' / ' + b.className.slice(0, 40), at); }));

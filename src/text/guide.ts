@@ -22,7 +22,7 @@ export function tellGuide({ id, plucks, gap, pressures, leap, shift, lacks }: Gu
     blow: () => t.blow,
     'overblow-open': () => [...(jumped === null ? [] : [t.overblowOpen(...jumped, list(leap!.gone), list(leap!.left))]), t.strengths(soft, hard)].join(story.gap),
     'overblow-closed': () => [...(jumped === null ? [] : [t.overblowClosed(...jumped)]), t.strengths(soft, hard)].join(story.gap),
-    stiff: () => (shift === null ? '' : t.stiff(String(shift.steps), String(shift.number), fixed(shift.cents[1], 0))),
+    stiff: () => (shift === null ? '' : t.stiff(String(shift.steps))),
     'stiff-length': () => (shift === null ? '' : t.stiffLength(String(shift.number), fixed(shift.cents[0], 0), fixed(shift.cents[1], 0), fixed(-shift.louder, 0))),
   };
   return keptNames([`${t.head}${texts[id]()}`, ...lacks.map((lack) => t.lacks[lack](speed))].join(story.gap));

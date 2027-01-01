@@ -11,7 +11,7 @@ export const helpEn: HelpTexts = {
   readme: 'More details (README)',
   newTab: '(opens in a new tab)',
   start: {
-    intro: 'Acoustic Lens lets you step the waves inside a string or a pipe forward and back, and see and hear how they set the pitch and the tone. It calculates an ideal string with no stiffness and an ideal pipe where waves travel only along its length, so it does not reproduce the sound of a real instrument.',
+    intro: 'Acoustic Lens lets you step the waves inside a string or a pipe forward and back, and see and hear how they set the pitch and the tone. It calculates an ideal string with no stiffness and an ideal pipe where waves travel only along its length. You can give the string stiffness under [Rebuild]. Either way, it does not reproduce the sound of a real instrument.',
     before: '[▶ Pluck], [▶ Tap] and [▶ Blow] make a sound. If you wear headphones, turn the volume of your device down first. You can follow these steps from the first screen. If you have already changed something, or came here from a URL that someone gave you, start by turning [Mute] off, choosing [Standard string] under [Experiment], and pressing [Restart experiment]. On a narrow screen, [Restart experiment] is under [More controls].',
     steps: [
       ['Choose [Standard string] under [Experiment], set [Speed] to [1x], and press [▶ Pluck].', 'A tone of 220.0 Hz (A3) starts, gets quieter, and ends after 4 seconds. The swing is too fast to see, so the figure shows it in slow motion.'],
@@ -27,6 +27,8 @@ export const helpEn: HelpTexts = {
       ['Choose [Standard string] under [Experiment], move [Length] to 0.325 m, and press [▶ Pluck].', 'Half the length gives twice the frequency: 440.0 Hz (A4), one octave higher. Press [Restore] under [Changed values] to put the length back.'],
       ['Choose [Keep blowing] under [Experiment], and compare [♪ Before] and [♪ After].', '“Before” is an open pipe that is tapped, and it ends after 0.5 s. “After” is the same pipe, blown, and it sounds at 435.2 Hz while the breath goes on. The tone grows, and then goes on at the same loudness. When the breath stops at 2 s, it fades away. The breath makes up for what the wave loses on each round trip.'],
       ['Move [Blow pressure] to 500 Pa, and press [▶ Blow].', 'The pipe is the same, but the tone rises from 435.2 Hz to 873.6 Hz, about one octave. Stronger breath crosses the mouth of the pipe sooner, so it feeds harmonic 2 of the pipe more than the fundamental.'],
+      ['Choose [Stiff string] under [Experiment], and press [Step ▶] 16 times.', 'The wave of harmonic 1 has made one round trip. At this point, the standard string was back in its triangle. The shape of this string is like the first one, but not the same. In a string that resists bending, finer waves travel faster, so they have already moved ahead.'],
+      ['Next, choose [Harmonics] above the figure.', 'The dotted upright lines are at exact whole multiples. The white outlines are “before”, the string with no stiffness, and all of them are on the dotted lines. The filled bars are “after”, the stiff string, and the higher the harmonic, the further right of its line it is. Harmonic 8 is 147 cents high. Press [♪ Before] and [♪ After] to compare the sounds.'],
     ],
     experiments: {
       heading: 'What to look for in the 9 experiments',
@@ -58,7 +60,7 @@ export const helpEn: HelpTexts = {
         ['[Breath]', 'The bright green line in the figure of a blown pipe. It crosses the [open end] on the right from top to bottom. The triangle below it is the edge of the mouth, where the breath splits between the inside and the outside of the pipe. As you press [Step ▶], the line bends in and out by turns.', 'While it is stopped, you can also read what % is going in now. While it moves at [1x], you see how far the line swings instead. When the blowing ends, the line of the breath disappears.'],
         ['[Overlay harmonic]', 'Choose from harmonics 1–5 to lay the shape of that harmonic over [String/pipe] as a dashed line. A filled circle is a [node], and a hollow circle is an [antinode]. These are the places for that harmonic taken alone. The other harmonics sound at the same time, so the string or the air may move even at a node.'],
         ['[Waveform]', 'The shape of the sound you hear. [3 periods] shows the shape of each swing. [1 second] shows how the sound grows and fades, and the beats.'],
-        ['[Harmonics]', 'Bars show the levels of harmonics 1–12, with the largest as 0 dB. A harmonic below −50 dB has no bar, and is marked [about 0]. While a pipe is being blown, the bars are the values while the tone lasts.', 'When there is a “before” and an “after”, the side you are not looking at is laid over the bars as white outlines. The strongest harmonic of each side is 0 dB, so the outlines do not show which is louder. There are no outlines when “before” and “after” have the same settings, when either side has 2 strings, or after the other side has ended.'],
+        ['[Harmonics]', 'Bars show the levels of harmonics 1–12, with the largest as 0 dB. A harmonic below −50 dB has no bar, and is marked [about 0]. While a pipe is being blown, the bars are the values while the tone lasts.', 'When there is a “before” and an “after”, the side you are not looking at is laid over the bars as white outlines. The strongest harmonic of each side is 0 dB, so the outlines do not show which is louder. There are no outlines when “before” and “after” have the same settings, when either side has 2 strings, or after the other side has ended. When there is a stiff string, the position across is how many times the fundamental. The dotted upright lines are at exact whole multiples, and the [Shift] row gives the shift from them in cents. Harmonics that do not fit on the right are listed below the figure.'],
       ],
       note: 'Choose one figure to see large. The other two are shown small (not on a narrow screen). The swing of the string and the moves of the air and the closed end are tiny, so they are drawn larger. Below the figure you can read how many times larger. The breath is drawn larger than the pipe. While it moves at [1x], shapes from the last period are shown in turn, so that they look like 1 swing a second. That is not the real speed.',
     },
@@ -66,10 +68,10 @@ export const helpEn: HelpTexts = {
       heading: 'Values',
       rows: [
         ['[Changed values]', 'Lists everything that differs from the standard string or pipe. [Restore] puts them back to standard one at a time.'],
-        ['[Readings]', '[Fundamental], [Note (A4=440 Hz)], [Wave speed], [Wavelength], [Spectral centroid] and [Energy left], at the current moment. With 2 strings, the note is replaced by how the two pitches differ, such as [Beats per second].', 'For a blown pipe, the [Pitch] that is sounding takes the place of the [Fundamental], and the [Wavelength] is that of the same tone. You can also read which harmonic of the pipe it is. While the pipe is being blown, these are the values while the tone lasts.'],
-        ['[Values]', 'The energy left, as the share of each harmonic. It also gives the frequencies and the sound scale. For an open pipe, it gives the [Flow through the pipe] too. For a blown pipe, it gives the [Speed of the breath], the [Travel time of the breath], what the breath adds and what is lost.'],
-        ['[Rebuild]', 'Changes the kind of string or pipe, and its length, tension, plucking point, blowing pressure, temperature, radius and decay time. The range you can enter is shown beside each value. For a pipe, choose [Tapping] or [Blowing] under [Played by].'],
-        ['[Before and after]', 'Puts the pitch, wavelength, centroid and harmonics before and after a change side by side, at the same moment.'],
+        ['[Readings]', '[Fundamental], [Note (A4=440 Hz)], [Wave speed], [Wavelength], [Spectral centroid] and [Energy left], at the current moment. With 2 strings, the note is replaced by how the two pitches differ, such as [Beats per second]. For a stiff string, you see [Speed (harmonic 1)].', 'For a blown pipe, the [Pitch] that is sounding takes the place of the [Fundamental], and the [Wavelength] is that of the same tone. You can also read which harmonic of the pipe it is. While the pipe is being blown, these are the values while the tone lasts.'],
+        ['[Values]', 'The energy left, as the share of each harmonic. It also gives the frequencies and the sound scale. For a stiff string, it gives the shift from whole multiples and the wave speed for each harmonic. For an open pipe, it gives the [Flow through the pipe] too. For a blown pipe, it gives the [Speed of the breath], the [Travel time of the breath], what the breath adds and what is lost.'],
+        ['[Rebuild]', 'Changes the kind of string or pipe, and its length, tension, plucking point, thickness, stiffness, blowing pressure, temperature, radius and decay time. The range you can enter is shown beside each value. For a string, set [Stiffness] to [On] or [Off]. For a pipe, choose [Tapping] or [Blowing] under [Played by]. With 2 strings, you cannot change [Thickness] or [Stiffness].'],
+        ['[Before and after]', 'Puts the pitch, wavelength, centroid and harmonics before and after a change side by side, at the same moment. When either is a stiff string, the shifts from whole multiples are there too.'],
       ],
     },
   ],
@@ -88,7 +90,7 @@ export const helpEn: HelpTexts = {
       heading: 'Going forward and back',
       rows: [
         ['[Step ▶] and [◀ Step Back]', 'Go on to the next mark of the length chosen under [Section], or back to the previous one. Every value at a given moment is the same, whether you reach it going forward or back.'],
-        ['[Section]', '[1/8] is an eighth of the time a wave takes from end to end. 16 of them make one round trip. You can also choose [Round trip] or [0.1 s].'],
+        ['[Section]', '[1/8] is an eighth of the time a wave takes from end to end. 16 of them make one round trip. You can also choose [Round trip] or [0.1 s]. In a stiff string, finer and coarser waves have different speeds, so the wave of harmonic 1 is used.'],
         ['[Go to]', 'Moves to [Start], [1st trip] ([Blow end] in a blown pipe) or [End] without showing what is in between.'],
         ['[Time]', 'The slider moves to any time up to the end of the sound. The arrow keys move it by the smallest step.'],
         ['[Reset]', 'Goes back to the start of the sound and stops. The values you have changed and the view stay as they are.'],
@@ -134,7 +136,7 @@ export const helpEn: HelpTexts = {
       rows: [
         ['Going wave, returning wave', 'A wave moving right, and a wave moving left. The shape you see is always the sum of these 2.'],
         ['Reflection', 'A wave turning back at an end. At a fixed end of a string and at an open end of a pipe, it returns with its sign reversed. At a closed end of a pipe, the pressure returns with the same sign.'],
-        ['Round trip, period', 'A round trip is a wave going from end to end and back. A period is the time until the shape repeats: 1 round trip for a string or an open pipe, and 2 for a closed pipe. It is shorter when a blown pipe sounds at a higher harmonic.'],
+        ['Round trip, period', 'A round trip is a wave going from end to end and back. A period is the time until the shape repeats: 1 round trip for a string with no stiffness or an open pipe, and 2 for a closed pipe. It is shorter when a blown pipe sounds at a higher harmonic. The shape of a stiff string never repeats exactly, so 1 round trip of the wave of harmonic 1 is taken as its period.'],
         ['Standing wave', 'A going wave and a returning wave added together, which seems to swing in place without moving along.'],
         ['Node, antinode', 'For one harmonic alone, the places that do not move, and the places that move the most.'],
         ['Open pipe, closed pipe', 'A pipe open at both ends, and a pipe closed at one end. Here, it is the left end that is closed.'],
@@ -145,7 +147,9 @@ export const helpEn: HelpTexts = {
       heading: 'Pitch',
       rows: [
         ['Frequency (Hz)', 'How many times something repeats in 1 second. The more often, the higher the sound.'],
-        ['Fundamental, harmonics', 'The lowest part of a sound is the fundamental. The parts at 2 times, 3 times that frequency and so on are harmonic 2, harmonic 3 and so on. The fundamental also counts as harmonic 1.'],
+        ['Fundamental, harmonics', 'The lowest part of a sound is the fundamental. The parts at 2 times, 3 times that frequency and so on are harmonic 2, harmonic 3 and so on. The fundamental also counts as harmonic 1. In a stiff string, the higher the harmonic, the further it is above its whole multiple.'],
+        ['Shift from whole multiples', 'How much higher a harmonic of a stiff string is than exactly 2 times, 3 times the fundamental and so on. It is given in cents. It is also called inharmonicity.'],
+        ['Stiffness', 'How much a string resists bending. It depends on the material and the thickness of the string. Every real string has some stiffness.'],
         ['Note names', 'A is the name of a note, and the number tells you which octave it is in. A4 is 440 Hz.'],
         ['Octave, cent', 'Doubling the frequency raises the pitch by one octave. A cent is a small unit of pitch: 100 cents make a semitone, and 1,200 cents make one octave.'],
         ['Beats', 'Two sounds of slightly different pitch get louder and quieter together. The number of beats in 1 second is the difference between their frequencies.'],
@@ -176,9 +180,9 @@ export const helpEn: HelpTexts = {
     {
       heading: 'What is calculated',
       rows: [
-        ['Two waves', 'The string or pipe is divided into small cells. The going wave and the returning wave move 1 cell at a time, and turn back at the ends. The pitch and the harmonics come out of this.'],
+        ['Two waves', 'The string or pipe is divided into small cells. The going wave and the returning wave move 1 cell at a time, and turn back at the ends. In a string of a different thickness or a stiff string, the waves are separated by how fine they are, and each moves at its own speed. The pitch and the harmonics come out of this.'],
         ['One calculation for everything', 'The figures, the values and the sound you hear all come from the same waves. No separately made sounds are used.'],
-        ['Wave speed', 'For a string, it comes from the tension and the weight of 1 m of string. For a pipe, it comes from the temperature.'],
+        ['Wave speed', 'For a string, it comes from the tension and the weight of 1 m of string. In a stiff string, the resistance to bending and how fine the wave is matter too. For a pipe, it comes from the temperature.'],
         ['Decay', 'As the waves move, they are made a little smaller and rounder each time. This is why higher parts fade faster.'],
       ],
       note: 'The state at any time is worked out from the start of the sound. Whatever order you move in, the values at the same time are the same.',
@@ -194,9 +198,21 @@ export const helpEn: HelpTexts = {
       ],
     },
     {
+      heading: 'How a stiff string works',
+      rows: [
+        ['Stiffness [On] and [Off]', 'The resistance to bending is included only when [Stiffness] is [On]. With [Off], the string is an ideal one that bends freely, however thick it is. The [Standard string] is thin, so even with [On], the shift is only 9 cents at harmonic 12.'],
+        ['Why harmonics are off whole multiples', 'Both the tension and the resistance to bending pull a bent string back. The finer a wave is, the more the resistance to bending matters, so the faster it travels. Higher harmonics are finer waves, so they are higher than whole multiples.'],
+        ['How large the shift is', 'Harmonic n is at n√(1 + B·n²) times the fundamental of the same string without stiffness. B = π³ × Young’s modulus × thickness⁴ ÷ (64 × tension × length²), where Young’s modulus tells how hard the material is to stretch. The thicker, shorter or slacker the string, the larger the shift. Thickness matters most, because of its 4th power.'],
+        ['How the ends are held', 'The ends cannot move, but they can tilt, as if held by a pin. Every wave returns with its sign reversed. Ends clamped so that they cannot tilt are not calculated.'],
+        ['How it differs from a real piano', 'B is 0.0029 for the [Stiff string]. To make the effect easy to see, it was chosen larger than for the lowest string of a piano. For that string, B is about 0.0001 in a large grand piano, and can reach 0.001 in an upright piano (Dalmont, 2021).'],
+      ],
+    },
+    {
       heading: 'What is not calculated',
       rows: [
-        ['Stiffness and thickness of the string', 'Stiffness makes the high harmonics of a real string a little higher than whole multiples. Here, they are exact multiples.'],
+        ['Bending of a string with [Stiffness] set to [Off]', 'Stiffness makes the high harmonics of a real string a little higher than whole multiples. With [Off], and with 2 strings, they are exact multiples.'],
+        ['Details of a stiff string', 'What is lost inside the string each time it bends is not included. A stiff string fades in the same way as a string with no stiffness. Tilting of the cross-section, waves that squeeze the string along its length, and bending of the supports are not included either.'],
+        ['Wound strings and hammers', 'Strings made heavier by winding wire around them, like the low strings of a piano, and striking with a hammer are not calculated.'],
         ['The body and the room', 'You hear a real string through the body of the instrument. Here, neither the body nor the echo of the room is calculated.'],
         ['The width of a finger or nail', 'The string is pulled at a single point and let go in an instant.'],
         ['Stretching, and the direction of the swing', 'The rise in tension during a large swing is not included, nor is the difference between swinging up and down and swinging sideways.'],
@@ -210,7 +226,7 @@ export const helpEn: HelpTexts = {
     {
       heading: 'How loudness is set',
       rows: [
-        ['Sound scale', 'It is chosen so that, with [Volume] at 0 dB, the highest peak of the calculated sound is half of the most the device can put out. You can see it under [Values].'],
+        ['Sound scale', 'It is chosen so that, with [Volume] at 0 dB, the highest peak of the calculated sound is half of the most the device can put out. You can see it under [Values]. Only for a stiff string set to [No decay], the sound can grow later, so the scale is chosen from a size that is never exceeded. It may therefore sound quieter than other strings.'],
         ['Before and after', 'Between strings, or between pipes, the scale set by the louder one is used for both, so you can compare how loud they are. For a string and a pipe it is set separately, so their loudness cannot be compared.'],
         ['A pipe that does not sound', 'If a blown sound peaks below 0.01 Pa, the scale is set as if it peaked at 0.01 Pa. This keeps the faint sound of the breath from being as loud as a normal tone. Even so, when you blow almost hard enough for it to sound, you may hear a tone growing just before the breath ends.'],
       ],
@@ -220,15 +236,17 @@ export const helpEn: HelpTexts = {
       rows: [
         ['Air', 'The ratio of specific heats 1.4, the gas constant 287.053 J/(kg·K) and the pressure 101,325 Pa are the values for dry air in U.S. Standard Atmosphere, 1976.'],
         ['End correction', 'For each open end, 0.6127 times the radius of the pipe. This is the theoretical value of Levine and Schwinger (1948). Their paper gave 0.6133, and it is corrected here as pointed out in a preprint of 2026.'],
+        ['Steel string', 'Young’s modulus 207 GPa and the density 7,850 kg/m³. Wikipedia gives them under “Piano wire” as the values of the standard ASTM A228. The standard itself has not been read.'],
+        ['The equation of a stiff string', 'It is the equation for the harmonics of a stiff string with both ends held by pins (Gràcia and Sanz-Perela, 2017).'],
         ['The equations of the breath', 'They are equations used in research on flutes (Terrien and others, 2014). One simple part is added here: the faster a sway is, the less of it the breath carries.'],
       ],
     },
     {
       heading: 'Placeholder values',
       rows: [
-        ['String', 'The weight of 1 m of string, 0.986 g (worked out as a steel wire 0.4 mm thick), the standard tension of 80.65 N (which gives 220 Hz), and the 3 mm it is pulled.'],
+        ['String', 'The standard thickness of 0.4 mm, the weight of 1 m of that steel wire, 0.986 g (which grows with the square of the thickness), the standard tension of 80.65 N (which gives 220 Hz), and the 3 mm it is pulled.'],
         ['Pipe', 'The tap, which lasts 0.5 ms and peaks at a pressure of 100 Pa.'],
-        ['Decay', 'The standard 4 s for the string and 0.5 s for the pipe. How much faster the higher parts fade: 0.06 for the string and 0.1 for the pipe.'],
+        ['Decay', 'The standard 4 s for the string and 0.5 s for the pipe. How much faster the higher parts fade: 0.06 for the string and 0.1 for the pipe. A stiff string uses the values for the string as they are.'],
         ['Breath', 'The 4 mm from the mouth of the player to the edge, the breath 1 mm thick, and the edge 0.1 mm off the center of the breath are borrowed from research on a recorder (Auvray and others, 2015). There is no source for making the cross-section of the pipe 5 times as large as its mouth, or for taking 20 ms to start and stop the breath smoothly.'],
       ],
       note: 'Placeholder values were chosen only to be of the right size. They were not measured on real things. When each of them was raised or lowered by 20%, what to look for in the 9 experiments did not change. For values that set the travel time of the breath, such as the distance to the edge, the blowing pressure was adjusted to keep that time the same.',

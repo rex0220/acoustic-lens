@@ -6,6 +6,11 @@ export const LEVELS = [0, -10, -20, -30, -40, SILENT] as const;
 /** 大きさ（dB）を、縦の場所にする。下の端が −50 dB */
 export const levelScale = (top: number, bottom: number) => (level: number): number => top + ((bottom - top) * level) / SILENT;
 
+/** 目盛りの数を、いくつおきに書けば、上下に重ならないか。低い図では 1 つおき、もっと低ければ、上と下の端だけにする */
+export const levelStrideFor = (top: number, bottom: number, font: number): number => [1, 2].find((stride) => ((bottom - top) * stride) / (LEVELS.length - 1) >= font * 1.1) ?? LEVELS.length - 1;
+/** 棒の下に、番号と周波数のほかに、ずれの行も書くと、棒の高さが文字 3 つ分より低くなるか。そのときは、周波数の行を省く（8.7） */
+export const isCramped = (height: number, font: number): boolean => height - font * (2 + 4.55) < font * 3;
+
 /** 棒 1 本の幅の上限（ピクセル） */
 const THICKEST = 24;
 /** 並べる棒の間（ピクセル） */

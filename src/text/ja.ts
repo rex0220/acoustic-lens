@@ -42,12 +42,11 @@ export const ja = {
     /** 「前」と「後」の、吹く強さ */
     strengths: (before: string, after: string) => `「♪ 前の音」が ${before}、「♪ 後の音」が ${after} です。前の音は小さく聴こえます。`,
     intervals: { octave: 'ほぼ 1 オクターブ上', twelfth: 'ほぼ 1 オクターブと 5 度上' } satisfies Record<Leap['interval'], string>,
-    /** 1 往復までに押す回数、例に出す倍音の番号と、そのずれ */
-    stiff: (steps: string, number: string, cents: string) =>
-      `「Step ▶」を ${steps} 回押すと、1 倍音の波が 1 往復します。細かい波ほど速く進むので、形は、ちょうどは戻りません。高い倍音ほど、整数倍より高くなります（${number} 倍音で ${cents} セント）。「♪ 前の音」が硬さ無し、「♪ 後の音」が硬さ有りです。`,
+    /** 1 往復までに押す回数 */
+    stiff: (steps: string) => `「Step ▶」${steps} 回（1 往復）で、形は戻りきりません。上の倍音ほど速く、整数倍より高いです。「♪ 前の音」は硬さ無し。`,
     /** 例に出す倍音の番号、長い弦と短い弦のずれ、後の音が小さい分（dB） */
     stiffLength: (number: string, long: string, short: string, quieter: string) =>
-      `太さが同じで、高さもほぼ同じ 2 本の弦です。「倍音」で、棒が点線から離れる分を比べます。${number} 倍音のずれは、前の長い弦が ${long} セント、後の短い弦が ${short} セントです。「♪ 後の音」は、約 ${quieter} dB 小さく聴こえます。`,
+      `太さが同じで、高さもほぼ同じ弦です。「倍音」で見る ${number} 倍音のずれは、長い弦（前）が ${long}、短い弦（後）が ${short} セント。「♪ 後の音」は約 ${quieter} dB 小さめ。`,
     /** いまの設定では足りないもの。渡すのは、いまの速さ */
     lacks: {
       unit: () => '1 区間は「1/8」にします。',

@@ -31,10 +31,9 @@ export const en: Text = {
     overblowClosed: (interval, overtone) => `A pipe with its left end closed cannot jump to harmonic 2. Blowing harder makes it jump ${interval}, to harmonic ${overtone}.`,
     strengths: (before, after) => `“♪ Before” is ${before}, “♪ After” is ${after}. “Before” is quieter.`,
     intervals: { octave: 'about one octave up', twelfth: 'about an octave and a fifth up' },
-    stiff: (steps, number, cents) =>
-      `Press “Step ▶” ${steps} times for one round trip of harmonic 1. Finer waves are faster, so the shape does not quite return. Higher harmonics sit further above whole multiples (harmonic ${number} by ${cents} cents). “♪ Before” has no stiffness, “♪ After” has it.`,
+    stiff: (steps) => `After one round trip (“Step ▶” ×${steps}), the shape is not quite back: higher harmonics are faster, so above whole multiples. “♪ Before” is not stiff.`,
     stiffLength: (number, long, short, quieter) =>
-      `Two strings, equally thick and almost equal in pitch. In “Harmonics”, see how far the bars are from the dotted lines: for harmonic ${number}, ${long} cents in the long string (before), ${short} cents in the short one (after). “♪ After” is about ${quieter} dB quieter.`,
+      `Equally thick strings, almost equal in pitch. In “Harmonics”, the shift of no. ${number} is ${long} cents (long, before) and ${short} (short, after). “♪ After” is about ${quieter} dB quieter.`,
     lacks: {
       unit: () => 'Set “Section” to “1/8”.',
       body: () => 'See “String/pipe”.',
@@ -497,9 +496,9 @@ export const en: Text = {
     struck: 'These are the parts of the wave as the tap ends.',
     mute: 'Nothing is sounding.',
     beyond: (n, frequency) => `Harmonic ${n} (${frequency}), which is sounding, is off to the right of this figure.`,
-    spread: 'Across: how many times the fundamental. Dotted lines: exact whole multiples. Shifts are in cents.',
+    spread: 'Across: times the fundamental. Dotted lines: whole multiples. Shifts: cents.',
     shift: 'Shift',
-    outside: (numbers) => `Off to the right of this figure: no. ${numbers}.`,
+    outside: (numbers) => `Off the right edge: no. ${numbers}.`,
     undrawn: (n, frequency) => `Harmonic ${n} (${frequency}), which is sounding, is not drawn.`,
     withShift: (detail, cents) => `${detail}, shift ${cents} cents`,
     silentNote: 'Where there is no bar, the harmonic is below −50 dB.',
@@ -530,7 +529,7 @@ export const en: Text = {
       },
       beyond: (side, n, frequency) => `Harmonic ${n} (${frequency}), which is sounding in “${side}”, is off to the right of this figure.`,
       undrawn: (side, n, frequency) => `Harmonic ${n} (${frequency}), which is sounding in “${side}”, is not drawn.`,
-      outside: (side, numbers) => `Off to the right of this figure in “${side}”: no. ${numbers}.`,
+      outside: (side, numbers) => `Off the right edge in “${side}”: no. ${numbers}.`,
       detail: (side, detail) => `${detail} (${side})`,
     },
   },

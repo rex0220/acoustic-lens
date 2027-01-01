@@ -1,5 +1,5 @@
 import { act, render, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { harmonicsOf, stretchOf, tickAt } from '../../src/engine';
 import { isSilent } from '../../src/explain';
 import { SAMPLES } from '../../src/samples';
@@ -142,7 +142,7 @@ describe('倍音の図: 棒を、本当の高さの所に置く（UI-08、P72、
     showPair({ before: THICK, after: STIFF });
     expect(note()).not.toContain('図の右の外');
     showPair({ before: THICK, after: WILD, text: TEXTS.en });
-    expect(document.querySelector('.figure-note')!.textContent).toContain('Off to the right of this figure in “after”: no. 8–12.');
+    expect(document.querySelector('.figure-note')!.textContent).toContain('Off the right edge in “after”: no. 8–12.');
   });
   it('横が番号でなくなるので、「同じ番号でも」とは書かない。ほかの説明は、いままでどおり', () => {
     showPair({ before: LONG, after: SHORT });
@@ -193,6 +193,60 @@ describe('倍音の図: 棒を、本当の高さの所に置く（UI-08、P72、
     }
     expect(small.querySelectorAll('[data-part=multiples]')).toHaveLength(1);
     expect([...small.querySelectorAll('text')].map(({ textContent }) => textContent)).toEqual(NUMBERS.map(String));
+  });
+});
+
+/** 図の大きさを測れる機械のふり。ブラウザーと同じく、置いた後に 1 回知らせる */
+function measureAs(width: number, height: number): void {
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private readonly tell: () => void) {}
+    observe(): void { this.tell(); }
+    disconnect(): void {}
+  });
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, width, height));
+}
+describe('低い図（8.7）', () => {
+  /** 左に書く、行の名前 */
+  const names = (): string[] => [...svg().querySelectorAll('text')].filter((text) => !text.closest('[data-harmonic]')).map(({ textContent }) => textContent);
+  const rows = (): number[] => ['number', 'frequency', 'shift'].map((part) => parts(part).length);
+  const placeOf = (part: string): number => Number(parts(part)[0]!.getAttribute('y'));
+  it('硬い弦があり、3 行を書くと棒が低くなりすぎる図では、周波数の行だけを省き、番号とずれは残す', () => {
+    measureAs(400, 120);
+    showPair({ before: THICK, after: STIFF });
+    const tall = rows();
+    expect(tall.every((count) => count > 3)).toBe(true);
+    expect([svg().getAttribute('viewBox'), names().slice(-3)]).toEqual(['0 0 400 120', ['倍音', 'Hz', 'ずれ']]);
+    const spared = placeOf('frequency');
+    measureAs(400, 110);
+    showPair({ before: THICK, after: STIFF });
+    const low = rows();
+    expect([low[0]! > 3, low[1], low[2]! > 3, names().slice(-2)]).toEqual([true, 0, true, ['倍音', 'ずれ']]);
+    // ずれは、空いた行に上がり、左の名前と並ぶ
+    const shift = [...svg().querySelectorAll('text')].find(({ textContent }) => textContent === 'ずれ')!;
+    expect(Number(shift.getAttribute('y'))).toBe(placeOf('shift'));
+    expect(120 - spared).toBeCloseTo(110 - placeOf('shift') + FONT * 1.25, 6);
+    expect(110 - placeOf('shift')).toBeGreaterThan(0);
+    for (const text of parts('shift')) expect(text.textContent).toBe(shiftText(shiftsOf(STIFF)![numberOf(text) - 1]!));
+    expect(filled().map(numberOf)).toEqual(NUMBERS); // 棒は、全部残る
+    expect(titles()[7]).toContain(`${hertz(harmonicsOf(stateOf(STIFF.run, 0)).bodies[0]!.frequencies[7]!)}、`); // 周波数は、棒に重ねれば読める
+  });
+  it('狭い図で、「0」の 1 文字も入らなければ、「ほぼ 0」を番号と同じように間引く。入る幅なら、消えた倍音のすべてに書く', () => {
+    for (const [width, isThinned] of [[400, false], [130, true]] as const) {
+      measureAs(width, 300);
+      showPair({ before: THICK, after: STIFF, tick: STIFF.run.end });
+      const gone = NUMBERS.filter((n) => !sounding(STIFF, STIFF.run.end).includes(n));
+      const [written, numbers] = [textsOf('silent').map(([n]) => n), textsOf('number').map(([n]) => n)];
+      expect([gone.length > 8, written.length === gone.length]).toEqual([true, !isThinned]);
+      if (isThinned) expect(written).toEqual(gone.filter((n) => numbers.includes(n)));
+      const places = parts('silent').map((each) => Number(each.getAttribute('x')));
+      places.slice(1).forEach((x, i) => expect(x - places[i]!).toBeGreaterThan(widthOf('0', FONT)));
+      expect(written.length).toBeGreaterThan(2);
+    }
+  });
+  it('硬い弦が無ければ、低い図でも、いままでどおり、番号と周波数を書く', () => {
+    measureAs(400, 110);
+    showPair({ before: STRING, after: THICK });
+    expect([names().slice(-2), svg().querySelectorAll('text').length > 12]).toEqual([['倍音', 'Hz'], true]);
   });
 });
 

@@ -168,8 +168,8 @@ describe('見どころの文（UI-16、GEN-05）', () => {
       'Look for: “♪ Before” is the pipe when tapped, and it soon dies away. “♪ After” is the same pipe when blown, and it lasts as long as you blow: the breath makes up for what the wave loses.',
       'Look for: Blowing the same pipe harder makes the sound jump about one octave up, to harmonic 2. Harmonics 1, 3, 5 vanish and 2, 4, 6 stay. “♪ Before” is 100 Pa, “♪ After” is 500 Pa. “Before” is quieter.',
       'Look for: A pipe with its left end closed cannot jump to harmonic 2. Blowing harder makes it jump about an octave and a fifth up, to harmonic 3. “♪ Before” is 100 Pa, “♪ After” is 500 Pa. “Before” is quieter.',
-      'Look for: Press “Step ▶” 16 times for one round trip of harmonic 1. Finer waves are faster, so the shape does not quite return. Higher harmonics sit further above whole multiples (harmonic 8 by 147 cents). “♪ Before” has no stiffness, “♪ After” has it.',
-      'Look for: Two strings, equally thick and almost equal in pitch. In “Harmonics”, see how far the bars are from the dotted lines: for harmonic 8, 21 cents in the long string (before), 289 cents in the short one (after). “♪ After” is about 5 dB quieter.',
+      'Look for: After one round trip (“Step ▶” ×16), the shape is not quite back: higher harmonics are faster, so above whole multiples. “♪ Before” is not stiff.',
+      'Look for: Equally thick strings, almost equal in pitch. In “Harmonics”, the shift of no. 8 is 21 cents (long, before) and 289 (short, after). “♪ After” is about 5 dB quieter.',
     ]);
     const start = plain('string', []);
     expect(LACKS.map((lack) => plain('string', [lack]).slice(start.length))).toEqual([' Set “Section” to “1/8”.', ' See “String/pipe”.', ' See “Waveform”, “1 second”.', ' See “Harmonics”.', ' No sound at 1/200x: choose “1x” to listen.', ' “Mute” is on: turn it off to listen.', ' No sound now: choose “1x”, turn off “Mute”.']);

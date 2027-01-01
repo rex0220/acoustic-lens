@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { END_CORRECTION } from '../src/engine/constants';
 import * as engine from '../src/engine';
-import { breathOf, harmonicsOf, nextMark, stateAt, steadyOf, tickAt } from '../src/engine';
+import { breathOf, harmonicsOf, nextMark, stateAt, steadyOf, stretchOf, tickAt } from '../src/engine';
+import { STRINGS } from '../src/engine/definition/limits';
 import type { PipeDefinition, StringDefinition, WireDefinition } from '../src/engine/definition/types';
 import { explain, gapOf, isSilent } from '../src/explain';
 import * as samples from '../src/samples';
@@ -42,11 +43,11 @@ describe('README（GEN-04〜06）', () => {
     expect(BOTH.map((language) => links(readme(language)).filter((link) => link.startsWith('README')))).toEqual([['README.md'], ['README.ja.md']]);
   });
 
-  it('リポジトリの中へのリンクと、その言語の写真 3 枚が、実際にある', () => {
+  it('リポジトリの中へのリンクと、その言語の写真 4 枚が、実際にある', () => {
     for (const language of BOTH) {
       const inside = links(readme(language)).filter((link) => !link.startsWith('https:'));
       expect(inside.filter((link) => !existsSync(place(link)))).toEqual([]);
-      expect(inside.filter((link) => link.startsWith('docs/images/'))).toEqual(['bounce', 'harmonics', 'blow'].map((name) => `docs/images/${name}-${language}.png`));
+      expect(inside.filter((link) => link.startsWith('docs/images/'))).toEqual(['bounce', 'harmonics', 'blow', 'stiff'].map((name) => `docs/images/${name}-${language}.png`));
     }
   });
 
@@ -95,19 +96,33 @@ describe('README（GEN-04〜06）', () => {
     }
   });
 
+  it('v1.3.0 で足したもの（太さと硬さ、ずれの図、ピアノより大きくしたこと）を書く。写真の説明は、点線の上の棒と、離れる棒の両方を言う（UI-08・12、P64、TST-02）', () => {
+    for (const [language, words, photo] of [
+      ['ja', ['弦の太さと硬さ、', '硬い弦では、上の倍音が、整数倍の所からどれだけずれているかを、棒の場所で見られます', '弦の曲げにくさは、`硬さ` を `有` にしたときだけ計算します', '違いが見えるように、ピアノのいちばん低い弦より大きくしてあります', '規格そのものは読んでいない'], ['白い枠線だけの棒は硬さの無い弦で、どれも整数倍の点線の所にある', '塗った棒は硬い弦で、上の倍音ほど点線から右へ離れ']],
+      ['en', ['the thickness and stiffness of the string', 'the places of the bars show how far the higher harmonics are from whole multiples', 'is calculated only when `Stiffness` is `On`', 'it was chosen larger than for the lowest string of a piano', 'The standard itself has not been read'], ['the white outlines are the string with no stiffness, all on the dotted lines at whole multiples', 'the filled bars are the stiff string, further right of the lines the higher the harmonic']],
+    ] as const) {
+      for (const word of words) expect(readme(language)).toContain(word);
+      const alt = new RegExp(`!\\[([^\\]]+)\\]\\(docs/images/stiff-${language}\\.png\\)`).exec(readme(language))![1];
+      for (const word of photo) expect(alt).toContain(word);
+      // 硬さを計算していないと書いたままにしない（HLP-04）。中身を確かめていない文献は出さない（8.9）
+      expect(readme(language)).not.toMatch(/弦の硬さ、弦の伸び|stiffness and stretching|Järveläinen|ピアノの低い弦の音/i);
+      expect([...links(sectionOf(language, 3)), ...links(sectionOf(language, 4))]).toEqual(expect.arrayContaining(['https://doi.org/10.1051/aacus/2021002', 'https://en.wikipedia.org/wiki/Piano_wire', 'https://arxiv.org/abs/1603.05516', 'https://www.acs.psu.edu/drussell/Demos/Stiffness-Inharmonicity/Stiffness-B.html']));
+    }
+  });
+
   it('姉妹作は、公開した順に 6 つ（REL-02）', () => {
     for (const language of BOTH) expect([...readme(language).split('\n\n')[2]!.matchAll(/\[([^\]]+)\]\((https:[^)]+)\)/g)].map(([, name, link]) => [name, link])).toEqual(['Z80', 'Watch', 'Engine', 'Reactor', 'Array', 'Cash Gap'].map((name) => [`${name} Lens`, `https://github.com/rex0220/${name.toLowerCase().replace(' ', '-')}-lens`]));
   });
 
   it('仮の値があることと、計算しない大事なものを書く（GEN-05）', () => {
-    for (const word of ['桁を合わせた**仮の値**', '実在の楽器の音を再現したものではありません', '別に作った音は使っていません', '弦の硬さ、弦の伸び、縦と横の揺れの違い、弾く指の幅', '楽器の胴と、部屋の響き', '特定の笛に合わせたものではありません', '息の乱れと雑音、唇やリードを震わせて鳴らす楽器、吹いている間の口の動きは、計算していません', '本物のパンパイプでは偶数倍音も鳴り', '実際の速さではありません', 'サーバーに送りません']) expect(sectionOf('ja', 3)).toContain(word);
-    for (const word of ['**placeholder values** of the right size', 'do not reproduce the sound of a real instrument', 'No separately made sounds are used', 'stiffness and stretching of the string', 'swinging up and down and swinging sideways', 'The body of the instrument and the echo of the room', 'not matched to a particular flute', 'The roughness and noise of the breath, instruments that vibrate lips or a reed, and movements of the mouth while blowing are not calculated', 'Real panpipes do have even harmonics', 'not the real speed', 'sent to a server']) expect(sectionOf('en', 3)).toContain(word);
+    for (const word of ['桁を合わせた**仮の値**', '実在の楽器の音を再現したものではありません', '別に作った音は使っていません', '弦の伸び、縦と横の揺れの違い、弾く指の幅は、計算していません', '曲げで失われる分、線を巻いた弦、ハンマーでたたくことは、計算していません', '楽器の胴と、部屋の響き', '特定の笛に合わせたものではありません', '息の乱れと雑音、唇やリードを震わせて鳴らす楽器、吹いている間の口の動きは、計算していません', '本物のパンパイプでは偶数倍音も鳴り', '実際の速さではありません', 'サーバーに送りません']) expect(sectionOf('ja', 3)).toContain(word);
+    for (const word of ['**placeholder values** of the right size', 'do not reproduce the sound of a real instrument', 'No separately made sounds are used', 'The stretching of the string', 'What is lost by bending, strings wound with wire, and striking with a hammer are not calculated', 'swinging up and down and swinging sideways', 'The body of the instrument and the echo of the room', 'not matched to a particular flute', 'The roughness and noise of the breath, instruments that vibrate lips or a reed, and movements of the mouth while blowing are not calculated', 'Real panpipes do have even harmonics', 'not the real speed', 'sent to a server']) expect(sectionOf('en', 3)).toContain(word);
     for (const language of BOTH) expect(readme(language)).not.toMatch(/吹き続ける音は|blowing into it/); // v1.2.0 から計算する（HLP-04）
-    // 出典のリンクは、値の表に 5 つと、本物との違いに 1 つ（要件 A.20）。案内の出典と同じ
-    expect(new Set(links(sectionOf('ja', 4)).filter((link) => link.startsWith('https:'))).size).toBe(5);
+    // 出典のリンクは、値の表に 8 つと、本物との違いに 2 つ（要件 A.20・A.26）。案内の出典と同じ
+    expect(new Set(links(sectionOf('ja', 4)).filter((link) => link.startsWith('https:'))).size).toBe(8);
     for (const language of BOTH) expect([...links(sectionOf(language, 3)), ...links(sectionOf(language, 4))]).toEqual(expect.arrayContaining(['https://doi.org/10.1121/1.1815132', 'https://arxiv.org/abs/1403.7487', 'https://arxiv.org/abs/1601.05545']));
-    for (const [language, index, names] of [['ja', 1, ['Fletcher、2005']], ['en', 1, ['Fletcher, 2005']], ['ja', 4, ['Terrien ほか']], ['en', 4, ['Terrien and others']], ['ja', 5, ['Auvray ほか']], ['en', 5, ['Auvray and others']]] as const) for (const name of names) for (const text of [readme(language), stringsOf(HELP_TEXTS[language].about[index]).join()]) expect(text).toContain(name);
-    for (const name of ['U.S. Standard Atmosphere, 1976', 'Levine', 'Schwinger', '1948', '0.6133']) for (const language of BOTH) for (const text of [sectionOf(language, 4), stringsOf(HELP_TEXTS[language].about[4]).join()]) expect(text).toContain(name);
+    for (const [language, index, names] of [['ja', 1, ['Fletcher、2005']], ['en', 1, ['Fletcher, 2005']], ['ja', 2, ['Dalmont、2021']], ['en', 2, ['Dalmont, 2021']], ['ja', 5, ['Terrien ほか', 'Gràcia', 'Sanz-Perela', 'ASTM A228', 'Wikipedia']], ['en', 5, ['Terrien and others', 'Gràcia', 'Sanz-Perela', 'ASTM A228', 'Wikipedia']], ['ja', 6, ['Auvray ほか']], ['en', 6, ['Auvray and others']]] as const) for (const name of names) for (const text of [readme(language), stringsOf(HELP_TEXTS[language].about[index]).join()]) expect(text).toContain(name);
+    for (const name of ['U.S. Standard Atmosphere, 1976', 'Levine', 'Schwinger', '1948', '0.6133']) for (const language of BOTH) for (const text of [sectionOf(language, 4), stringsOf(HELP_TEXTS[language].about[5]).join()]) expect(text).toContain(name);
   });
 
   it('ほかの教材を名前とリンクで挙げ、何のための教材かだけを書く。ほかに無いとは書かない（REL-02、要件 A.4）', () => {
@@ -176,6 +191,12 @@ describe('README に書いた数（HLP-04）', () => {
       return { length: wireOf(id).length, diameter: wireOf(id).diameter, pitch: hertz(frequencies[0]!, 0), cents: Math.round(1200 * Math.log2(frequencies[7]! / 8 / frequencies[0]!)) };
     });
     expect([long!.diameter, long!.pitch, wireOf('thick-string-1').diameter]).toEqual([short!.diameter, short!.pitch, stiff!.diameter]);
+    // 写真 4: 硬い弦の、1 往復した所（photos.mjs と同じ）
+    const trip = sample('stiff-string-1').run;
+    const turned = f.fixed(trip.roundTrip * trip.tickSeconds * 1000, 2);
+    const [plainPitch, stiffPitch] = (['thick-string-1', 'stiff-string-1'] as const).map((id) => hertz(first(sample(id))));
+    const b = f.fixed(stretchOf(trip)!.b, 4);
+    expect(stretchOf(trip)!.b).toBeGreaterThan(0.001); // ピアノの値（要件 A.26 の出典 4）より大きい
     const [c, e] = BOTH.map((language) => TEXTS[language].controls);
 
     const words: Readonly<Record<Language, readonly string[]>> = {
@@ -184,14 +205,14 @@ describe('README に書いた数（HLP-04）', () => {
         `${string.length} m・${hertz(first(sample('string-1')))} の弦の、左の端から ${string.pluck.at}% の所`, '2 つの波に分かれ、1 往復で', '1〜12 倍音が、どれも', '1 オクターブ低く', `差は ${shrunk} セントに`, `端の近く（${near.pluck.at}%）`, `${hertz(first(beats))} と ${hertz(first(beats, 1))} の 2 本の弦が、1 秒に ${f.fixed(gap.hertz, 0)} 回`,
         '吹く強さを 100 Pa から 500 Pa に', 'ほぼ 1 オクターブ上の 2 倍音に', '1・3・5 倍音は無くなり、2・4・6 倍音が残る', '2 倍音には跳べず、ほぼ 1 オクターブと 5 度上の 3 倍音に',
         `太さ ${stiff!.diameter} mm の鋼の弦`, '1 往復しても、ちょうどは戻らない', `8 倍音で ${stiff!.cents} セント`, `どちらも約 ${long!.pitch} の 2 本`, `8 倍音で、${long!.length} m の弦は ${long!.cents} セント、${short!.length} m の弦は ${short!.cents} セント`,
-        `開管の ${hertz(first(sample('open-pipe-1')))} と閉管の ${hertz(first(sample('closed-pipe-1')))}`, 'ほぼ 0', '同じ 1 つの計算', '吹き始めから 1 秒後の画面', `100 Pa の ${softPitch} と 500 Pa の ${hardPitch} を`, '偶数倍音は、この計算では、ほぼ 0', 'Terrien ほか（2014）', 'Auvray ほか（2015）', 'Fletcher、2005', '1x の速さ', '直近の 1 周期', '1948', '0.6133', '2026 年', `${END_CORRECTION} に直した`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 以上（23 と 25 を除く）',
+        `開管の ${hertz(first(sample('open-pipe-1')))} と閉管の ${hertz(first(sample('closed-pipe-1')))}`, 'ほぼ 0', '同じ 1 つの計算', '吹き始めから 1 秒後の画面', `100 Pa の ${softPitch} と 500 Pa の ${hardPitch} を`, '偶数倍音は、この計算では、ほぼ 0', 'Terrien ほか（2014）', 'Auvray ほか（2015）', 'Fletcher、2005', `弾いてから ${turned} ミリ秒後の画面。1 倍音の波が、1 往復した所`, 'ちょうど整数倍', `8 倍音のずれは +${stiff!.cents} セント`, `${plainPitch} と ${stiffPitch} を`, '両端が、動かない', `実験では ${b} で`, 'グランドピアノで約 0.0001', 'アップライトピアノでは 0.001 に', 'Dalmont、2021', 'ASTM A228', `${STRINGS.steel} GPa と 7,850 kg/m³`, 'Sanz-Perela（2017）', '両端をピンで', '1x の速さ', '直近の 1 周期', '1948', '0.6133', '2026 年', `${END_CORRECTION} に直した`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 以上（23 と 25 を除く）',
       ],
       en: [
         `The standard string ${moment} ms after`, 'the two waves that make it', `(${Object.values(e!.units).slice(0, -1).join(', ').replace('Round', 'round')} or ${Object.values(e!.units).at(-1)})`, '1/8 is an eighth of the time', `\`${e!.speeds[200]}\` and \`${e!.speeds[1000]}\``, 'Compare three figures', `Except while it moves at 1x, all ${FIGURES.length} show the same moment`, 'Nine experiments',
         `A ${string.length} m string at ${hertz(first(sample('string-1')))} is plucked ${string.pluck.at}% of the way from the left end`, 'splits into 2 waves', 'after one round trip', 'Harmonics 1–12 all', 'by one octave', 'on in both pipes', `shrinks to ${shrunk} cents`, `near the end (${near.pluck.at}%)`, `Two strings at ${hertz(first(beats))} and ${hertz(first(beats, 1))} get louder and quieter ${f.fixed(gap.hertz, 0)} times a second`,
         'from 100 Pa to 500 Pa', 'about one octave up, to harmonic 2', 'Harmonics 1, 3 and 5 vanish, and 2, 4 and 6 stay', 'cannot jump to harmonic 2', 'about an octave and a fifth up, to harmonic 3',
         `a steel string ${stiff!.diameter} mm thick`, 'does not come back exactly after one round trip', `harmonic 8 by ${stiff!.cents} cents`, 'Two strings are equally thick', `both sound at about ${long!.pitch}`, `harmonic 8 is ${long!.cents} cents high at ${long!.length} m, and ${short!.cents} cents high at ${short!.length} m`,
-        `the open pipe at ${hertz(first(sample('open-pipe-1')))} with the closed pipe at ${hertz(first(sample('closed-pipe-1')))}`, 'where the odd ones remain and the even ones have no bar and are marked about 0', 'one and the same calculation', '1 s after the start', `comparing ${softPitch} at 100 Pa with ${hardPitch} at 500 Pa`, 'even harmonics of about 0', 'Terrien and others (2014)', 'Auvray and others (2015)', 'One simple part', 'Fletcher, 2005', 'moves at 1x', '1948', '0.6133', 'preprint of 2026', `corrected to ${END_CORRECTION}`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 or later, except 23 and 25',
+        `the open pipe at ${hertz(first(sample('open-pipe-1')))} with the closed pipe at ${hertz(first(sample('closed-pipe-1')))}`, 'where the odd ones remain and the even ones have no bar and are marked about 0', 'one and the same calculation', '1 s after the start', `comparing ${softPitch} at 100 Pa with ${hardPitch} at 500 Pa`, 'even harmonics of about 0', 'Terrien and others (2014)', 'Auvray and others (2015)', 'One simple part', 'Fletcher, 2005', `Stiff string, ${turned} ms after`, 'harmonic 1 has made one round trip', 'all on the dotted lines', `harmonic 8 shifted by +${stiff!.cents} cents`, 'from the first triangle', `comparing ${plainPitch} with ${stiffPitch}`, `is ${b} in the experiment`, 'about 0.0001 in a large grand piano', 'can reach 0.001 in an upright piano', 'Dalmont, 2021', 'ASTM A228', `${STRINGS.steel} GPa and 7,850 kg/m³`, 'Sanz-Perela (2017)', 'both ends held by pins', 'moves at 1x', '1948', '0.6133', 'preprint of 2026', `corrected to ${END_CORRECTION}`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 or later, except 23 and 25',
       ],
     };
     for (const language of BOTH) {
