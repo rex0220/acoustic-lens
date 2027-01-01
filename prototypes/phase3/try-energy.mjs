@@ -1,0 +1,13 @@
+// 硬い弦のエネルギー。倍音の大きさから直に求めたもの（¼·T·L·(nπ/L)²·(1+Bn²)·aₙ²）と、引いた力の仕事 ½·P·h、形と動きから格子で足したもの（運動・張力・曲げ）を比べる。減らないときに変わらないかと、割合も
+// 動かし方: node --import ../phase1/hooks.mjs try-energy.mjs
+import { valuesOf, stiffRun } from './voice.mjs';
+const { stateAt, energyOf } = await import('../../src/engine/index.ts');
+const part = (v, n, t = 0) => 0.25 * v.tension * v.length * ((n * Math.PI) / v.length) ** 2 * (1 + v.B * n * n) * (v.size(n) * Math.exp(-v.loss(n) * t)) ** 2;
+export const energy = (v, t = 0) => { let s = 0; for (let n = v.cells - 1; n > 0; n -= 1) s += part(v, n, t); return s; };
+for (const [name, o] of [['実験 A', { diameter: 1e-3 }], ['B 長い', { diameter: 1e-3, length: 1.3, tension: 150 }], ['B 短い', { diameter: 1e-3, tension: 37.5 }], ['0.4 mm', {}], ['範囲の端', { length: 0.2, tension: 20, diameter: 1.2e-3 }], ['B がいちばん小さい', { length: 1.5, tension: 150 }]]) {
+  const v = valuesOf({ ...o, decay: null }), d = o.diameter ?? 0.4e-3, share = 0.23, reach = Math.PI / Math.sqrt(v.B), gone = (x) => -Math.expm1(-2 * reach * x), give = share * (1 - share) - (gone(share) * gone(1 - share)) / (2 * gone(1)) / reach;
+  const work = 0.5 * ((3e-3 * v.tension) / (v.length * give)) * 3e-3, sum = energy(v);
+  const M = 4000, grid = (t) => { let kin = 0, pull = 0, bend = 0; const EI = (2.07e11 * Math.PI * d ** 4) / 64, ns = Array.from({ length: v.cells - 1 }, (_, i) => i + 1).map((n) => ({ k: (n * Math.PI) / v.length, a: v.size(n) * Math.cos(2 * Math.PI * v.pitch(n) * t), b: -v.size(n) * 2 * Math.PI * v.pitch(n) * Math.sin(2 * Math.PI * v.pitch(n) * t) })).filter(({ a, b, k }) => Math.abs(a * k) + Math.abs(b) * 1e-3 > 1e-12); for (let i = 0; i < M; i += 1) { const x = ((i + 0.5) * v.length) / M; let y1 = 0, y2 = 0, u = 0; for (const { k, a, b } of ns) { const s = Math.sin(k * x), c = Math.cos(k * x); y1 += a * k * c; y2 -= a * k * k * s; u += b * s; } kin += 0.5 * v.density * u * u; pull += 0.5 * v.tension * y1 * y1; bend += 0.5 * EI * y2 * y2; } return [kin, pull, bend].map((x) => (x * v.length) / M); };
+  const late = grid(0.0137), { run } = stiffRun({ ...o, decay: null }), plain = energyOf(stateAt(run, 0).state, 0), now = energyOf(stateAt(run, Math.round(0.0137 / run.tickSeconds)).state, 0);
+  console.log(`${name}: 仕事 ${(work * 1e3).toFixed(4)} mJ、倍音から ${(sum * 1e3).toFixed(4)}（差 ${((sum / work - 1) * 100).toFixed(3)}%）、13.7 ms の格子 ${(late.reduce((a, b) => a + b) * 1e3).toFixed(4)}（運動・張力・曲げ ${late.map((x) => (x * 1e3).toFixed(3)).join('・')}）、いまの energyOf のまま ${(plain.total * 1e3).toFixed(4)} → ${(now.total * 1e3).toFixed(4)}。割合 1〜8 ${Array.from({ length: 8 }, (_, i) => ((part(v, i + 1) / sum) * 100).toFixed(1)).join(' ')}（いまのまま ${plain.shares.harmonics.map((x) => (x * 100).toFixed(1)).join(' ')}）`);
+}
