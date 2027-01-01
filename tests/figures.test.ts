@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { AIR_STIFFNESS, type PipeDefinition, pressureOf, rangeOf, type Run, shapeOf, steadyOf } from '../src/engine';
+import { AIR_STIFFNESS, type PipeDefinition, pressureOf, rangeOf, type Run, shapeOf, steadyOf, swingOf } from '../src/engine';
 import { SAMPLES } from '../src/samples';
 import { basePressureOf, COLUMNS, grainPath, grainsOf, grainTimesOf, pressureBand, pressureLines, pressureReach, restOf, ROWS, tintsOf } from '../src/ui/model/pipe';
 import { bandOf, pathOf, reachOf, scaleAbove, timesFor } from '../src/ui/model/plot';
 import { sourceOf } from '../src/ui/model/source';
 import { rangesAt, rangeTick, slowState, slowTick } from '../src/ui/model/slow';
-import { heightOf, linesOf, rangeBand, stringFrame } from '../src/ui/model/string';
-import { blown, CORNERS, HARDEST, instrument, type Json, pipe, range, stateOf, string } from './helpers';
+import { openPair } from '../src/ui/model/rebuild';
+import { heightOf, including, linesOf, peerOf, rangeBand, stringFrame } from '../src/ui/model/string';
+import { blown, combine, CORNERS, HARDEST, instrument, type Json, pipe, range, stateOf, string, wire } from './helpers';
 
 // 弦と管の図の形（UI-03〜06。設計書 5.7）。線と粒の場所を、状態から別に求めた値と比べる。
 
@@ -146,6 +147,72 @@ describe('1x の間の、ゆっくり動かした形（UI-06、AD-20）', () => 
         expect(value).toBeGreaterThanOrEqual(low[i]! - wide * 0.02);
       });
     }
+  });
+});
+
+describe('太さを書いた弦の図（UI-03・UI-06、設計書 8.7）', () => {
+  const STIFF = make(wire());
+  const THICK = make(wire({ stiffness: null }));
+  const [LONG, SHORT] = [sourceOf(SAMPLES['stiff-long-1']), sourceOf(SAMPLES['stiff-short-1'])];
+  /** 範囲の端。「減らない」で、細かい波も残る */
+  const ENDS = combine({ length: [0.2, 1.5], tension: [20, 150], diameter: [0.4, 1.2], stiffness: [207, null], decay: [null], pluck: [{ at: 5, height: 3 }, { at: 23, height: 3 }] }).map((changes) => make(wire(changes)));
+  it('硬い弦は、離した後に、引っぱった高さを超える。どの時刻の、どの線も、段から出ない', () => {
+    let most = 0;
+    for (const { run } of [STIFF, THICK, LONG, SHORT, ...ENDS]) {
+      const { lanes: [lane] } = stringFrame(run, AREA, 4);
+      const { top, bottom, y } = lane!;
+      for (const tick of range(0, 60, Math.max(1, Math.round(run.roundTrip * 0.137)))) {
+        const shape = shapeOf(stateOf(run, tick), 0);
+        most = Math.max(most, reachOf(shape.total) / 3e-3);
+        for (const values of [shape.forward, shape.backward, shape.total]) {
+          expect(y(Math.max(...values))).toBeGreaterThanOrEqual(top + 3.999);
+          expect(y(Math.min(...values))).toBeLessThanOrEqual(bottom - 3.999);
+        }
+      }
+    }
+    expect(most).toBeGreaterThan(1.1); // 時刻 0 の高さで決めると、足りない弦が、ほんとうにある
+    expect([heightOf(STIFF.run), heightOf(THICK.run)]).toEqual([swingOf(STIFF.run), reachOf(shapeOf(stateOf(THICK.run, 0), 0).total)]);
+  });
+  const seen = (after: Source, before: Source | null, side: 'before' | 'after' = 'after') => ({ pair: { ...openPair(after, before), side }, source: side === 'before' ? before! : after });
+  type Source = ReturnType<typeof make>;
+  it('「硬い弦」の前と後を、同じ倍率で描く。どちらを見ていても同じ', () => {
+    for (const bottom of range(60, 200, 7)) {
+      const area = { ...AREA, bottom };
+      const alone = [STIFF, THICK].map(({ run }) => stringFrame(run, area, 4).times);
+      const views = [seen(STIFF, THICK), seen(STIFF, THICK, 'before')].map((view) => stringFrame(view.source.run, area, 4, peerOf(view)).times);
+      expect(views).toEqual([Math.min(...alone), Math.min(...alone)]);
+    }
+    // そろえないと、倍率が違う高さが、ほんとうにある
+    expect(range(60, 200, 7).some((bottom) => stringFrame(STIFF.run, { ...AREA, bottom }, 4).times !== stringFrame(THICK.run, { ...AREA, bottom }, 4).times)).toBe(true);
+  });
+  it('そろえるのは、どちらかが硬い弦で、どちらも 1 本の弦で、長さが同じときだけ', () => {
+    expect([peerOf(seen(STIFF, THICK)), peerOf(seen(STIFF, THICK, 'before')), peerOf(seen(STRING, STIFF))]).toEqual([THICK.run, STIFF.run, STIFF.run]);
+    for (const view of [seen(STIFF, null), seen(THICK, STRING), seen(SHORT, LONG), seen(make(pipe({ length: 0.65 })), STIFF), seen(make(string(), string()), STIFF), seen(make(string(), string()), STIFF, 'before')]) expect(peerOf(view)).toBeNull();
+  });
+  it('1x で描く線は、いつも、塗った幅の中にある。幅だけでは足りない弦がある（3A-06）', () => {
+    let beyond = 0;
+    for (const { run } of [STIFF, THICK, LONG, SHORT, ...ENDS]) for (const tick of range(1, 40, Math.round(0.0317 / run.tickSeconds))) {
+      const shape = shapeOf(slowState(run, stateOf(run, tick), 0), 0);
+      const moved = rangesAt(run, tick, true)[0]!;
+      const { low, high } = including(moved, shape);
+      shape.total.forEach((value, i) => {
+        expect(low[i]! <= value && value <= high[i]!).toBe(true);
+        // 幅は、広げるだけ。近似の差より大きくは、広がらない
+        beyond = Math.max(beyond, value - moved.high[i]!, moved.low[i]! - value);
+      });
+      expect([low.every((value, i) => value <= moved.low[i]!), high.every((value, i) => value >= moved.high[i]!)]).toEqual([true, true]);
+    }
+    expect(beyond).toBeGreaterThan(1e-6);
+    expect(beyond).toBeLessThan(0.15e-3); // 引っぱった高さの 5%
+  });
+  it('硬い弦の幅は、毎回求め直す。太いだけの弦は 0.05 秒ごとで、切り下げた時刻が 1 周期より前なら、いまの時刻', () => {
+    const at = (run: Run, seconds: number): number => rangeTick(run, Math.round(seconds / run.tickSeconds), true) * run.tickSeconds;
+    for (const seconds of [0.01, 0.051, 0.0999, 1.234]) expect(at(STIFF.run, seconds)).toBeCloseTo(seconds, 4);
+    expect([0.051, 0.0999, 0.1001, 1.234].map((seconds) => Number(at(THICK.run, seconds).toFixed(3)))).toEqual([0.05, 0.05, 0.1, 1.2]);
+    const slowest = make(wire({ diameter: 1.2, length: 1.5, tension: 20, stiffness: null })); // 1 周期は 63 ミリ秒
+    expect(slowest.run.bodies[0]!.fundamental).toBeLessThan(20);
+    for (const seconds of [0.049, 0.051, 0.07, 0.099]) expect(at(slowest.run, seconds)).toBeCloseTo(seconds, 3);
+    expect(Number(at(slowest.run, 0.14).toFixed(3))).toBe(0.1);
   });
 });
 

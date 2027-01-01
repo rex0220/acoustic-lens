@@ -6,7 +6,7 @@ import { overlapOf } from '../model/overlap';
 import { singleOf } from '../model/overtone';
 import type { Source } from '../model/source';
 import { drawnState, rangesAt } from '../model/slow';
-import { type Lane, linesOf, rangeBand, stringFrame } from '../model/string';
+import { including, type Lane, linesOf, peerOf, rangeBand, stringFrame } from '../model/string';
 import { Chart, type FigureProps, fontFor, fitting, HALO, RANGE_FILL, WavePaths } from './chart';
 import { OvertoneMarks, scaleOf, type Space } from './Overtone';
 
@@ -15,7 +15,7 @@ const [SIDE, SPARE] = [20, 4];
 /** 弦の図の枠。文の側でも、倍率を書くために使う */
 export function frameFor({ player }: Pick<PlayerHandle, 'player'>, { width, height }: Size, isSmall: boolean) {
   const side = isSmall ? 12 : SIDE;
-  return stringFrame(player.source.run, { left: side, right: width - side, top: 0, bottom: height }, isSmall ? 3 : SPARE);
+  return stringFrame(player.source.run, { left: side, right: width - side, top: 0, bottom: height }, isSmall ? 3 : SPARE, peerOf(player));
 }
 /** 倍音 1 つだけの形に使える所 */
 export const spaceInString = ({ run }: Source, { width, height }: Size): Space => ({ room: height / run.bodies.length / 2 - SPARE, across: (width - 2 * SIDE) / run.bodies[0]!.length });
@@ -30,8 +30,11 @@ function Holder({ x, middle, side }: { readonly x: number; readonly middle: numb
 export function StringFigure({ handle, size, isSmall, look: { overtone }, text }: FigureProps) {
   const { player } = handle;
   const shown = useShown(handle);
-  const { run } = player.source;
+  const { run, definition } = player.source;
   const { isFast, isCalm } = player;
+  const [first] = definition.bodies;
+  /** 太さを書いた弦か（8.7） */
+  const isWire = first.type === 'string' && first.diameter !== undefined;
   const { x, lanes } = frameFor(handle, size, isSmall);
   const ranges = isFast ? rangesAt(run, shown.tick, true) : null;
   const font = fontFor(size, 12.5);
@@ -49,7 +52,7 @@ export function StringFigure({ handle, size, isSmall, look: { overtone }, text }
     return (
       <g key={index} data-part="string">
         <path d={`M${x(0)} ${lane.middle}H${right}`} stroke="var(--color-line)" />
-        {ranges === null ? null : <path data-part="range" d={rangeBand(ranges[index]!, length, x, lane)} {...RANGE_FILL} />}
+        {ranges === null ? null : <path data-part="range" d={rangeBand(isWire ? including(ranges[index]!, shape) : ranges[index]!, length, x, lane)} {...RANGE_FILL} />}
         {isFast && isCalm ? null : <WavePaths lines={linesOf(shape, x, lane)} isSmall={isSmall} />}
         <Holder x={x(0)} middle={lane.middle} side={-1} />
         <Holder x={right} middle={lane.middle} side={1} />

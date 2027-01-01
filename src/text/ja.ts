@@ -455,6 +455,8 @@ export const ja = {
     viewed: '見ている側',
     louder: '音の頭の大きさ（前を 0 dB とする）',
     unlike: '弦は力、管は音圧なので、比べられません',
+    /** どちらかが硬い弦のとき */
+    shifts: '整数倍からのずれ（セント）',
     atMoment: 'この時刻の値',
     struck: 'たたき終わりの値',
     /** 吹く管の側（P52・UI-20） */
@@ -484,6 +486,9 @@ export const ja = {
     note: '% は、残っているエネルギーの中の割合です。',
     /** 吹いている間、上の文に続ける */
     lastingNote: '周波数と、息の値は、音が続いているときの値です。',
+    /** 硬い弦だけ。倍音の行に、もう 1 行足す */
+    shiftOf: (cents: string) => `ずれ ${cents} セント`,
+    shiftNote: 'ずれは、基音の整数倍からの高さの違いです。その右は、その倍音の波の速さです。',
     pairNote: '% は、残っているエネルギーの中の割合です。2 本の値は、「1 本目/2 本目」と並べ、割合は、それぞれの弦の中での割合です。',
   },
   figures: {
@@ -523,6 +528,8 @@ export const ja = {
     slow: '1x の間は、図に合わせてゆっくり動かします。',
     /** 吹く管の 3 周期。鳴っている高さには合わせない（2B-05） */
     natural: '3 周期は、管の基音で数えた長さです。上の倍音へ跳ぶと、この中の山が増えます。',
+    /** 硬い弦（P67） */
+    changing: '倍音が整数倍からずれているので、形は、周期ごとに少しずつ変わります。',
   },
   bars: {
     name: '1〜12 倍音の大きさ',
@@ -538,6 +545,13 @@ export const ja = {
     mute: '鳴っていません。',
     /** 13 倍音以上で鳴っているとき（P56） */
     beyond: (n: string, frequency: string) => `鳴っている ${n} 倍音（${frequency}）は、図の右の外です。`,
+    /** 硬い弦があるとき（8.7）。横が「基音の何倍か」になり、ずれ（セント）の行が増える */
+    spread: '横は、基音の何倍かです。点線が、ちょうど整数倍の所です。ずれの単位は、セントです。',
+    shift: 'ずれ',
+    outside: (numbers: string) => `${numbers} 倍音は、図の右の外です。`,
+    /** 上の `beyond` の代わり。横が 12 倍より広いと、図の外とは限らない */
+    undrawn: (n: string, frequency: string) => `鳴っている ${n} 倍音（${frequency}）は、描いていません。`,
+    withShift: (detail: string, cents: string) => `${detail}、ずれ ${cents} セント`,
     silentNote: '棒の無い所は、−50 dB より小さい倍音です。',
     /** 値が、いつのものか。図の右上に、幅に入るほうを書く */
     tags: { struck: ['たたき終わりの値', 'たたき終わり'], lasting: ['続いているときの値', '続く音'] } as Readonly<Record<'struck' | 'lasting', readonly [full: string, short: string]>>,
@@ -572,6 +586,8 @@ export const ja = {
         silent: (mark: string) => `${mark}の側は、鳴っていません。`,
       },
       beyond: (side: string, n: string, frequency: string) => `${side}の、鳴っている ${n} 倍音（${frequency}）は、図の右の外です。`,
+      undrawn: (side: string, n: string, frequency: string) => `${side}の、鳴っている ${n} 倍音（${frequency}）は、描いていません。`,
+      outside: (side: string, numbers: string) => `「${side}」の ${numbers} 倍音は、図の右の外です。`,
       detail: (side: string, detail: string) => `${side}の ${detail}`,
     },
   },
@@ -622,6 +638,8 @@ export const ja = {
     near: 'ほぼ同じ高さ',
     beats: (count: string) => `${count} 回`,
     speed: '波の速さ',
+    /** 硬い弦。細かい波ほど速い */
+    speedOfFirst: '波の速さ（1 倍音）',
     wavelength: '基音の波長',
     soundWavelength: '音の波長',
     centroid: 'スペクトルの重心',

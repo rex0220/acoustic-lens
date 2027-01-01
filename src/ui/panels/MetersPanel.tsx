@@ -1,4 +1,4 @@
-import { energyOf, harmonicsOf, soundingOf } from '../../engine';
+import { energyOf, harmonicsOf, isStiff, soundingOf } from '../../engine';
 import { gapOf, noteOf } from '../../explain';
 import type { Text } from '../../text';
 import { fixed, hertz, joules, letterOf, metres, metresPerSecond, signed } from '../../text/format';
@@ -6,7 +6,7 @@ import { toldIn, toldOf } from '../model/other';
 import type { Player } from '../model/player';
 import { Stacked } from './chart';
 
-/** 計測（UI-09、5.10・7.8）。弦が 2 本なら、音名の代わりに、高さの違いを出す（P17・P20）。波の速さと波長は、1 本目のもの。吹く管では、基音の代わりに、鳴っている高さを出す（P48） */
+/** 計測（UI-09、5.10・7.8）。弦が 2 本なら、音名の代わりに、高さの違いを出す（P17・P20）。硬い弦では、倍音ごとに波の速さが違うので、1 倍音のものと書く（8.7）。波の速さと波長は、1 本目のもの。吹く管では、基音の代わりに、鳴っている高さを出す（P48） */
 export function MetersPanel({ player: { source, state }, text: { meters: t, compare: { nothing } } }: { readonly player: Player; readonly text: Text }) {
   const { bodies, tapEnd } = source.run;
   const [first, second] = [bodies[0]!, bodies[1]];
@@ -29,7 +29,7 @@ export function MetersPanel({ player: { source, state }, text: { meters: t, comp
   const rows: readonly (readonly [label: string, value: string])[] = [
     isBlown ? [sounding === null ? t.pitch : t.pitchOf(String(sounding.overtone)), heard === null ? nothing : hertz(heard)] : [t.fundamental, second === undefined ? hertz(first.fundamental) : `${fixed(first.fundamental, 1)}/${hertz(second.fundamental)}`],
     pitch(),
-    [t.speed, metresPerSecond(first.waveSpeed)],
+    [isStiff(source.definition) ? t.speedOfFirst : t.speed, metresPerSecond(first.waveSpeed)],
     [isBlown ? t.soundWavelength : t.wavelength, heard === null ? nothing : metres(first.waveSpeed / heard)],
     [state.tick < tapEnd ? t.centroidStruck : t.centroid, centroid === null ? nothing : hertz(centroid, 0)],
     [t.energy, joules(energy)],

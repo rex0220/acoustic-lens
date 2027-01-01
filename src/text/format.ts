@@ -15,6 +15,9 @@ export function signed(value: number, n: number): string {
   return `${near === 0 ? '±' : near > 0 ? '+' : ''}${fixed(near, n)}`;
 }
 
+/** 整数倍からのずれ（セント）。10 より小さければ、小数 1 桁まで。ちょうど 0 なら「0」 */
+export const shiftText = (cents: number): string => (cents === 0 ? '0' : signed(cents, Math.abs(rounded(cents, 1)) < 10 ? 1 : 0));
+
 /** 倍率。いらない小数は書かない */
 export const times = (value: number): string => fixed(value, Number.isInteger(value) ? 0 : 1);
 

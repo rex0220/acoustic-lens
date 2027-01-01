@@ -1,5 +1,5 @@
-// 1x の間に、ゆっくり動いて見えるように選ぶ、実際の状態（UI-06、AD-20、docs/architecture.md 5.7「1x の間」・7.8）。
-import { type Range, rangeOf, type Run, type State, stateAt, steadyOf, tickAt } from '../../engine';
+// 1x の間に、ゆっくり動いて見えるように選ぶ、実際の状態（UI-06、AD-20、docs/architecture.md 5.7「1x の間」・7.8・8.7）。
+import { type Range, rangeOf, type Run, type State, stateAt, steadyOf, stretchOf, tickAt } from '../../engine';
 
 /** 同じ形のくり返し。`from`（秒）から数えて、1 秒に `hertz` 回 */
 export interface Cycle {
@@ -35,12 +35,13 @@ export function slowState(run: Run, state: State, index: number): State {
 /** 図に描く状態。1x で動いている間は、ゆっくり動いて見えるように選んだもの、ほかは、見せているもの */
 export const drawnState = (run: Run, shown: State, index: number, isFast: boolean): State => (isFast ? slowState(run, shown, index) : shown);
 
-/** 弦の範囲を求め直す間隔（秒）。どの弦の 1 周期（最大 21 ミリ秒）よりも長い */
+/** 弦の範囲を求め直す間隔（秒） */
 const INTERVAL = 0.05;
-/** 動いた範囲を求める刻み。弦は、いちばん早く減るものでも、間に 3 dB しか変わらないので、0.05 秒ごとにする。管は早く減るので、毎回求める */
+/** 動いた範囲を求める刻み。弦は、いちばん早く減るものでも、間に 3 dB しか変わらないので、0.05 秒ごとにする。ただし、切り下げた時刻が 1 周期より前なら、まだ動いていない所があるので、いまの時刻（太い弦の 1 周期は、63 ミリ秒まである）。管は早く減り、硬い弦は 1 周期ごとに形が変わるので、毎回求める */
 export function rangeTick(run: Run, tick: number, isString: boolean): number {
-  const seconds = tick * run.tickSeconds;
-  return isString && seconds >= INTERVAL ? Math.min(tickAt(run, Math.floor(seconds / INTERVAL + 1e-9) * INTERVAL), tick) : tick;
+  if (!isString || stretchOf(run) !== null) return tick;
+  const from = Math.floor((tick * run.tickSeconds) / INTERVAL + 1e-9) * INTERVAL;
+  return from * Math.min(...run.bodies.map(({ fundamental }) => fundamental)) < 1 ? tick : Math.min(tickAt(run, from), tick);
 }
 
 /** 直前に求めた範囲。描き替えのたびに、同じ計算をくり返さない */

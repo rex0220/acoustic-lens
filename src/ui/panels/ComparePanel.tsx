@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
-import { type BodyHarmonics, harmonicsOf, kindOf, soundingOf, type State, stateAt } from '../../engine';
+import { type BodyHarmonics, harmonicsOf, isStiff, kindOf, soundingOf, type State, stateAt } from '../../engine';
 import { isSilent, noteOf } from '../../explain';
 import { type SettingKey, settingsOf } from '../../share/settings';
 import type { Text } from '../../text';
-import { fixed, hertz, letterOf, moment, signed } from '../../text/format';
+import { fixed, hertz, letterOf, moment, shiftText, signed } from '../../text/format';
 import { settingName, settingText } from '../../text/settings';
 import { type Comparison, comparisonOf, type Moment } from '../model/compare';
 import { basisOf } from '../model/other';
 import type { Player } from '../model/player';
 import { SIDES } from '../model/rebuild';
+import { shiftsOf } from '../model/spread';
 import { joined } from './joined';
 
 type Row = readonly [name: string, before: ReactNode, after: ReactNode];
@@ -60,6 +61,14 @@ function pitchRows({ before, after }: Comparison, text: Text): readonly Row[] {
     both(hasBlown ? m.soundWavelength : m.wavelength, (pitches, _, { source: { run } }) => joined(pitches.map((pitch, i) => fixed(run.bodies[i]!.waveSpeed / pitch, 3)), ' m')),
   ];
 }
+/** 1〜12 倍音の、整数倍からのずれ。時刻によらない。どちらかが硬い弦のときだけ（8.7） */
+function shiftRows({ before, after }: Comparison, { compare: { nothing }, values }: Text): readonly Row[] {
+  const sides = [before, after].map(({ source }) => source);
+  if (!sides.some(({ definition }) => isStiff(definition))) return [];
+  const [old, now] = sides.map(shiftsOf) as [ReturnType<typeof shiftsOf>, ReturnType<typeof shiftsOf>];
+  const cell = (shifts: readonly number[] | null, i: number): string => (shifts === null ? nothing : shiftText(shifts[i]!));
+  return Array.from({ length: 12 }, (_, i): Row => [values.overtone(String(i + 1)), cell(old, i), cell(now, i)]);
+}
 /** その時刻の、重心と、1〜12 倍音 */
 function momentRows({ before, after }: Comparison, text: Text): readonly Row[] {
   const { compare: t, meters: m, values, bars } = text;
@@ -106,6 +115,7 @@ export function ComparePanel({ player, text }: { readonly player: Player; readon
   const notes = [before, after].map((side) => noteFor(side, text));
   // 吹いた音の高さは、吹き終わりで変わるので、「この時刻の値」に入れる（7.8）
   const hasBlown = [before, after].some(isBlown);
+  const shifts = shiftRows(comparison, text);
   return (
     <>
       <p className="text-muted">{t.moment(moment(seconds, text.time))}</p>
@@ -130,6 +140,14 @@ export function ComparePanel({ player, text }: { readonly player: Player; readon
             </tr>
           ) : write([t.louder, '0 dB', `${signed(louder, 1)} dB`])}
         </tbody>
+        {shifts.length === 0 ? null : (
+          <tbody data-part="shifts">
+            <tr>
+              <th scope="rowgroup" colSpan={3}>{t.shifts}</th>
+            </tr>
+            {shifts.map(write)}
+          </tbody>
+        )}
         <tbody>
           <tr>
             <th scope="rowgroup">{t.atMoment}</th>

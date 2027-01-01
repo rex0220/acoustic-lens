@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useReducer } from 'react';
+import { isStiff } from '../../engine';
 import type { Span } from '../../share/look';
 import { fixed, widthText } from '../../text/format';
 import { useShown } from '../hooks/use-player';
@@ -139,6 +140,7 @@ export function WaveNote({ handle: { player }, look: { span }, text: { wave: t }
     t[definition.bodies[0].type],
     ...(span === 'short' && second !== undefined && second.fundamental !== first!.fundamental ? [t.pair] : []),
     ...(span === 'short' && run.blowEnd !== null ? [t.natural] : []),
+    ...(span === 'short' && isStiff(definition) ? [t.changing] : []),
     ...(span === 'short' && !player.isCalm ? [t.slow] : []),
   ];
   return (

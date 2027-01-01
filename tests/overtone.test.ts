@@ -7,7 +7,7 @@ import { barPath, LEVELS, levelScale, placesFor, strideFor } from '../src/ui/mod
 import { headOf, overtoneStateOf, overtoneTimes, singleOf } from '../src/ui/model/overtone';
 import { sourceOf } from '../src/ui/model/source';
 import { reachOf } from '../src/ui/model/plot';
-import { blown, HARDEST, instrument, type Json, pipe, range, stateOf, string } from './helpers';
+import { blown, HARDEST, instrument, type Json, pipe, range, stateOf, string, wire } from './helpers';
 
 // 倍音 1 つだけの形（UI-05、P15。設計書 5.7）と、倍音の棒の形（UI-08。5.8）
 
@@ -26,7 +26,7 @@ describe('「ほぼ 0」の境目（UI-08）', () => {
 
 describe('倍音 1 つだけの形の倍率（UI-05、P15）', () => {
   it('たたき終わりから後の、どの時刻の形も、使える高さに収まる。2% より小さくは出ない', () => {
-    for (const run of [STRING, OPEN, CLOSED, MIDDLE, runOf(pipe(HARDEST)), runOf(string({ decay: null })), runOf(string(), string({ tension: 90 }))]) {
+    for (const run of [STRING, OPEN, CLOSED, MIDDLE, runOf(pipe(HARDEST)), runOf(string({ decay: null })), runOf(string(), string({ tension: 90 })), runOf(wire()), runOf(wire({ diameter: 1.2, length: 0.2, tension: 20, decay: null, pluck: { at: 5, height: 3 } }))]) {
       for (const n of OVERTONES) {
         if (harmonicShapeOf(stateOf(run, 0), 0, n) === null) continue;
         const head = headOf(run, n);

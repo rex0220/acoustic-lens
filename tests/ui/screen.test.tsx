@@ -9,6 +9,7 @@ import { joules, moment } from '../../src/text/format';
 import { createStage } from '../../src/ui/hooks/stage';
 import { type PlayerHandle, usePlayer } from '../../src/ui/hooks/use-player';
 import type { Player } from '../../src/ui/model/player';
+import { openPair } from '../../src/ui/model/rebuild';
 import { slowState } from '../../src/ui/model/slow';
 import { sourceOf } from '../../src/ui/model/source';
 import { linesOf } from '../../src/ui/model/string';
@@ -246,7 +247,7 @@ describe('弦と管の図（UI-03・UI-04・UI-06）', () => {
     expect(note()).toContain('直近の 1 周期で動いた範囲ゆっくり動かして見せています。実際の速さではありません。');
     // 描いているのは、いまの形でなく、直近の 1 周期の中の、ゆっくり進む所の形（AD-20）
     const now = stateOf(run, tickAt(run, 0.96));
-    const { x, lanes } = frameFor({ player: { source: STRING } as Player }, { width: 480, height: 360, rootText: 16 }, false);
+    const { x, lanes } = frameFor({ player: { source: STRING, pair: openPair(STRING, null) } as Player }, { width: 480, height: 360, rootText: 16 }, false);
     const [slow, real] = [slowState(run, now, 0), now].map((state) => linesOf(shapeOf(state, 0), x, lanes[0]!).total);
     expect(slow).not.toBe(real);
     expect(lines()[0]).toBe(`total ${slow}`);

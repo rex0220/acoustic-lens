@@ -1,5 +1,5 @@
-// 波形（UI-07、docs/architecture.md 5.8・7.8・8.6）。描く値は、どれも `renderSound` のもの。
-import { ceilingOf, peakOf, renderSound, type Run, SAMPLE_RATE, steadyOf } from '../../engine';
+// 波形（UI-07、docs/architecture.md 5.8・7.8・8.6・8.7）。描く値は、どれも `renderSound` のもの。
+import { ceilingOf, isStiff, peakOf, renderSound, type Run, SAMPLE_RATE, steadyOf } from '../../engine';
 import { type Source, sourceOf } from './source';
 import { reachOf, type Scale } from './plot';
 import { cycleAt } from './slow';
@@ -77,8 +77,8 @@ export const ceilingFor = once(ceilingOf);
 export const louderIn = (before: Run, after: Run): number => 20 * Math.log10(peakFor(after) / peakFor(before));
 /** 吹く管の幅は、頭がこれより小さくても、この大きさで決める（Pa、P53）。鳴らない管のかすかな音を、幅いっぱいに描かないため */
 const FAINTEST = 0.01;
-/** 1 秒ぶんの縦の幅。鳴り始めから変えない */
-export const longWidth = (run: Run): number => widthFor(run.blowEnd === null ? peakFor(run) : Math.max(peakFor(run), FAINTEST));
+/** 1 秒ぶんの縦の幅。鳴り始めから変えない。「減らない」硬い弦では、どの時刻でも越えない上限から */
+export const longWidth = (run: Run): number => widthFor(run.blowEnd === null ? ceilingFor(run) : Math.max(peakFor(run), FAINTEST));
 
 /** 減り方の秒数を、いくつに分けて頭を求め直すか。1 つの間に、基音は約 1 dB 減る */
 const STAGES = 64;
@@ -91,18 +91,21 @@ function singlesOf({ definition, run }: Source): readonly Run[] {
   singles.set(run, made);
   return made;
 }
+/** 硬い弦の、その間に見える 3 周期の全部の頭。形が周期ごとに変わるので、初めの 3 周期だけでは、後の山が入らないことがある（8.7） */
+const reachWithin = (run: Run, start: number, end: number): number => reachOf(render(run, { from: stretchAt(run, start).from, to: stretchAt(run, end).to }).values);
 const widths = new WeakMap<Run, { readonly stage: number; readonly width: number }>();
-/** 3 周期の縦の幅。吹いている間は、音の頭で決めて動かさない。初めは平らで、だんだん大きくなるのが見える。鳴らない管も動かさない。ほかは、減り方に合わせて替える（吹く管では、吹き終わりから数える）。境目の近くで行ったり来たりしないように、決まった時刻の頭で決める。弦が 2 本なら、1 本ずつの頭を足す（山が重なったときの大きさ） */
+/** 3 周期の縦の幅。吹いている間は、音の頭で決めて動かさない。初めは平らで、だんだん大きくなるのが見える。鳴らない管も動かさない。ほかは、減り方に合わせて替える（吹く管では、吹き終わりから数える）。境目の近くで行ったり来たりしないように、決まった時刻の頭で決める。弦が 2 本なら、1 本ずつの頭を足す（山が重なったときの大きさ）。「減らない」硬い弦は、1 秒ぶんと同じ幅で動かさない */
 export function shortWidth(source: Source, seconds: number): number {
   const { definition, run } = source;
   const blown = (run.blowEnd ?? 0) * run.tickSeconds;
-  if (seconds < blown || steadyOf(run)?.sound === null) return longWidth(run);
   const decay = Math.min(...definition.bodies.map((body) => body.decay ?? Infinity));
+  const isChanging = isStiff(definition);
+  if (seconds < blown || steadyOf(run)?.sound === null || (isChanging && decay === Infinity)) return longWidth(run);
   const stage = Number.isFinite(decay) ? Math.floor(((seconds - blown) / decay) * STAGES + SLACK) : 0;
   const kept = widths.get(run);
   if (kept?.stage === stage) return kept.width;
   const start = blown + (stage === 0 ? 0 : (stage * decay) / STAGES);
-  const width = widthFor(singlesOf(source).reduce((sum, single) => sum + reachOf(render(single, stretchAt(single, start)).values), 0));
+  const width = widthFor(isChanging ? reachWithin(run, start, start + decay / STAGES) : singlesOf(source).reduce((sum, single) => sum + reachOf(render(single, stretchAt(single, start)).values), 0));
   widths.set(run, { stage, width });
   return width;
 }
