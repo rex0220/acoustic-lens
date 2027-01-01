@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useId } from 'react';
 import { kindOf } from '../../engine';
-import { chosenIn, KINDS, limitOf, type NumberKey, SETTING_KEYS, settingsOf } from '../../share/settings';
+import { chosenIn, HOWS, KINDS, limitOf, type NumberKey, SETTING_KEYS, settingsOf } from '../../share/settings';
 import type { Text } from '../../text';
 import { LONGEST, readNumber, settingName, writeNumber } from '../../text/settings';
 import type { DraftsHandle } from '../hooks/use-drafts';
@@ -64,7 +64,7 @@ export function RebuildPanel(props: RebuildPanelProps) {
   const { player, act, drafts, text } = props;
   const { settings: t, rebuild } = text;
   const { definition } = player.source;
-  const { kind } = chosenIn(definition);
+  const { kind, how } = chosenIn(definition);
   const settings = settingsOf(definition);
   return (
     <>
@@ -75,6 +75,14 @@ export function RebuildPanel(props: RebuildPanelProps) {
         <Segments label={t.kind} current={kind} choices={KINDS.map((key) => ({ key, label: t.kinds[key] }))} onChoose={(key) => act((p) => p.turnInto(key))} />
         {kind === null ? <span className="text-muted">{rebuild.pairNote}</span> : null}
       </div>
+      {how === null ? null : (
+        <div className={`mb-1 ${ROW}`}>
+          <span aria-hidden="true" className={NAME}>
+            {t.how}
+          </span>
+          <Segments label={t.how} current={how} choices={HOWS.map((key) => ({ key, label: t.hows[key] }))} onChoose={(key) => act((p) => p.turnInto(key))} />
+        </div>
+      )}
       <div className="fields">
         {SETTING_KEYS.filter((key) => settings[key] !== undefined).map((key) =>
           key === 'correction' ? (

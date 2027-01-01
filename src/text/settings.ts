@@ -43,5 +43,8 @@ export function settingText(key: SettingKey, settings: Settings, { settings: t }
   const value = settings[key];
   return value === null ? t.noDecay : withUnit(writeNumber(value!), t.units[key]);
 }
-/** スライダーの横の数。長さは小数 3 桁、弾く位置は、要るときだけ小数 1 桁 */
-export const sliderText = (key: Extract<NumberKey, 'length' | 'at'>, value: number, { settings: { units } }: Text): string => withUnit(fixed(value, key === 'length' ? 3 : Number.isInteger(value) ? 0 : 1), units[key]);
+/** スライダーの横の数。長さは小数 3 桁、弾く位置は、要るときだけ小数 1 桁。吹く強さは、書いてあるとおり（57 Pa と 57.1 Pa は、鳴るかどうかが分かれる。2B-10） */
+export function sliderText(key: Extract<NumberKey, 'length' | 'at' | 'blow'>, value: number, { settings: { units } }: Text): string {
+  if (key === 'blow') return withUnit(writeNumber(value), units[key]);
+  return withUnit(fixed(value, key === 'length' ? 3 : Number.isInteger(value) ? 0 : 1), units[key]);
+}

@@ -2,6 +2,7 @@
 import { peakOf, renderSound, type Run, SAMPLE_RATE, steadyOf } from '../../engine';
 import { type Source, sourceOf } from './source';
 import { reachOf, type Scale } from './plot';
+import { cycleAt } from './slow';
 
 /** 描く区間（鳴り始めからの秒） */
 export interface Stretch {
@@ -15,11 +16,11 @@ const PERIODS = 3;
 const SLACK = 1e-9;
 const endOf = ({ end, tickSeconds }: Run): number => end * tickSeconds;
 
-/** その時刻を含む周期の番号。鳴り終わりの近くでは、3 周期が鳴り終わりを含むところまでに抑える（1R-03） */
+/** その時刻を含む周期の番号。鳴り終わりの近くでは、3 周期が鳴り終わりを含むところまでに抑える（1R-03）。吹いている間は、鳴っている高さで数える。管の基音で数えると、描き始めの所が、周期ごとに少しずつずれる（7.8） */
 export function periodAt(run: Run, seconds: number): number {
-  const { fundamental } = run.bodies[0]!;
-  const last = Math.ceil(endOf(run) * fundamental - SLACK) - PERIODS;
-  return Math.max(0, Math.min(Math.floor(seconds * fundamental + SLACK), last));
+  const { from, hertz } = cycleAt(run, seconds, 0);
+  const last = Math.ceil((endOf(run) - from) * hertz - SLACK) - PERIODS;
+  return Math.max(0, Math.min(Math.floor((seconds - from) * hertz + SLACK), last));
 }
 
 export interface Periods extends Stretch {
@@ -27,21 +28,25 @@ export interface Periods extends Stretch {
   readonly first: number;
   readonly values: Float64Array;
 }
-const sampleAt = (run: Run, period: number): number => Math.round((period * SAMPLE_RATE) / run.bodies[0]!.fundamental);
-function render(run: Run, period: number): Periods {
-  const { fundamental } = run.bodies[0]!;
-  const [first, last] = [sampleAt(run, period), sampleAt(run, period + PERIODS)];
-  return { from: period / fundamental, to: (period + PERIODS) / fundamental, first, values: renderSound(run, first, last - first + 1) };
+/** その時刻を含む周期の初めから、3 周期ぶん。長さは、いつも管の基音の 3 周期（2B-05） */
+function stretchAt(run: Run, seconds: number): Stretch {
+  const { from, hertz } = cycleAt(run, seconds, 0);
+  const start = from + periodAt(run, seconds) / hertz;
+  return { from: start, to: start + PERIODS / run.bodies[0]!.fundamental };
+}
+function render(run: Run, { from, to }: Stretch): Periods {
+  const [first, last] = [from, to].map((seconds) => Math.round(seconds * SAMPLE_RATE)) as [number, number];
+  return { from, to, first, values: renderSound(run, first, last - first + 1) };
 }
 /** 直前に作った 3 周期。同じ周期の中では、作り直さない */
-const periods = new WeakMap<Run, { readonly period: number; readonly made: Periods }>();
+const periods = new WeakMap<Run, Periods>();
 /** その時刻を含む周期の初めから、3 周期ぶんの音。両方の端の標本を含む */
 export function periodsAt(run: Run, seconds: number): Periods {
-  const period = periodAt(run, seconds);
+  const stretch = stretchAt(run, seconds);
   const kept = periods.get(run);
-  if (kept?.period === period) return kept.made;
-  const made = render(run, period);
-  periods.set(run, { period, made });
+  if (kept?.from === stretch.from) return kept;
+  const made = render(run, stretch);
+  periods.set(run, made);
   return made;
 }
 
@@ -89,7 +94,7 @@ export function shortWidth(source: Source, seconds: number): number {
   const kept = widths.get(run);
   if (kept?.stage === stage) return kept.width;
   const start = blown + (stage === 0 ? 0 : (stage * decay) / STAGES);
-  const width = widthFor(singlesOf(source).reduce((sum, single) => sum + reachOf(render(single, periodAt(single, start)).values), 0));
+  const width = widthFor(singlesOf(source).reduce((sum, single) => sum + reachOf(render(single, stretchAt(single, start)).values), 0));
   widths.set(run, { stage, width });
   return width;
 }

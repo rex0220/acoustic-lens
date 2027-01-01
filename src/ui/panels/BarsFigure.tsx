@@ -1,12 +1,17 @@
+import type { ReactNode } from 'react';
 import { type BodyHarmonics, harmonicsOf } from '../../engine';
 import { isSilent } from '../../explain';
 import { fixed, hertz } from '../../text/format';
 import { useReading, useShown } from '../hooks/use-player';
 import { barPath, LEVELS, levelScale, placesFor, strideFor } from '../model/bars';
-import { isSteady, isStruck, overlayOf } from '../model/other';
+import { type Basis, basisOf, isSteady, overlayOf, type Told, toldIn, toldOf } from '../model/other';
+import type { Player } from '../model/player';
 import { otherIn } from '../model/rebuild';
+import type { Source } from '../model/source';
 import { Chart, fitting, fontFor, type FigureProps, HALO, Key, OUTLINE, Stacked, widthOf } from './chart';
 
+/** 棒の数 */
+const HARMONICS = 12;
 const COLORS = ['var(--color-first)', 'var(--color-second)'] as const;
 /** 枠線を、塗った棒より左右に広くする幅（ピクセル） */
 const WIDER = 2.5;
@@ -34,11 +39,15 @@ export function BarsFigure({ handle, size, isSmall, text: { bars: t } }: FigureP
   const each = (right - left) / count;
   const places = placesFor(each, bodies.length);
 
-  /** 「たたき終わりの値」。どちらか一方だけなら、どちらのことかも書く。左の「dB」にかからない長さにする */
-  const struck = (() => {
-    const [own, its] = [isStruck(source, shown), other !== null && isStruck(other.source, other.state)];
-    if (other === null || own === its) return own ? t.struck : null;
-    return fitting(own ? t.other.struckBars : t.other.struckOutlines, font, right - names);
+  /** いまの波の値でないときは、いつの値か。2 つの側で違えば、どちらのことかも書く。左の「dB」にかからない長さにする */
+  const tag = (() => {
+    const tagOf = (basis: Basis) => (basis === 'struck' || basis === 'lasting' ? t.tags[basis] : null);
+    const [own, its] = [basisOf(source, shown), other === null ? null : basisOf(other.source, other.state)];
+    const mine = tagOf(own);
+    if (its === null || its === own || its === 'silent') return mine?.[0] ?? null;
+    const theirs = tagOf(its);
+    const [full, short] = ([0, 1] as const).map((i) => [...(mine ? [t.other.tag(t.other.bars[i], mine[i])] : []), ...(theirs ? [t.other.tag(t.other.outlines[i], theirs[i])] : [])]) as [string[], string[]];
+    return full.length === 0 ? null : fitting([full.join(t.other.tagGap), short.join(t.other.tagGap), short[0]!], font, right - names);
   })();
   const halo = other === null ? {} : HALO;
   /** 棒の無い所に書く字。横、縦、「0」の順に、入るものを選ぶ */
@@ -76,7 +85,7 @@ export function BarsFigure({ handle, size, isSmall, text: { bars: t } }: FigureP
           <text x={names - 6} y={font * 1.05} textAnchor="end">dB</text>
           <text x={names - 6} y={bottom + font * 1.75} textAnchor="end">{t.order}</text>
           <text x={names - 6} y={bottom + font * 3} textAnchor="end">Hz</text>
-          {struck === null ? null : <text data-part="struck" x={right} y={font * 1.05} textAnchor="end" className="fill-changed">{struck}</text>}
+          {tag === null ? null : <text data-part="tag" x={right} y={font * 1.05} textAnchor="end" className="fill-changed">{tag}</text>}
         </>
       )}
       {Array.from({ length: count }, (_, i) => {
@@ -99,44 +108,64 @@ export function BarsFigure({ handle, size, isSmall, text: { bars: t } }: FigureP
   );
 }
 
-/** 図の下の説明。枠線の棒があるときは、どちらの側かと、2 つの側で違うことを書く（6.5） */
+type Other = Told | 'over' | null;
+/** いま、図の下に書くことを決めるもの。見ている側と、枠線の側（重ねなければ `null`） */
+function toldBy(player: Player): readonly [own: Told, its: Other] {
+  const overlay = overlayOf(player);
+  return [toldOf(player.source, player.shown), overlay === null ? null : overlay.state === 'over' ? 'over' : toldOf(overlay.source, overlay.state)];
+}
+/** 同じ文になるものは、同じ字にする。高さは、倍音の番号が同じなら変わらない */
+const keyOf = (own: Told, its: Other): string => [own, its].map((told) => (told === null || told === 'over' ? told : `${told.basis} ${told.sounding?.overtone ?? 0}`)).join(' / ');
+
+/** 図の下の説明。枠線の棒があるときは、どちらの側かと、2 つの側で違うことを書く（6.5・7.8） */
 export function BarsNote({ handle, text: { bars: t } }: Pick<FigureProps, 'handle' | 'text'>) {
   const { pair, source } = handle.player;
+  const current = useReading(handle, (player) => keyOf(...toldBy(player)));
+  const [ownNow, itsNow] = toldBy(handle.player);
   const { bodies } = source.run;
-  const status = useReading(handle, (player) => {
-    const overlay = overlayOf(player);
-    return overlay === null ? 'alone' : overlay.state === 'over' ? 'over' : 'overlaid';
-  });
-  const fading = isSteady(source) ? t.steady : t.fading;
-  const alone = [t.now, fading, t.silentNote].join(' ');
-  if (status === 'alone') {
-    return (
-      <p>
-        {bodies.length > 1 ? bodies.map(({ fundamental }, index) => <Key key={index} color={COLORS[index]!}>{hertz(fundamental)}</Key>) : null}
-        {alone}
-      </p>
-    );
-  }
-  const other = otherIn(pair)!;
+  const other = otherIn(pair);
   const side = t.other.sides[pair.side === 'before' ? 'after' : 'before'];
-  const [own, its] = [bodies[0]!, other.run.bodies[0]!].map(({ fundamental }) => hertz(fundamental));
-  const fadings = isSteady(source) === isSteady(other) ? fading : isSteady(source) ? t.other.steadyBars : t.other.steadyOutlines;
-  // 動いている間に、もう一方が鳴り終わっても、図の高さが変わらないように、2 つを重ねて置く
-  return (
-    <Stacked
-      current={status}
-      choices={[
-        {
-          key: 'overlaid',
-          content: (
-            <>
-              <Key color="outline">{t.other.key(side, its!)}</Key>
-              {[...(own === its ? [] : [t.other.pitch]), t.other.level, t.now, fadings, t.other.silentNote].join(' ')}
-            </>
-          ),
-        },
-        { key: 'over', content: `${t.other.over(side)} ${alone}` },
-      ]}
-    />
+
+  const about = ({ basis }: Told, of: Source): readonly string[] => (basis === 'silent' ? [t.mute] : basis === 'lasting' ? [t.lasting] : [t.now, isSteady(of) ? t.steady : t.fading]);
+  const beyond = ({ sounding }: Told, write: (n: string, frequency: string) => string): readonly string[] => (sounding !== null && sounding.overtone > HARMONICS ? [write(String(sounding.overtone), hertz(sounding.pitch, 0))] : []);
+  const alone = (own: Told): readonly string[] => [...about(own, source), ...beyond(own, t.beyond), ...(own.basis === 'silent' ? [] : [t.silentNote])];
+  /** 2 つの側の値の意味。同じなら 1 つに、違えば分けて書く */
+  const both = (own: Told, its: Told, of: Source): readonly string[] => {
+    if (own.basis === its.basis && (own.basis !== 'now' || isSteady(source) === isSteady(of))) return about(own, source);
+    if (own.basis === 'now' && its.basis === 'now') return [t.now, isSteady(source) ? t.other.steadyBars : t.other.steadyOutlines];
+    const tell = ({ basis }: Told, each: Source, [mark]: readonly [string, string]): string => t.other.about[basis === 'now' ? (isSteady(each) ? 'steady' : 'fading') : basis](mark);
+    return [tell(own, source, t.other.bars), tell(its, of, t.other.outlines)];
+  };
+  const overlaid = (own: Told, its: Told, of: Source): ReactNode => {
+    if (its.basis === 'silent') return [t.other.muteKey(side), ...(own.basis === 'silent' ? [t.other.about.silent(t.other.bars[0])] : alone(own))].join(' ');
+    const [fundamental, itsFundamental] = [source, of].map(({ run }) => hertz(run.bodies[0]!.fundamental)) as [string, string];
+    const key = its.sounding === null ? t.other.key(side, itsFundamental) : t.other.soundingKey(side, hertz(its.sounding.pitch), String(its.sounding.overtone));
+    return (
+      <>
+        <Key color="outline">{key}</Key>
+        {[
+          ...(fundamental === itsFundamental ? [] : [t.other.pitch]),
+          ...(own.basis === 'silent' ? [] : [t.other.level]),
+          ...both(own, its, of),
+          ...beyond(own, t.beyond),
+          ...beyond(its, (...words) => t.other.beyond(side, ...words)),
+          t.other.silentNote,
+        ].join(' ')}
+      </>
+    );
+  };
+  // 動いている間に文が替わっても、図の高さが変わらないように、替わりうるものを全部、重ねて置く
+  const choices = toldIn(source, ownNow).flatMap((own) =>
+    (itsNow === null ? [null] : [...toldIn(other!, itsNow === 'over' ? null : itsNow), 'over' as const]).map((its) => ({
+      key: keyOf(own, its),
+      content:
+        its === null ? (
+          <>
+            {bodies.length > 1 ? bodies.map(({ fundamental }, index) => <Key key={index} color={COLORS[index]!}>{hertz(fundamental)}</Key>) : null}
+            {alone(own).join(' ')}
+          </>
+        ) : its === 'over' ? [t.other.over(side), ...alone(own)].join(' ') : overlaid(own, its, other!),
+    })),
   );
+  return <Stacked current={current} choices={choices} />;
 }

@@ -1,13 +1,28 @@
-// 1x の間に、ゆっくり動いて見えるように選ぶ、実際の状態（UI-06、AD-20、docs/architecture.md 5.7「1x の間」）。
-import { type Range, rangeOf, type Run, type State, stateAt, tickAt } from '../../engine';
+// 1x の間に、ゆっくり動いて見えるように選ぶ、実際の状態（UI-06、AD-20、docs/architecture.md 5.7「1x の間」・7.8）。
+import { type Range, rangeOf, type Run, type State, stateAt, steadyOf, tickAt } from '../../engine';
+
+/** 同じ形のくり返し。`from`（秒）から数えて、1 秒に `hertz` 回 */
+export interface Cycle {
+  readonly from: number;
+  readonly hertz: number;
+}
+/** その時刻のくり返し。吹いた音の高さは、管の基音の整数倍から少しずれるので、吹いている間は、鳴っている高さで数える。吹き終わりの後は、管の基音に戻る。境目で、形が跳ばないように、後のほうは、前の数え方の区切りから数え始める */
+export function cycleAt(run: Run, seconds: number, index: number): Cycle {
+  const { fundamental } = run.bodies[index]!;
+  const sound = steadyOf(run)?.sound;
+  if (run.blowEnd === null || !sound) return { from: 0, hertz: fundamental };
+  const [blown, blowEnd] = [sound.pitch / sound.overtone, run.blowEnd * run.tickSeconds];
+  return seconds < blowEnd ? { from: 0, hertz: blown } : { from: Math.floor(blowEnd * blown + 1e-9) / blown, hertz: fundamental };
+}
 
 /**
  * 1x の間に描く刻み。共鳴体の直近の 1 周期の中から、1 秒で 1 周期ぶん進むように選ぶ。時刻だけで決まる。
  * まだ、その所まで来ていなければ、いまの刻み
  */
 export function slowTick(run: Run, tick: number, index: number): number {
-  const period = 1 / (run.bodies[index]!.fundamental * run.tickSeconds); // 1 本目では整数。2 本目では、1 本目の刻みで数えるので、端数が出る
-  const offset = Math.round(((tick * run.tickSeconds) % 1) * period);
+  const { from, hertz } = cycleAt(run, tick * run.tickSeconds, index);
+  const period = 1 / (hertz * run.tickSeconds); // 1 本目では整数。2 本目では、1 本目の刻みで数えるので、端数が出る。吹いた音でも出る
+  const offset = from / run.tickSeconds + Math.round(((tick * run.tickSeconds) % 1) * period);
   const chosen = Math.round(Math.floor((tick - offset) / period + 1e-9) * period + offset);
   return chosen < 0 ? tick : Math.min(chosen, tick);
 }

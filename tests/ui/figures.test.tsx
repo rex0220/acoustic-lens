@@ -192,11 +192,11 @@ describe('倍音の棒（UI-08）', () => {
     expect(numbers()).toEqual(['1', '3', '5', '7', '9', '11']);
     expect(parts('silent').map(({ textContent }) => textContent)).toEqual(Array(6).fill('ほぼ 0'));
     expect(large().querySelector('[data-harmonic="2"] title')!.textContent.split('\n')[0]).toBe('2 倍音: 440.0 Hz、ほぼ 0');
-    expect(parts('struck')[0]!.textContent).toBe('たたき終わりの値');
+    expect(parts('tag')[0]!.textContent).toBe('たたき終わりの値');
     slide('時刻', CLOSED.tapEnd - 1);
-    expect(parts('struck')).toHaveLength(1);
+    expect(parts('tag')).toHaveLength(1);
     slide('時刻', CLOSED.tapEnd);
-    expect([parts('struck').length, numbers().length]).toEqual([0, 6]);
+    expect([parts('tag').length, numbers().length]).toEqual([0, 6]);
   });
   it('弦が 2 本なら、2 色の棒を並べ、それぞれの周波数を書く', () => {
     show();

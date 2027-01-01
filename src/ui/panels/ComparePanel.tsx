@@ -1,35 +1,63 @@
 import type { ReactNode } from 'react';
-import { type BodyHarmonics, harmonicsOf, kindOf, type State } from '../../engine';
+import { type BodyHarmonics, harmonicsOf, kindOf, soundingOf, type State, stateAt } from '../../engine';
 import { isSilent, noteOf } from '../../explain';
 import { type SettingKey, settingsOf } from '../../share/settings';
 import type { Text } from '../../text';
 import { fixed, hertz, letterOf, moment, signed } from '../../text/format';
 import { settingName, settingText } from '../../text/settings';
 import { type Comparison, comparisonOf, type Moment } from '../model/compare';
+import { basisOf } from '../model/other';
 import type { Player } from '../model/player';
 import { SIDES } from '../model/rebuild';
 import { joined } from './joined';
 
 type Row = readonly [name: string, before: ReactNode, after: ReactNode];
 
-/** 時刻で変わらない値。弦が 2 本の側は、2 つを並べる */
-function steadyRows({ before, after, isOtherKind, changed }: Comparison, text: Text): readonly Row[] {
-  const { settings: s, meters: m } = text;
-  /** 前と後を、同じ書き方で書く */
+/** 種類と、組み替えた値 */
+function settingRows({ before, after, isOtherKind, changed }: Comparison, text: Text): readonly Row[] {
+  const { settings: s } = text;
   const both = (name: string, write: (side: Moment) => ReactNode): Row => [name, write(before), write(after)];
   const definitionOf = ({ source }: Moment) => source.definition;
   const kind = kindOf(definitionOf(after));
   return [
     ...(isOtherKind ? [both(s.kind, (side) => s.kinds[kindOf(definitionOf(side))])] : []),
     ...changed.map((key: SettingKey) => both(settingName(key, kind, text), (side) => settingText(key, settingsOf(definitionOf(side)), text))),
-    both(m.fundamental, ({ source: { run } }) => joined(run.bodies.map(({ fundamental }) => fixed(fundamental, 1)), ' Hz')),
-    both(m.note, ({ source: { run } }) =>
-      joined(run.bodies.map(({ fundamental }) => {
-        const note = noteOf(fundamental);
+  ];
+}
+const isBlown = ({ source: { run } }: Moment): boolean => run.blowEnd !== null;
+/** その側の、高さ（Hz）と、管の何倍音か。弦が 2 本の側は、2 つ。吹いても鳴らなければ `null`。鳴り終わった後は、鳴り終わりのもの */
+function pitchesOf({ source: { run }, state }: Moment): { readonly pitches: readonly number[]; readonly overtone: number | null } | null {
+  if (run.blowEnd === null) return { pitches: run.bodies.map(({ fundamental }) => fundamental), overtone: null };
+  const last = state === 'over' ? stateAt(run, run.end) : null;
+  const now = typeof state !== 'string' ? state : last?.ok ? last.state : null;
+  const sounding = now && soundingOf(now);
+  return sounding && { pitches: [sounding.pitch], overtone: sounding.overtone };
+}
+/** 高さと、音名と、波長。吹く管があれば、基音ではなく、鳴っている高さとして書く（P48） */
+function pitchRows({ before, after }: Comparison, text: Text): readonly Row[] {
+  const { meters: m, compare: { nothing } } = text;
+  const hasBlown = [before, after].some(isBlown);
+  const both = (name: string, write: (pitches: readonly number[], overtone: number | null, side: Moment) => ReactNode): Row => {
+    const cell = (side: Moment): ReactNode => {
+      const found = pitchesOf(side);
+      return found === null ? nothing : write(found.pitches, found.overtone, side);
+    };
+    return [name, cell(before), cell(after)];
+  };
+  return [
+    both(hasBlown ? m.pitch : m.fundamental, (pitches, overtone) => (
+      <>
+        {joined(pitches.map((pitch) => fixed(pitch, 1)), ' Hz')}
+        {overtone === null ? null : <> <span className="inline-block text-muted">({m.overtoneOf(String(overtone))})</span></>}
+      </>
+    )),
+    both(m.note, (pitches) =>
+      joined(pitches.map((pitch) => {
+        const note = noteOf(pitch);
         return `${letterOf(note)} ${m.cents(signed(note.cents, 0))}`;
       })),
     ),
-    both(m.wavelength, ({ source: { run } }) => joined(run.bodies.map(({ waveSpeed, fundamental }) => fixed(waveSpeed / fundamental, 3)), ' m')),
+    both(hasBlown ? m.soundWavelength : m.wavelength, (pitches, _, { source: { run } }) => joined(pitches.map((pitch, i) => fixed(run.bodies[i]!.waveSpeed / pitch, 3)), ' m')),
   ];
 }
 /** その時刻の、重心と、1〜12 倍音 */
@@ -51,13 +79,14 @@ function momentRows({ before, after }: Comparison, text: Text): readonly Row[] {
   };
   return [
     both(m.centroid, centroid),
-    ...Array.from({ length: 12 }, (_, i) => both(i === 0 ? values.fundamental : values.overtone(String(i + 1)), (state) => joined(levels(harmonicsOf(state).bodies, i)))),
+    ...Array.from({ length: 12 }, (_, i) => both(i === 0 && ![before, after].some(isBlown) ? values.fundamental : values.overtone(String(i + 1)), (state) => joined(levels(harmonicsOf(state).bodies, i)))),
   ];
 }
 /** その側の値について、書き添えること */
-function noteFor({ source: { run }, state }: Moment, { compare: t }: Text): string {
+function noteFor({ source, state }: Moment, { compare: t }: Text): string {
   if (typeof state === 'string') return t[state];
-  return state.tick < run.tapEnd ? t.struck : '';
+  const basis = basisOf(source, state);
+  return basis === 'now' ? '' : t[basis];
 }
 
 const write = ([name, before, after]: Row): ReactNode => (
@@ -75,6 +104,8 @@ export function ComparePanel({ player, text }: { readonly player: Player; readon
   if (comparison === null) return <p className="text-muted">{t.noBefore}</p>;
   const { seconds, before, after, isOtherKind, changed, louder } = comparison;
   const notes = [before, after].map((side) => noteFor(side, text));
+  // 吹いた音の高さは、吹き終わりで変わるので、「この時刻の値」に入れる（7.8）
+  const hasBlown = [before, after].some(isBlown);
   return (
     <>
       <p className="text-muted">{t.moment(moment(seconds, text.time))}</p>
@@ -91,7 +122,7 @@ export function ComparePanel({ player, text }: { readonly player: Player; readon
           </tr>
         </thead>
         <tbody>
-          {steadyRows(comparison, text).map(write)}
+          {[...settingRows(comparison, text), ...(hasBlown ? [] : pitchRows(comparison, text))].map(write)}
           {louder === null ? (
             <tr>
               <th scope="row">{t.louder}</th>
@@ -108,7 +139,7 @@ export function ComparePanel({ player, text }: { readonly player: Player; readon
               </td>
             ))}
           </tr>
-          {momentRows(comparison, text).map(write)}
+          {[...(hasBlown ? pitchRows(comparison, text) : []), ...momentRows(comparison, text)].map(write)}
         </tbody>
       </table>
       <p className="mt-1 text-muted">{[t.note, ...([before, after].some(({ source }) => source.run.bodies.length > 1) ? [t.pairNote] : [])].join(text.story.gap)}</p>

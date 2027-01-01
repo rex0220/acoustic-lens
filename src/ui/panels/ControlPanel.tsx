@@ -7,6 +7,7 @@ import { decibels, moment } from '../../text/format';
 import { sliderText } from '../../text/settings';
 import type { PlayerHandle } from '../hooks/use-player';
 import { JUMPS, type SliderKey, SPEEDS } from '../model/player';
+import { positionOf, strengthAt, strengthFor, strengthMoved } from '../model/strength';
 import { Actions, Button, Segments } from './Button';
 
 /** 文字を大きくして入らなければ、中で折り返す */
@@ -15,8 +16,10 @@ const VALUE = 'font-mono font-semibold text-ink tabular-nums';
 
 type ControlPanelProps = Pick<PlayerHandle, 'stage' | 'player' | 'act'> & { readonly onRestart: () => void; readonly text: Text };
 
-/** スライダーで動くきざみ（5.11） */
-const STEPS: Readonly<Record<SliderKey, number>> = { length: 0.005, at: 1 };
+/** スライダーで動くきざみ（5.11）。吹く強さは、割合で並ぶ目盛りなので、選べる値へ寄せるのは、こちらで行う（7.8） */
+const STEPS: Readonly<Record<SliderKey, number | 'any'>> = { length: 0.005, at: 1, blow: 'any' };
+/** 桁が変わっても、隣がずれない幅 */
+const WIDTHS: Readonly<Record<SliderKey, string>> = { length: 'min-w-15', at: 'min-w-9', blow: 'min-w-15' };
 /** 値のスライダー（UI-12）。押さえている間は、鳴り始めの形だけを見せ、離したとき（キーなら少し待ってから）に決まる */
 function ValueSlider({ name, player, act, text }: Pick<ControlPanelProps, 'player' | 'act' | 'text'> & { readonly name: SliderKey }) {
   /** 指やマウスで押さえているか。`isKeyed` は、最後に動かしたのがキーか（1S-01） */
@@ -25,6 +28,8 @@ function ValueSlider({ name, player, act, text }: Pick<ControlPanelProps, 'playe
   const { definition } = player.source;
   const value = settingsOf(definition)[name]!;
   const written = sliderText(name, value, text);
+  const isBlow = name === 'blow';
+  const { min, max } = limitOf(definition, name);
   const release = (): void => {
     isHeld.current = false;
     act((p) => p.settle(name));
@@ -34,9 +39,10 @@ function ValueSlider({ name, player, act, text }: Pick<ControlPanelProps, 'playe
       {text.settings.names[name]}
       <input
         type="range"
-        {...limitOf(definition, name)}
+        min={isBlow ? positionOf(min) : min}
+        max={isBlow ? positionOf(max) : max}
         step={STEPS[name]}
-        value={value}
+        value={isBlow ? positionOf(value) : value}
         aria-valuetext={written}
         onPointerDown={({ button }) => {
           isHeld.current = button === 0; // 右のボタンでは、つまみは動かない
@@ -45,12 +51,23 @@ function ValueSlider({ name, player, act, text }: Pick<ControlPanelProps, 'playe
         onPointerMove={() => void (isKeyed.current = false)}
         onPointerUp={release}
         onPointerCancel={release}
-        onKeyDown={() => void (isKeyed.current = true)}
-        onChange={({ target }) => act((p) => p.adjust(name, Number(target.value), isHeld.current && !isKeyed.current))}
+        onKeyDown={(event) => {
+          isKeyed.current = true;
+          const next = isBlow && !event.altKey && !event.ctrlKey && !event.metaKey ? strengthFor(event.key, value) : null;
+          if (next === null) return;
+          event.preventDefault(); // ブラウザーのきざみでは、選べる値に乗らない（2B-10）
+          if (next !== value) act((p) => p.adjust(name, next, false));
+        }}
+        onChange={({ target }) => {
+          const isDragged = isHeld.current && !isKeyed.current;
+          const at = Number(target.value);
+          const next = !isBlow ? at : isDragged ? strengthAt(at) : strengthMoved(value, at);
+          if (isBlow && !isDragged && next === value) return; // 離した後の知らせ。待たずに、もう決まっている
+          act((p) => p.adjust(name, next, isDragged));
+        }}
         className="w-20 accent-accent"
       />
-      {/* 桁が変わっても、隣がずれない幅 */}
-      <span aria-hidden="true" className={`${name === 'length' ? 'min-w-15' : 'min-w-9'} ${VALUE}`}>
+      <span aria-hidden="true" className={`${WIDTHS[name]} ${VALUE}`}>
         {written}
       </span>
     </label>
@@ -121,6 +138,7 @@ export function ControlPanel({ stage, player, act, onRestart, text }: ControlPan
       ) : (
         <ValueSlider name="at" player={player} act={act} text={text} />
       )}
+      {how === 'blow' ? <ValueSlider name="blow" player={player} act={act} text={text} /> : null}
       <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className="rounded border border-line px-2 py-1 text-sm font-semibold hover:bg-raised md:hidden">
         {t.more}
       </button>

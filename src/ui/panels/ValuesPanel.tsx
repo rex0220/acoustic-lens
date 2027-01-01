@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
-import { type Energy, energyOf, harmonicsOf, shapeOf } from '../../engine';
+import { type Energy, energyOf, harmonicsOf, type Run, shapeOf } from '../../engine';
 import { type Tab, TABS } from '../../share/look';
 import type { Text } from '../../text';
-import { fixed, millimetres, millimetresPerSecond, percent, significant } from '../../text/format';
+import { fixed, joulesPerSecond, metresPerSecond, millimetres, millimetresPerSecond, percent, significant } from '../../text/format';
 import type { DraftsHandle } from '../hooks/use-drafts';
 import type { PlayerHandle } from '../hooks/use-player';
 import { useTop } from '../hooks/use-top';
+import { breathValuesOf } from '../model/jet';
+import { type Basis, basisOf } from '../model/other';
 import { Segments } from './Button';
 import { ComparePanel } from './ComparePanel';
 import { joined } from './joined';
@@ -15,16 +17,39 @@ import { RebuildPanel } from './RebuildPanel';
 type Row = readonly [name: string, value: ReactNode, more?: ReactNode];
 type Shares = NonNullable<Energy['shares']>;
 
+/** 息の値（PHY-14、7.8）。吹き終わりの後は、息が止まっているので出さない。鳴らない管では、足す分と失う分は、測った値を出し続け、周期との比は無い */
+function breathRows(run: Run, basis: Basis, { values: { breath: t }, compare: { nothing }, time }: Text): readonly Row[] {
+  const values = breathValuesOf(run);
+  if (values === null) return [];
+  const { fed, vortex, pipe, speed, delay, share } = values;
+  const isOver = basis === 'now';
+  const row = (name: string, value: string | null): Row => [name, isOver || value === null ? nothing : value];
+  return [
+    row(t.fed, joulesPerSecond(fed)),
+    row(t.vortex, joulesPerSecond(vortex)),
+    row(t.pipe, joulesPerSecond(pipe)),
+    row(t.speed, metresPerSecond(speed)),
+    row(t.delay, `${fixed(delay * 1000, 2)} ${time.millisecond}`),
+    row(t.share, share === null ? null : fixed(share, 2)),
+  ];
+}
+
 /** 倍音ごとの周波数とエネルギーの割合、通り抜ける流れ、音の倍率（UI-11、5.10）。弦が 2 本なら、並べて書く */
-function Values({ handle: { player, stage }, text: { values: t } }: { readonly handle: PlayerHandle; readonly text: Text }) {
-  const { source: { definition, run }, state } = player;
+function Values({ handle: { player, stage }, text }: { readonly handle: PlayerHandle; readonly text: Text }) {
+  const { values: t } = text;
+  const { source, state } = player;
+  const { definition, run } = source;
+  const basis = basisOf(source, state);
   const [body] = definition.bodies;
   const { bodies } = harmonicsOf(state);
   const energies = run.bodies.map((_, index) => energyOf(state, index).shares);
   const share = (of: (shares: Shares) => number): ReactNode => (energies.some((shares) => shares === null) ? t.noWave : joined(energies.map((shares) => percent(of(shares!))), '%'));
   const { through } = shapeOf(state, 0);
+  // 吹いた音の 1 倍音は、管の基音とも、鳴っている高さとも違うので、「基音」とは書かない（P48、7.8）
+  const nameOf = (i: number): string => (i === 0 && run.blowEnd === null ? t.fundamental : t.overtone(String(i + 1)));
   const rows: readonly Row[] = [
-    ...Array.from({ length: 8 }, (_, i): Row => [i === 0 ? t.fundamental : t.overtone(String(i + 1)), joined(bodies.map(({ frequencies }) => fixed(frequencies[i]!, 1)), ' Hz'), share(({ harmonics }) => harmonics[i]!)]),
+    ...breathRows(run, basis, text),
+    ...Array.from({ length: 8 }, (_, i): Row => [nameOf(i), joined(bodies.map(({ frequencies }) => fixed(frequencies[i]!, 1)), ' Hz'), share(({ harmonics }) => harmonics[i]!)]),
     [t.above, share(({ rest }) => rest)],
     ...(through === null ? [] : [[t.through, share((shares) => shares.through)], [t.distance, millimetres(through.distance)], [t.flow, millimetresPerSecond(through.speed)]] as const),
     [t.gain[body.type], significant(stage.gain)],
@@ -42,7 +67,7 @@ function Values({ handle: { player, stage }, text: { values: t } }: { readonly h
           </div>
         ))}
       </dl>
-      <p className="mt-1 text-muted">{run.bodies.length > 1 ? t.pairNote : t.note}</p>
+      <p className="mt-1 text-muted">{[run.bodies.length > 1 ? t.pairNote : t.note, ...(basis === 'lasting' ? [t.lastingNote] : [])].join(text.story.gap)}</p>
     </>
   );
 }

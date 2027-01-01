@@ -1,4 +1,4 @@
-import type { PipeDefinition } from '../../engine';
+import type { InstrumentDefinition, PipeDefinition } from '../../engine';
 import { FIGURES, type Figure, type Look, OVERTONES, SPANS } from '../../share/look';
 import type { Text } from '../../text';
 import { moment, times } from '../../text/format';
@@ -7,13 +7,14 @@ import { type Size, useSize } from '../hooks/use-size';
 import { overtoneStateOf, overtoneStatesOf } from '../model/overtone';
 import { grainTimesOf } from '../model/pipe';
 import type { Player } from '../model/player';
+import type { Source } from '../model/source';
 import { drawnState } from '../model/slow';
 import { BarsFigure, BarsNote } from './BarsFigure';
 import { Segments } from './Button';
 import { type FigureProps, Key, Stacked } from './chart';
 import { OvertoneNote } from './Overtone';
 import { Panel } from './Panel';
-import { PipeFigure, spaceInPipe } from './PipeFigure';
+import { boundOf, PipeFigure, spaceInPipe } from './PipeFigure';
 import { frameFor, spaceInString, StringFigure } from './StringFigure';
 import { WaveFigure, WaveNote } from './WaveFigure';
 
@@ -34,6 +35,17 @@ function Drawing({ figure, ...props }: FigureProps & { readonly figure: Figure }
   return <Chosen {...props} />;
 }
 
+const pipeIn = ({ bodies: [body] }: InstrumentDefinition): PipeDefinition | null => (body.type === 'pipe' ? body : null);
+/** 「前」と「後」がどちらも管で、音圧の目盛りの基準が違うとき、その 2 つ */
+function boundsOf({ before, after }: Player['pair']): readonly [before: string, after: string] | null {
+  const boundIn = ({ definition, run }: Source): string | null => {
+    const pipe = pipeIn(definition);
+    return pipe && boundOf(run, pipe);
+  };
+  const [one, other] = [before && boundIn(before), boundIn(after)];
+  return one === null || other === null || one === other ? null : [one, other];
+}
+
 interface BodyNoteProps {
   readonly handle: PlayerHandle;
   readonly size: Size;
@@ -43,17 +55,20 @@ interface BodyNoteProps {
 }
 /** 弦と管の図の下の説明。線の名前と、図だけでは分からないこと（5.7） */
 function BodyNote({ handle, size, isFast, text }: BodyNoteProps) {
-  const { source, isCalm } = handle.player;
+  const { source, pair, isCalm } = handle.player;
   const { definition, run } = source;
   const t = text.body;
-  const pipe = definition.bodies[0].type === 'pipe' ? (definition.bodies[0] as PipeDefinition) : null;
+  const pipe = pipeIn(definition);
+  const bounds = boundsOf(pair);
   const isMoving = !(isFast && isCalm);
   const notes = [
     ...(isFast ? [isCalm ? t.calm : t.slow] : []),
     ...(isFast && !isCalm && run.bodies.length > 1 ? [t.slowPair] : []),
-    ...(pipe === null ? [t.stringTimes(times(frameFor(handle, size, false).times))] : isMoving ? [t.pipeNote, t[pipe.left === 'closed' ? 'closedTimes' : 'grainTimes'](times(grainTimesOf(run, pipe)))] : []),
+    ...(pipe === null ? [t.stringTimes(times(frameFor(handle, size, false).times))] : isMoving ? [t.pipeNote, t[pipe.left === 'closed' ? 'closedTimes' : 'grainTimes'](times(grainTimesOf(run, pipe)), pipe.blow !== undefined)] : []),
     ...(pipe?.left === 'open' && isMoving ? [isFast ? t.withoutFlow : t.withFlow] : []),
+    ...(pipe?.blow && !isMoving ? [t.breathNote] : []),
     ...(pipe?.endCorrection ? [t.extended] : []),
+    ...(bounds === null ? [] : [t.scales(...bounds)]),
   ];
   return (
     <>
@@ -65,6 +80,7 @@ function BodyNote({ handle, size, isFast, text }: BodyNoteProps) {
         </>
       ) : null}
       {isFast ? <Key line="range">{t.range}</Key> : null}
+      {pipe?.blow ? <Key line="breath">{t.breath}</Key> : null}
       {notes.join(' ')}
     </>
   );

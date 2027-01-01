@@ -26,6 +26,8 @@ export function App() {
   const [look, setLook] = useState<Look>(opened.look);
   const handle = usePlayer(() => opened.after, (first) => openIn(first, opened));
   const { player } = handle;
+  /** 「前」と「後」のどちらかが、吹く管か。狭い窓で、図の欄を高くする（7.8） */
+  const hasBreath = [player.pair.before, player.pair.after].some((side) => side !== null && side.run.blowEnd !== null);
   const drafts = useDrafts(settingsOf(player.source.definition));
   /** 実験を選ぶ。共有 URL を開くのと、同じ道を通る（AD-23） */
   const choose = (next: ExperimentId): void => {
@@ -59,7 +61,7 @@ export function App() {
       <NoticeBar notice={share.notice} onClose={closeNotice} text={text} />
       <ControlPanel {...handle} onRestart={restart} text={text} />
       <main className="screen">
-        <div className="lead">
+        <div className={hasBreath ? 'lead has-breath' : 'lead'}>
           <StoryPanel {...handle} look={look} text={text} />
           <FigurePanel handle={handle} look={look} onLook={see} text={text} />
         </div>

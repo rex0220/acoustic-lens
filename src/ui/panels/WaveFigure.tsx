@@ -138,6 +138,7 @@ export function WaveNote({ handle: { player }, look: { span }, text: { wave: t }
   const notes = [
     t[definition.bodies[0].type],
     ...(span === 'short' && second !== undefined && second.fundamental !== first!.fundamental ? [t.pair] : []),
+    ...(span === 'short' && run.blowEnd !== null ? [t.natural] : []),
     ...(span === 'short' && !player.isCalm ? [t.slow] : []),
   ];
   return (

@@ -35,7 +35,7 @@ export const JUMPS = ['start', 'trip', 'end'] as const;
 export type Jump = (typeof JUMPS)[number];
 
 /** スライダーで変える値 */
-export type SliderKey = 'length' | 'at';
+export type SliderKey = 'length' | 'at' | 'blow';
 
 export interface Player {
   /** 聴き比べる 2 つと、見ている側。決まっていない組み替えがあれば、決めた後のもの */

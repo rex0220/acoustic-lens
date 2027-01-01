@@ -184,7 +184,7 @@ describe('見ていない側の倍音を、枠線の棒で重ねる（UI-08、P2
     expect(told({ before: fading, after: OPEN })).toBe('この先は、高い倍音ほど早く減ります。');
   });
   it('片方だけがたたいている途中なら、どちらの値が「たたき終わりの値」かを書く。両方なら、いままでの字（1bA-07）', () => {
-    const struck = (): string[] => parts('struck').map(({ textContent }) => textContent);
+    const struck = (): string[] => parts('tag').map(({ textContent }) => textContent);
     showPair({ before: STRING, after: CLOSED });
     expect(struck()).toEqual(['塗った棒: たたき終わりの値']);
     seek(CLOSED.run.tapEnd);
@@ -198,7 +198,10 @@ describe('見ていない側の倍音を、枠線の棒で重ねる（UI-08、P2
     showPair({ before: OPEN, after: CLOSED });
     expect(struck()).toEqual(['たたき終わりの値']);
     // 文字を大きくした狭い窓では、「dB」の字にかかるので、短いほうを書く
-    for (const text of [TEXTS.ja, TEXTS.en]) for (const [full, short] of [text.bars.other.struckBars, text.bars.other.struckOutlines]) expect([fitting([full, short], 12, 280), fitting([full, short], 24, 226)]).toEqual([full, short]);
+    for (const { bars: { tags: { struck: tags }, other } } of [TEXTS.ja, TEXTS.en]) for (const marks of [other.bars, other.outlines]) {
+      const [full, short] = ([0, 1] as const).map((i) => other.tag(marks[i], tags[i])) as [string, string];
+      expect([fitting([full, short], 12, 280), fitting([full, short], 24, 226)]).toEqual([full, short]);
+    }
   });
   it('英語でも、同じことを書く（GEN-05）', () => {
     const large = (): string => [...document.querySelectorAll('.figure-note p')].filter((each) => each.getAttribute('aria-hidden') !== 'true').map(({ textContent }) => textContent).join(' ');

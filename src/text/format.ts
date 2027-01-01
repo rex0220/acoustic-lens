@@ -30,6 +30,14 @@ export function joules(value: number): string {
   return value > 0 && rounded(micro, 3) === 0 ? '< 0.001 µJ' : `${fixed(micro, 3)} µJ`;
 }
 
+/** 1 秒あたりのエネルギー（W）を、1 秒に何 J かで書く。有効数字 3 桁。小さい値を、0 とは書かない。鳴らない管では、息の働きが、わずかに負のこともある */
+export function joulesPerSecond(value: number): string {
+  if (value !== 0 && Math.abs(value) < 1e-9) return '< 0.001 µJ';
+  const isLarge = Math.abs(value) >= 1e-3;
+  const written = value * (isLarge ? 1e3 : 1e6);
+  return `${Math.abs(written) < 1 ? fixed(written, 3) : significant(written)} ${isLarge ? 'mJ' : 'µJ'}`;
+}
+
 /** 小さい割合（0〜1）も、0 とは書かない */
 export function percent(share: number): string {
   const hundredth = share * 100;

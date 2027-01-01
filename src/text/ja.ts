@@ -348,6 +348,9 @@ export const ja = {
     unlike: '弦は力、管は音圧なので、比べられません',
     atMoment: 'この時刻の値',
     struck: 'たたき終わりの値',
+    /** 吹く管の側（P52・UI-20） */
+    lasting: '続いているときの値',
+    silent: '鳴っていない',
     over: 'もう鳴り終わっている',
     failed: '計算できない',
     nothing: '—',
@@ -367,7 +370,11 @@ export const ja = {
     flow: '流れの速さ',
     noWave: 'まだ波が無い',
     gain: { string: '音の倍率（1 N あたり）', pipe: '音の倍率（1 Pa あたり）' },
+    /** 吹く管だけ（PHY-14、7.8）。足す分と失う分は、1 秒あたり */
+    breath: { fed: '息が足す分（1 秒に）', vortex: '口の渦で失う分（1 秒に）', pipe: '管の中で失う分（1 秒に）', speed: '息の速さ', delay: '息が届く時間', share: '届く時間 ÷ 音の周期' },
     note: '% は、残っているエネルギーの中の割合です。',
+    /** 吹いている間、上の文に続ける */
+    lastingNote: '周波数と、息の値は、音が続いているときの値です。',
     pairNote: '% は、残っているエネルギーの中の割合です。2 本の値は、「1 本目/2 本目」と並べ、割合は、それぞれの弦の中での割合です。',
   },
   figures: {
@@ -403,22 +410,33 @@ export const ja = {
     pipe: '右の開いた端から出る音です。1 m 離れた所の音圧で書いています。',
     pair: '2 本の高さが違うので、足した形は変わっていきます。',
     slow: '1x の間は、図に合わせてゆっくり動かします。',
+    /** 吹く管の 3 周期。鳴っている高さには合わせない（2B-05） */
+    natural: '3 周期は、管の基音で数えた長さです。上の倍音へ跳ぶと、この中の山が増えます。',
   },
   bars: {
     name: '1〜12 倍音の大きさ',
     order: '倍音',
     silent: 'ほぼ 0',
-    struck: 'たたき終わりの値',
     now: 'いまの波の成分です。',
     fading: 'この先は、高い倍音ほど早く減ります。',
     steady: '減らない設定なので、この先も変わりません。',
+    /** 吹いている間（P52）と、吹いても鳴らないとき（UI-20） */
+    lasting: '続いているときの値です。',
+    mute: '鳴っていません。',
+    /** 13 倍音以上で鳴っているとき（P56） */
+    beyond: (n: string, frequency: string) => `鳴っている ${n} 倍音（${frequency}）は、図の右の外です。`,
     silentNote: '棒の無い所は、−50 dB より小さい倍音です。',
+    /** 値が、いつのものか。図の右上に、幅に入るほうを書く */
+    tags: { struck: ['たたき終わりの値', 'たたき終わり'], lasting: ['続いているときの値', '続く音'] } as Readonly<Record<'struck' | 'lasting', readonly [full: string, short: string]>>,
     /** 棒に重ねると出す説明 */
     detail: (n: string, frequency: string, level: string) => `${n} 倍音: ${frequency}、${level}`,
     /** 枠線の棒で重ねる、見ていない側（6.5） */
     other: {
       sides: { before: '前', after: '後' },
       key: (side: string, frequency: string) => `枠線は、${side}（基音 ${frequency}）`,
+      /** 吹いた音の側。何倍音かも書く（P48） */
+      soundingKey: (side: string, pitch: string, n: string) => `枠線は、${side}（高さ ${pitch}、管の ${n} 倍音）`,
+      muteKey: (side: string) => `${side}は、鳴っていないので、枠線はありません。`,
       pitch: '同じ番号でも、基音が違えば、高さは違います。',
       over: (side: string) => `${side}は、もう鳴り終わっているので、重ねていません。`,
       level: 'どちらも、いちばん強い倍音が 0 dB です。音の大きさの差は出ません。',
@@ -426,9 +444,18 @@ export const ja = {
       steadyBars: '塗った棒は、減らない設定なので、変わりません。枠線は、高い倍音ほど早く減ります。',
       steadyOutlines: 'この先、塗った棒は、高い倍音ほど早く減ります。枠線は、減らない設定なので、変わりません。',
       silentNote: '棒や枠線の無い所は、−50 dB より小さい倍音です。',
-      /** どちらか一方だけが、たたいている途中のとき。幅に入るほうを書く */
-      struckBars: ['塗った棒: たたき終わりの値', '棒: たたき終わり'] as readonly [full: string, short: string],
-      struckOutlines: ['枠線: たたき終わりの値', '枠: たたき終わり'] as readonly [full: string, short: string],
+      /** 値の意味が、2 つの側で違うとき。棒と枠線の、呼び名と、続ける文 */
+      bars: ['塗った棒', '棒'] as readonly [full: string, short: string],
+      outlines: ['枠線', '枠'] as readonly [full: string, short: string],
+      tag: (mark: string, tag: string) => `${mark}: ${tag}`,
+      tagGap: '、',
+      about: {
+        lasting: (mark: string) => `${mark}は、続いているときの値です。`,
+        fading: (mark: string) => `${mark}は、いまの波の成分で、高い倍音ほど早く減ります。`,
+        steady: (mark: string) => `${mark}は、いまの波の成分で、減らない設定なので、変わりません。`,
+        silent: (mark: string) => `${mark}の側は、鳴っていません。`,
+      },
+      beyond: (side: string, n: string, frequency: string) => `${side}の、鳴っている ${n} 倍音（${frequency}）は、図の右の外です。`,
       detail: (side: string, detail: string) => `${side}の ${detail}`,
     },
   },
@@ -444,14 +471,22 @@ export const ja = {
     /** 弦の揺れの倍率 */
     stringTimes: (times: string) => `揺れは ${times} 倍に大きく描いています。`,
     pipeNote: '断面の赤は音圧が高い所、青は低い所。下の線は音圧。',
-    grainTimes: (times: string) => `粒の動きは ${times} 倍に大きく描いています。`,
+    /** 吹く管では、息のことも、同じ文に入れる。狭い窓で、図を高く取るため */
+    grainTimes: (times: string, hasBreath: boolean) => `粒の動きは ${times} 倍に${hasBreath ? '、息は管より' : ''}大きく描いています。`,
     /** 閉管では、閉じた端も動く（6.6） */
-    closedTimes: (times: string) => `粒と、閉じた端の動きは ${times} 倍に大きく描いています。`,
+    closedTimes: (times: string, hasBreath: boolean) => `粒と、閉じた端の動きは ${times} 倍に${hasBreath ? '、息は管より' : ''}大きく描いています。`,
     /** 行きと帰りの線が、1 本に見えるとき（6.7）。幅に入るほうを書く */
     overlap: ['2 つの波が、重なっています', '重なっています'] as readonly [full: string, short: string],
     withFlow: '管を通り抜ける流れも入れて描いています。',
     withoutFlow: '管を通り抜ける流れは、除いて描いています。',
     extended: '縦の点線は、開口端補正を入れた長さの端です。',
+    /** 吹く管の、息の図（UI-19、7.8） */
+    breath: '息',
+    /** 粒を描かないときに書く */
+    breathNote: '息は、管より大きく描いています。',
+    inward: (share: string) => `息: 中へ ${share}%`,
+    /** 「前」と「後」で、音圧の目盛りの基準が違うとき */
+    scales: (before: string, after: string) => `音圧の目盛りは、前が ±${before}、後が ±${after} なので、同じ色でも同じ音圧とは限りません。`,
     slow: 'ゆっくり動かして見せています。実際の速さではありません。',
     slowPair: '2 本は、別々の周期で見せています。ずれは波形に出ます。',
     calm: '動きを減らす設定なので、動いた範囲だけを描いています。',
@@ -459,6 +494,10 @@ export const ja = {
   meters: {
     title: '計測',
     fundamental: '基音の周波数',
+    /** 吹く管。基音ではなく、鳴っている高さ（P48） */
+    pitch: '高さ',
+    pitchOf: (n: string) => `高さ（管の ${n} 倍音）`,
+    overtoneOf: (n: string) => `管の ${n} 倍音`,
     note: '音名（A4=440 Hz）',
     cents: (cents: string) => `${cents} セント`,
     /** 弦が 2 本のとき、音名の代わりに出すもの（P17） */
@@ -468,9 +507,12 @@ export const ja = {
     beats: (count: string) => `${count} 回`,
     speed: '波の速さ',
     wavelength: '基音の波長',
+    soundWavelength: '音の波長',
     centroid: 'スペクトルの重心',
     /** たたいている間は、たたき終わりの波から求めた値を出す（PHY-10） */
     centroidStruck: '重心（たたいた後）',
     energy: '残りのエネルギー',
+    /** 吹く管の、高さ・音名・波長・重心が、いつの値か（P52） */
+    bases: { lasting: '高さ・音名・波長・重心は、音が続いているときの値です。', now: '高さ・音名・波長は、いちばん強い、管の倍音の値です。', silent: '鳴っていないので、高さはありません。' },
   },
 };
