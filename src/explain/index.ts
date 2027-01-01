@@ -5,4 +5,4 @@ export type { Head } from './heads';
 export { type Gap, gapOf, type Note, noteOf } from './pitch';
 export { isSilent, SILENT, type Voiced, type Weak, type Weakness } from './overtones';
 export { type Change, findRemedy, type Remedy } from './remedy';
-export type { Beat, Bounce, Growth, Overtones, Reach, Returned, Scene, Story } from './story';
+export type { Beat, Bounce, Example, Growth, Overtones, Reach, Returned, Scene, Story } from './story';

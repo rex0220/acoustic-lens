@@ -12,6 +12,8 @@ export interface ToldStory {
   readonly paragraphs: readonly string[];
 }
 type SceneOf<Name extends Scene['kind']> = Extract<Scene, { kind: Name }>;
+/** 文を選ぶのに使う、楽器のこと */
+type Played = Pick<Story, 'kind' | 'isStiff'>;
 
 /** 1/8 の `Step` で、1 往復する回数 */
 const STEPS_PER_TRIP = 16;
@@ -58,7 +60,7 @@ function overtonesText({ voices, course }: Overtones, text: Text): string {
 
 const pitchTitle = (frequency: string, note: Note, { story: { playing: t } }: Text): string => (Math.round(note.cents) === 0 ? t.title : t.nearTitle)(frequency, f.letterOf(note));
 
-function playingStory(kind: Kind, { fundamentals, note, gap: apart, tripTime, hasCorrection, overtones }: SceneOf<'playing'>, text: Text): ToldStory {
+function playingStory({ kind, isStiff }: Played, { fundamentals, note, gap: apart, tripTime, hasCorrection, overtones, isLow, example }: SceneOf<'playing'>, text: Text): ToldStory {
   const { story: { playing: t, tinyGap, gap } } = text;
   const [one = '', other = ''] = fundamentals.map((value) => f.hertz(value));
   const title = (): string => {
@@ -70,36 +72,40 @@ function playingStory(kind: Kind, { fundamentals, note, gap: apart, tripTime, ha
   };
   const why = (): string => t.why[formOf(kind)](f.moment(periodOf(kind, tripTime), text.time), f.fixed(fundamentals[0]!, 1));
   const pitch = (): readonly string[] => {
+    if (isStiff) return [t.stiff.why(f.fixed(fundamentals[0]!, 1)), ...(isLow ? [] : [t.stiff.pitch]), ...(example === null ? [] : [t.stiff.example(count(example.number), f.centsText(example.cents))])];
     if (apart?.kind === 'beat') return [t.beat(one, other, f.fixed(apart.hertz, 1)), t.each];
     if (apart?.kind === 'apart') return [t.apart(f.hertz(apart.hertz))];
     if (apart?.kind === 'same') return [why(), t.same];
     if (apart?.kind === 'near') return [why(), t.almost(f.smallGap(apart.hertz, tinyGap))];
     return isClosed(kind) && !hasCorrection ? [why(), t.octave] : [why()];
   };
-  const ideal = isString(kind) ? t.idealString : hasCorrection ? t.corrected : t.idealPipe;
-  return { title: title(), paragraphs: [[...pitch(), ideal].join(gap), overtonesText(overtones, text)] };
+  const ideal = isStiff ? t.stiffString : isString(kind) ? t.idealString : hasCorrection ? t.corrected : t.idealPipe;
+  return { title: title(), paragraphs: [[...pitch(), ...(isLow ? [t.low] : []), ideal].join(gap), overtonesText(overtones, text)] };
 }
 
-function slowStory(kind: Kind, { trip, tripTime, speed, isBlown: blowing }: SceneOf<'slow'>, text: Text): ToldStory {
-  const { story: { slow: t, byFirst, gap }, controls: { speeds } } = text;
+/** 往復を何で数えたか。弦が 1 本で、硬くなければ、書かない */
+const countedBy = ({ kind, isStiff }: Played, { story: t }: Text): readonly string[] => (isStiff ? [t.byFundamental] : kind === 'strings' ? [t.byFirst] : []);
+
+function slowStory(played: Played, { trip, tripTime, speed, isBlown: blowing }: SceneOf<'slow'>, text: Text): ToldStory {
+  const { story: { slow: t, gap }, controls: { speeds } } = text;
   const pace = t.pace(f.moment(tripTime, text.time), speeds[speed as keyof typeof speeds], f.secondsText(tripTime * speed, text.time));
-  return { title: t.title(count(trip)), paragraphs: [[pace, ...(kind === 'strings' ? [byFirst] : [])].join(gap), [t.ends[formOf(kind)], ...(blowing ? [t.breath] : [])].join(gap)] };
+  return { title: t.title(count(trip)), paragraphs: [[pace, ...countedBy(played, text)].join(gap), [t.ends[formOf(played.kind)], ...(blowing ? [t.breath] : [])].join(gap)] };
 }
 
-function endStory(kind: Kind, { time, trips, isFading, overtones, after }: SceneOf<'end'>, text: Text): ToldStory {
-  const { story: { end: t, blown: { end: blown }, byFirst, gap } } = text;
+function endStory(played: Played, { time, trips, isFading, overtones, after }: SceneOf<'end'>, text: Text): ToldStory {
+  const { story: { end: t, blown: { end: blown }, gap } } = text;
   const faded = (): string => {
     if (after === null) return t.faded;
     const since = f.secondsText(after.time, text.time);
     return after.number === 1 ? blown.faded(since) : blown.higher(since, count(after.number));
   };
-  const told = [isFading ? faded() : t.stopped, t.trips(f.secondsText(time, text.time), trips1(trips)), ...(kind === 'strings' ? [byFirst] : [])];
+  const told = [isFading ? faded() : t.stopped, t.trips(f.secondsText(time, text.time), trips1(trips)), ...countedBy(played, text)];
   return { title: t.title, paragraphs: [told.join(gap), overtonesText(overtones, text)] };
 }
 
 /** 鳴り始めの場面と、押すボタンの字 */
 const BEGINS = { pulled: 'string', tap: 'pipe', blow: 'blown' } as const;
-function startStory(kind: Kind, scene: SceneOf<keyof typeof BEGINS>, text: Text): ToldStory {
+function startStory({ kind, isStiff }: Played, scene: SceneOf<keyof typeof BEGINS>, text: Text): ToldStory {
   const { story: { start: t, playing, of, gap }, controls, time } = text;
   const millimetres = (value: number): string => `${f.times(value * 1000)} mm`;
   const pressure = (value: number): string => `${writeNumber(value)} Pa`;
@@ -110,24 +116,25 @@ function startStory(kind: Kind, scene: SceneOf<keyof typeof BEGINS>, text: Text)
     }
     const pulls = scene.plucks.flatMap(({ at, height }, i) => {
       const values = [`${at}%`, millimetres(height)] as const;
-      const split = scene.isStiff ? [t.rounded, t.splitStiff] : [t.split(millimetres(height / 2))];
+      const split = isStiff ? [t.rounded, t.splitStiff] : [t.split(millimetres(height / 2))];
       return [scene.plucks.length > 1 ? of(count(i + 1), t.pulled(...values)) : (kind === 'strings' ? t.bothPulled : t.pulled)(...values), ...split];
     });
-    return [...pulls, scene.isStiff ? playing.stiffString : playing.idealString];
+    return [...pulls, isStiff ? playing.stiffString : playing.idealString];
   };
-  const title = t.titles[scene.kind !== 'pulled' ? scene.kind : scene.isStiff ? 'stiff' : kind === 'strings' ? 'strings' : 'string'];
+  const title = t.titles[scene.kind !== 'pulled' ? scene.kind : isStiff ? 'stiff' : kind === 'strings' ? 'strings' : 'string'];
   return { title, paragraphs: [told().join(gap), t.guide(controls.step, controls.begin[BEGINS[scene.kind]])] };
 }
 
-function tenthStory(kind: Kind, { time, trips, isFading, level, energy, beat }: SceneOf<'tenth'>, text: Text): ToldStory {
-  const { story: { tenth: t, blown: { after }, byFirst, tiny, tinyGap, gap } } = text;
+function tenthStory(played: Played, { time, trips, isFading, level, energy, beat }: SceneOf<'tenth'>, text: Text): ToldStory {
+  const { kind, isStiff } = played;
+  const { story: { tenth: t, blown: { after }, tiny, tinyGap, gap } } = text;
   const [how, form] = [kind === 'strings' ? kind : isString(kind) ? 'string' : 'pipe', isString(kind) ? 'string' : 'pipe'] as const;
   const quieter = level === null ? null : Math.round(-level);
   const told = [
     (isBlown(kind) ? after : t).passed(f.moment(time, text.time), trips1(trips)),
-    ...(kind === 'strings' ? [byFirst] : []),
+    ...countedBy(played, text),
     ...(quieter === null || (!isFading && beat === null) ? [] : [quieter <= 0 ? t.same : (isBlown(kind) ? after.quieter : t.quieter[how])(`${count(quieter)} dB`)]),
-    isFading ? (isBlown(kind) ? after.energy : t.energy[form])(f.share(energy, tiny)) : t.steady,
+    isFading ? (isBlown(kind) ? after.energy : t.energy[form])(f.share(energy, tiny)) : isStiff ? t.steadyStiff : t.steady,
   ];
   const beating = ({ kind: phase, offset, gap: { kind: how, hertz } }: Beat): string =>
     [t.beats[phase](`${count(offset * 100)}%`), how === 'near' ? t.slowBeat(f.smallGap(hertz, tinyGap)) : t.beatRate(f.fixed(hertz, 1))].join(gap);
@@ -176,6 +183,17 @@ function triangleStory(kind: Kind, { trips, returned: { kind: how, share }, trip
   return { title: title(count(trips)), paragraphs: [told.join(gap), ...bounceParagraphs(kind, bounce, text)] };
 }
 
+/** 硬い弦の、往復の節目。1 倍音の波だけが戻り、形は、初めと同じにならない（8.8） */
+function roundStory(kind: Kind, { trips, returned: { kind: how, share }, tripTime, fundamental, isFading, example, bounce }: SceneOf<'triangle'>, text: Text): ToldStory {
+  const { story: { returned: { stiff: t }, tiny, gap } } = text;
+  const told = [
+    how === 'changed' ? t.changed : t.near, isFading ? t.fading : t.steady,
+    ...(example === null ? [] : [t.example(count(example.number), f.ratioText(example.ratio))]),
+    t.share(f.share(share, tiny)), t.pitch(f.moment(tripTime, text.time), f.fixed(fundamental, 1)),
+  ];
+  return { title: t.title(count(trips)), paragraphs: [told.join(gap), ...bounceParagraphs(kind, bounce, text)] };
+}
+
 function frontStory(kind: Kind, { trips, time, tripTime, fundamental, number, bounce }: SceneOf<'front'>, text: Text): ToldStory {
   const { story: { returned: t, tenth, blown: { after }, gap } } = text;
   const now = f.moment(time, text.time);
@@ -200,9 +218,12 @@ const whyText = (kind: Kind, end: 'left' | 'right', { story: { bounced: { why } 
 function travellingStory(kind: Kind, { heads, next }: SceneOf<'travelling'>, text: Text): ToldStory {
   const { story: { travelling: t, bounced: { ends }, endOf, gap } } = text;
   const told = onBodies(kind, heads, (head) => t.moving[head.way](headText(kind, head, text), f.metres(head.place)), text).map(capital);
-  const end = next.end === 'both' ? t.bothEnds : ends[next.end];
-  const following = t.next(f.moment(next.time, text.time), kind === 'strings' ? endOf(count(next.index + 1), end) : end);
-  return { title: t.title, paragraphs: [told.join(gap), following] };
+  const following = (): string => {
+    if (next === null) return t.changing;
+    const end = next.end === 'both' ? t.bothEnds : ends[next.end];
+    return t.next(f.moment(next.time, text.time), kind === 'strings' ? endOf(count(next.index + 1), end) : end);
+  };
+  return { title: t.title, paragraphs: [told.join(gap), following()] };
 }
 
 /** 息が届く時間と、周期の比。跳んでいれば、そのわけも（2B-07） */
@@ -264,21 +285,22 @@ function mouthStory({ flow, inward, reach: { delay, share } }: SceneOf<'mouth'>,
   return { title: t.titles[way], paragraphs: [now.join(gap), t.late(f.moment(delay, time), f.fixed(share, 2))] };
 }
 
-export function tellStory({ kind, scene }: Story, text: Text): ToldStory {
+export function tellStory(story: Story, text: Text): ToldStory {
+  const { kind, isStiff, scene } = story;
   const { story: t } = text;
   switch (scene.kind) {
     case 'playing':
-      return playingStory(kind, scene, text);
+      return playingStory(story, scene, text);
     case 'slow':
-      return slowStory(kind, scene, text);
+      return slowStory(story, scene, text);
     case 'end':
-      return endStory(kind, scene, text);
+      return endStory(story, scene, text);
     case 'pulled':
     case 'tap':
     case 'blow':
-      return startStory(kind, scene, text);
+      return startStory(story, scene, text);
     case 'tenth':
-      return tenthStory(kind, scene, text);
+      return tenthStory(story, scene, text);
     case 'counting': {
       const { returned: r, blown: { after }, gap } = t;
       const told = [isBlown(kind) ? after.counting : r.counting, r.count[isClosed(kind) ? 'closed' : 'open'](count(STEPS_PER_TRIP), count(2 * STEPS_PER_TRIP)), ...(scene.isFading ? [r.shrinking] : [])];
@@ -287,7 +309,7 @@ export function tellStory({ kind, scene }: Story, text: Text): ToldStory {
     case 'counted':
       return countedStory(kind, scene, text);
     case 'triangle':
-      return triangleStory(kind, scene, text);
+      return (isStiff ? roundStory : triangleStory)(kind, scene, text);
     case 'front':
       return frontStory(kind, scene, text);
     case 'bounced':

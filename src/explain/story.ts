@@ -6,7 +6,17 @@ import type { Gap, Note } from './pitch';
 
 export interface Story {
   readonly kind: Kind;
+  /** 硬い弦か。弦が同じ形に戻らないので、文を替える（8.8） */
+  readonly isStiff: boolean;
   readonly scene: Scene;
+}
+/** 硬い弦で、例に出す倍音 1 つ（8.8） */
+export interface Example {
+  readonly number: number;
+  /** 基音の `number` 倍より、どれだけ高いか（セント） */
+  readonly cents: number;
+  /** 波の速さが、1 倍音の波の何倍か */
+  readonly ratio: number;
 }
 /** 倍音の段落。弦が 2 本で、1 本ずつ違えば 2 つ */
 export interface Overtones {
@@ -58,13 +68,17 @@ export type Scene =
       readonly tripTime: number;
       readonly hasCorrection: boolean;
       readonly overtones: Overtones;
+      /** 1 倍音が、低すぎて、ほとんど聴こえないか（P76） */
+      readonly isLow: boolean;
+      /** 硬い弦で、聴こえている上の倍音。ほかでは `null` */
+      readonly example: Example | null;
     }
   /** 遅い速さ。`trip` は、何往復めか。`speed` は、何分の 1 の速さか */
   | { readonly kind: 'slow'; readonly trip: number; readonly tripTime: number; readonly speed: number; readonly isBlown: boolean }
   /** `after` は、吹く管で、吹き終わりからの時間（秒）と、鳴っていた倍音。ほかでは `null` */
   | { readonly kind: 'end'; readonly time: number; readonly trips: number; readonly isFading: boolean; readonly overtones: Overtones; readonly after: { readonly time: number; readonly number: number } | null }
-  /** 弦の鳴り始め。`at` は %、`height` は m。2 本とも同じなら 1 つ。`isStiff` は、硬い弦か（8.8） */
-  | { readonly kind: 'pulled'; readonly plucks: readonly { readonly at: number; readonly height: number }[]; readonly isStiff: boolean }
+  /** 弦の鳴り始め。`at` は %、`height` は m。2 本とも同じなら 1 つ */
+  | { readonly kind: 'pulled'; readonly plucks: readonly { readonly at: number; readonly height: number }[] }
   /** 管の鳴り始め。たたく波の頭（Pa）と、長さ（秒） */
   | { readonly kind: 'tap'; readonly pressure: number; readonly duration: number; readonly hasCorrection: boolean }
   /** 吹く管の、吹き始める前。吹く強さ（Pa）と、吹いている長さ（秒） */
@@ -107,7 +121,7 @@ export type Scene =
   | { readonly kind: 'counting'; readonly isFading: boolean; readonly bounce: Bounce | null }
   /** 管で、数え始めから `trips` 往復した所。`isFlipped` は、正負が逆か */
   | { readonly kind: 'counted'; readonly trips: number; readonly isFlipped: boolean; readonly returned: Returned; readonly bounce: Bounce | null }
-  /** 弦の往復の節目。`other` は、2 本目の 1 往復の時間と、高さの違い */
+  /** 弦の往復の節目。`other` は、2 本目の 1 往復の時間と、高さの違い。`example` は、硬い弦だけ */
   | {
       readonly kind: 'triangle';
       readonly trips: number;
@@ -115,13 +129,15 @@ export type Scene =
       readonly tripTime: number;
       readonly fundamental: number;
       readonly other: { readonly tripTime: number; readonly gap: Gap } | null;
+      readonly isFading: boolean;
+      readonly example: Example | null;
       readonly bounce: Bounce | null;
     }
   /** 管の往復の節目。`trips` は、鳴り始めから。`time` も同じで、吹く管では、吹き終わりから。`number` は、鳴っている倍音（たたく管では 1） */
   | { readonly kind: 'front'; readonly trips: number; readonly time: number; readonly tripTime: number; readonly fundamental: number; readonly number: number; readonly bounce: Bounce | null }
   | { readonly kind: 'bounced'; readonly bounce: Bounce }
-  /** `next` は、次に端に着くまでの時間と、着く端 */
-  | { readonly kind: 'travelling'; readonly heads: readonly [Head, ...Head[]]; readonly next: { readonly index: number; readonly time: number; readonly end: 'left' | 'right' | 'both' } }
+  /** `next` は、次に端に着くまでの時間と、着く端。硬い弦では、山が形を変えながら進み、どちらも言い当てられないので `null`（8.8） */
+  | { readonly kind: 'travelling'; readonly heads: readonly [Head, ...Head[]]; readonly next: { readonly index: number; readonly time: number; readonly end: 'left' | 'right' | 'both' } | null }
   /** 波の頭が、ちょうど端のマスにある */
   | { readonly kind: 'turning'; readonly end: 'left' | 'right' }
   /** 管をたたいている途中。波の先頭の場所（m）と、たたき終わりの時刻 */

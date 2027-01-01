@@ -6,9 +6,10 @@ import { headsOf, nextHeadsOf, turningEndOf } from './heads';
 import { beatAt, levelAt } from './loudness';
 import { gapOf, noteOf } from './pitch';
 import { bounceOf, freeFrom, hasCorrectionIn, isBlowing, isFadingIn, overtonesOf, type Situation, stateIn } from './situation';
+import { exampleOf } from './stiff';
 import type { Scene, Story } from './story';
 
-export const explain = (situation: Situation): Story => ({ kind: kindOf(situation.definition), scene: sceneOf(situation) });
+export const explain = (situation: Situation): Story => ({ kind: kindOf(situation.definition), isStiff: isStiff(situation.definition), scene: sceneOf(situation) });
 
 /** 上から順に見て、初めに当てはまった場面。吹く管では、先に、吹く管だけの場面を見る（7.9）。残るのは、遅い速さ、鳴り始め、吹き終わりの後 */
 const sceneOf = (situation: Situation): Scene => blownSceneOf(situation) ?? sharedSceneOf(situation);
@@ -32,13 +33,16 @@ function sharedSceneOf(situation: Situation): Scene {
 
 const tripTimeOf = ({ length, waveSpeed }: Run['bodies'][number]): number => (2 * length) / waveSpeed;
 
+/** これより低い音は、ほとんど聴こえない（Hz、P76） */
+const LOWEST = 20;
 function playing(situation: Situation): Scene {
-  const { definition, run } = situation;
+  const { definition, run, state } = situation;
   const fundamentals = run.bodies.map(({ fundamental }) => fundamental);
   const [one, other] = fundamentals;
   return {
     kind: 'playing', fundamentals, note: noteOf(one!), gap: other === undefined ? null : gapOf(one!, other),
     tripTime: tripTimeOf(run.bodies[0]!), hasCorrection: hasCorrectionIn(definition), overtones: overtonesOf(situation),
+    isLow: one! < LOWEST, example: exampleOf(run, state),
   };
 }
 
@@ -59,7 +63,7 @@ function begun({ definition }: Situation): Scene {
   }
   const plucks = bodies.flatMap((each) => (each.type === 'string' ? [{ at: each.pluck.at, height: each.pluck.height / 1000 }] : []));
   const [one, other] = plucks;
-  return { kind: 'pulled', plucks: other !== undefined && one!.at === other.at && one!.height === other.height ? [one!] : plucks, isStiff: isStiff(definition) };
+  return { kind: 'pulled', plucks: other !== undefined && one!.at === other.at && one!.height === other.height ? [one!] : plucks };
 }
 
 function tenth({ definition, run, state }: Situation): Scene {
@@ -86,7 +90,7 @@ function counted(situation: Situation, first: number): Scene {
   if (trips === 0) return { kind: 'counting', isFading, bounce };
   const isFlipped = kindOf(definition) === 'closed' && trips % 2 === 1;
   const pressureAt = (at: State): Float64Array => pressureOf(at, 0)!.total;
-  return { kind: 'counted', trips, isFlipped, returned: returnedOf(pressureAt(stateIn(run, first)), pressureAt(state), { isFlipped, isFading }), bounce };
+  return { kind: 'counted', trips, isFlipped, returned: returnedOf(pressureAt(stateIn(run, first)), pressureAt(state), { isFlipped, isExact: !isFading }), bounce };
 }
 
 /** 往復の節目 */
@@ -98,19 +102,23 @@ function returned(situation: Situation): Scene {
   if (definition.bodies[0].type === 'pipe') {
     return { kind: 'front', trips, time: (state.tick - (run.blowEnd ?? 0)) * run.tickSeconds, tripTime, fundamental, number: soundingOf(state)?.overtone ?? 1, bounce };
   }
+  const isFading = definition.bodies[0].decay !== null;
   return {
-    kind: 'triangle', trips, tripTime, fundamental, bounce,
-    returned: returnedOf(shapeOf(stateIn(run, 0), 0).total, shapeOf(state, 0).total, { isFading: definition.bodies[0].decay !== null }),
+    kind: 'triangle', trips, tripTime, fundamental, bounce, isFading,
+    returned: returnedOf(shapeOf(stateIn(run, 0), 0).total, shapeOf(state, 0).total, { isExact: !isFading && !isStiff(definition) }),
     other: other === undefined ? null : { tripTime: tripTimeOf(other), gap: gapOf(fundamental, other.fundamental) },
+    example: exampleOf(run, state),
   };
 }
 
-function travelling({ definition: { bodies }, run, state }: Situation): Scene {
+function travelling({ definition, run, state }: Situation): Scene {
+  const { bodies } = definition;
   const [body] = bodies;
   if (body.type === 'pipe' && body.tap && state.tick < run.tapEnd) return { kind: 'tapping', front: Math.min(run.bodies[0]!.waveSpeed * state.seconds, body.length), until: body.tap.duration / 1000 };
   const [first, ...rest] = run.blowEnd === null ? headsOf(run, state, bodies.map(({ length }) => length)) : nextHeadsOf(run, state, body.length);
   if (first === undefined) return { kind: 'turning', end: turningEndOf(state) };
   const heads = [first, ...rest] as const;
+  if (isStiff(definition)) return { kind: 'travelling', heads, next: null };
   const soonest = heads.reduce((best, head) => (head.time < best.time ? head : best));
   // 真ん中を弾いた弦では、両方の端に同時に着く
   const isBoth = heads.some(({ index, way, time }) => index === soonest.index && way !== soonest.way && Math.abs(time - soonest.time) <= run.tickSeconds);

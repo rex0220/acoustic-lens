@@ -4,7 +4,7 @@ import { arrivalsOf, energyOf, harmonicsOf, type InstrumentDefinition, nextMark,
 import { explain, type Scene, type Voiced } from '../src/explain';
 import { beatAt, levelAt } from '../src/explain/loudness';
 import { SAMPLES } from '../src/samples';
-import { blown, instrument, type Json, peakOf, pipe, range, runOf, stateOf, string } from './helpers';
+import { blown, instrument, type Json, peakOf, pipe, range, runOf, stateOf, string, wire } from './helpers';
 
 const RATE = 48_000;
 type SceneOf<Name extends Scene['kind']> = Extract<Scene, { kind: Name }>;
@@ -40,7 +40,7 @@ describe('場面の選び方（UI-10）', () => {
     return isPipe && tick < run.tapEnd ? 'tapping' : 'travelling';
   };
   const cases: [string, readonly Json[]][] = [
-    ['標準の弦', [string()]], ['端の近くで弾いた弦', [string({ pluck: { at: 5, height: 3 } })]], ['2 本の弦', pair()],
+    ['標準の弦', [string()]], ['端の近くで弾いた弦', [string({ pluck: { at: 5, height: 3 } })]], ['2 本の弦', pair()], ['太いだけの弦', [wire({ stiffness: null })]], ['硬い弦', [wire()]],
     ['開管', [pipe()]], ['閉管', [pipe({ left: 'closed' })]], ['短い管', [pipe({ length: 0.2, endCorrection: true })]], ['長い閉管', [pipe({ length: 1.5, left: 'closed' })]],
   ];
   it.each(cases)('%s で、表の、上から初めに当てはまったものになる', (_, bodies) => {
@@ -182,8 +182,8 @@ describe('波の頭（UI-10、GEN-02）', () => {
         count += 1;
         const next = arrivals.find((arrival) => arrival.tick > tick)!;
         expect(scene.heads).toHaveLength(1);
-        expect(scene.next.end, `${tick}`).toBe(next.end);
-        expect(Math.abs(scene.next.time / run.tickSeconds - (next.tick - tick)), `${tick}`).toBeLessThanOrEqual(3);
+        expect(scene.next!.end, `${tick}`).toBe(next.end);
+        expect(Math.abs(scene.next!.time / run.tickSeconds - (next.tick - tick)), `${tick}`).toBeLessThanOrEqual(3);
         expect(Math.sign(scene.heads[0]!.value)).toBe(Math.sign(next.incoming));
         // 補正で延ばした所は、近いほうの端として書く
         expect(scene.heads[0]!.place).toBeGreaterThanOrEqual(0);
@@ -207,7 +207,7 @@ describe('波の頭（UI-10、GEN-02）', () => {
     expect(heads.map(({ index }) => index)).toEqual([0, 0, 1, 1]);
     // 443 Hz のほうが先に進んでいる。真ん中を弾いたので、両方の端に同時に着く
     expect(next).toMatchObject({ index: 1, end: 'both' });
-    expect(scenesOf(string()).sceneAt('travelling', 27).next.end).toBe('left');
+    expect(scenesOf(string()).sceneAt('travelling', 27).next!.end).toBe('left');
   });
 
   it('管をたたいている途中は、波の先頭がどこまで進んだか', () => {
@@ -355,6 +355,6 @@ it('1x では、高さと音名と、2 本の違いを書く（UI-09・UI-10）'
 
 it('吹く管の鳴り始めは、吹く強さと、吹いている長さ（UI-10、要件 8.3）', () => {
   const start = (pressure: number, changes: Json = {}) => scenesOf(blown(pressure, changes)).at(0);
-  expect(start(100)).toEqual({ kind: 'blown-open', scene: { kind: 'blow', pressure: 100, duration: 2, hasCorrection: false } });
-  expect(start(512.5, { left: 'closed', endCorrection: true })).toEqual({ kind: 'blown-closed', scene: { kind: 'blow', pressure: 512.5, duration: 2, hasCorrection: true } });
+  expect(start(100)).toEqual({ kind: 'blown-open', isStiff: false, scene: { kind: 'blow', pressure: 100, duration: 2, hasCorrection: false } });
+  expect(start(512.5, { left: 'closed', endCorrection: true })).toEqual({ kind: 'blown-closed', isStiff: false, scene: { kind: 'blow', pressure: 512.5, duration: 2, hasCorrection: true } });
 });

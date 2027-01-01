@@ -18,6 +18,13 @@ export function signed(value: number, n: number): string {
 /** 整数倍からのずれ（セント）。10 より小さければ、小数 1 桁まで。ちょうど 0 なら「0」 */
 export const shiftText = (cents: number): string => (cents === 0 ? '0' : signed(cents, Math.abs(rounded(cents, 1)) < 10 ? 1 : 0));
 
+/** 0 でない数字が出るまでの、小数の桁 */
+const digitsFor = (value: number): number => (value === 0 ? 0 : Math.max(0, -Math.floor(Math.log10(Math.abs(value)))));
+/** 解説に書くずれ（セント）。表の書き方（`shiftText`）では 0 になる小さいずれも、0 とは書かない */
+export const centsText = (cents: number): string => fixed(cents, rounded(Math.abs(cents), 1) < 10 ? Math.max(1, digitsFor(cents)) : 0);
+/** 解説に書く、速さの比。小数 2 桁で 1 になるときは、違いが出る桁まで書く */
+export const ratioText = (ratio: number): string => fixed(ratio, Math.max(2, digitsFor(ratio - 1)));
+
 /** 倍率。いらない小数は書かない */
 export const times = (value: number): string => fixed(value, Number.isInteger(value) ? 0 : 1);
 
@@ -99,7 +106,7 @@ export const unbroken = (sentence: string): string => sentence.replace(/(\d) (?=
 
 const LETTERS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'] as const;
 /** 音名。「A3」「C♯4」 */
-export const letterOf = ({ step, octave }: Note): string => `${LETTERS[step]}${octave}`;
+export const letterOf = ({ step, octave }: Note): string => `${LETTERS[step]}${fixed(octave, 0)}`;
 
 export interface TimeUnits {
   readonly millisecond: string;

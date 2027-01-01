@@ -182,7 +182,8 @@ describe('吹き終わりと、その後（UI-10）', () => {
         const tick = blowEnd + 7 * k;
         if (at(tick).scene.kind !== 'travelling') continue;
         seen += 1;
-        const { heads, next } = sceneAt('travelling', tick);
+        const { heads, next: coming } = sceneAt('travelling', tick);
+        const next = coming!;
         expect(new Set(heads.map(({ way }) => way)).size).toBe(heads.length);
         const [first] = arrivalsOf(run, tick, tick + 2 * run.roundTrip);
         expect(Math.abs(first!.tick - tick - next.time / run.tickSeconds), `${JSON.stringify(body)} ${k}`).toBeLessThan(3);

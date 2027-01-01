@@ -131,6 +131,8 @@ export const ja = {
     on: (order: string, told: string) => `${order} 本目の弦では、${told}`,
     endOf: (order: string, end: string) => `${order} 本目の弦の${end}`,
     byFirst: '往復は、1 本目の弦で数えています。',
+    /** 硬い弦（8.8）。倍音ごとに速さが違うので、何で数えたかを書く */
+    byFundamental: '往復は、1 倍音の波で数えています。',
     playing: {
       title: (frequency: string, note: string) => `${frequency}、${note} の音です`,
       nearTitle: (frequency: string, note: string) => `${frequency}、${note} に近い音です`,
@@ -144,6 +146,14 @@ export const ja = {
         open: (time: string, count: string) => `波が 1 往復（${time}）するたびに、同じ形に戻ります。だから、1 秒に ${count} 回くり返します。`,
         closed: (time: string, count: string) => `左の端が閉じているので、波が 2 往復（${time}）しないと、同じ形に戻りません。だから、くり返すのは 1 秒に ${count} 回です。`,
       },
+      /** 硬い弦の、高さのわけと、整数倍からのずれ（8.8） */
+      stiff: {
+        why: (count: string) => `1 倍音の波は、1 秒に ${count} 回往復します。`,
+        pitch: 'これが、音の高さです。',
+        example: (number: string, cents: string) => `細かい波ほど速いので、${number} 倍音は、ちょうど ${number} 倍より ${cents} セント高くなります。`,
+      },
+      /** 1 倍音が 20 Hz より低いとき（P76） */
+      low: '1 倍音は低すぎて、ほとんど聴こえません。聴こえるのは、主に、上の倍音です。',
       octave: '同じ長さの開管より、ちょうど 1 オクターブ低い音です。',
       idealString: '曲げにくさの無い、理想の弦の計算です。',
       stiffString: '曲げにくさを入れた弦の計算です。',
@@ -314,6 +324,7 @@ export const ja = {
       },
       same: '音の大きさは、まだ、ほとんど変わっていません。',
       steady: '減らない設定なので、1 往復ごとの波の大きさも、エネルギーも変わりません。',
+      steadyStiff: '減らない設定なので、倍音ごとの大きさも、エネルギーも変わりません。形だけが、少しずつ変わっていきます。',
       energy: { string: (share: string) => `残っているエネルギーは、鳴り始めの ${share} です。`, pipe: (share: string) => `残っているエネルギーは、たたき終わりの ${share} です。` },
       beats: {
         adding: (offset: string) => `2 本の基音のずれは、1 周期の ${offset} です。山と山が、ほぼ重なっています。`,
@@ -359,6 +370,17 @@ export const ja = {
         near: (trips: string, share: string) => `行きの波と帰りの波が、${trips} 往復して、また同じ所で重なり、初めの三角に戻りました。減ったぶん、小さく、少し丸くなっています。振れ幅は、鳴り始めの ${share} です。`,
         changed: (trips: string, share: string) => `行きの波と帰りの波が、${trips} 往復して、また同じ所で重なりました。高い倍音が先に減ったので、三角は、だいぶ丸くなっています。振れ幅は、鳴り始めの ${share} です。`,
       } satisfies Record<Returned['kind'], unknown>,
+      /** 硬い弦（8.8）。初めの形には戻らない */
+      stiff: {
+        title: (trips: string) => `1 倍音の波が、${trips} 往復しました`,
+        near: '形は、初めと似ていますが、同じではありません。',
+        changed: '形は、初めとは、だいぶ違います。',
+        steady: '細かい波ほど速く進むからです。',
+        fading: '細かい波ほど速く進み、早く減るからです。',
+        example: (number: string, ratio: string) => `${number} 倍音の波は、${ratio} 倍の速さなので、もう先へ行っています。`,
+        share: (share: string) => `振れ幅は、鳴り始めの ${share} です。`,
+        pitch: (time: string, count: string) => `1 倍音は、1 往復に ${time}かかるので、1 秒に ${count} 回揺れます。これが、音の高さです。`,
+      },
       front: (time: string) => `たたいた波の先頭が、1 往復して、左の端に戻りました。鳴り始めから ${time}です。`,
       trips: (trips: string, time: string) => `たたき始めから ${trips} 往復しました。鳴り始めから ${time}です。`,
       /** 往復の時間から、高さが決まる */
@@ -402,6 +424,8 @@ export const ja = {
         left: (head: string, place: string) => `${head}が、左の端から ${place} の所を、左へ進んでいます。`,
       },
       next: (time: string, end: string) => `次に端に着くのは、約 ${time}後、${end}です。`,
+      /** 硬い弦では、次に着く端と時間の代わりに書く（8.8） */
+      changing: '細かい波が先に進むので、山の形は、少しずつ変わります。',
       bothEnds: '両方の端',
       tappingTitle: 'まだ、たたいている途中です',
       tapping: (place: string, until: string) => `左の端から、圧力の波を送り込んでいます。波の先頭は、左の端から ${place} の所まで進みました。たたくのは、${until}までです。`,
