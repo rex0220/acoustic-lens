@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { gainOf, VOLUME } from '../src/audio/level';
 import { AIR_GAS_CONSTANT, AIR_HEAT_RATIO, AIR_STIFFNESS, BREATH_FADE, END_CORRECTION, ENDLESS_SECONDS } from '../src/engine/constants';
@@ -15,7 +16,7 @@ import type { Player } from '../src/ui/model/player';
 import { adjusted } from '../src/ui/model/rebuild';
 import { type Source, sourceOf } from '../src/ui/model/source';
 import { STRENGTHS, strengthFor } from '../src/ui/model/strength';
-import { readingsOf, stateOf } from './helpers';
+import { blown, readingsOf, runOf, stateOf } from './helpers';
 import { studio } from './studio';
 
 // 使い方の案内の文と決まり（HLP-02・04、GEN-05・06）。docs/architecture.md 5.13。ダイアログは tests/ui/help.test.tsx、README は tests/readme.test.ts。
@@ -460,7 +461,9 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expectWords((texts) => texts.start.notes[2]!, ['[1x]'], ['[1x]']);
     expectWords(rowOf('screen', 0, 0), ['[1x]'], ['[1x]']);
     expectWords(rowOf('screen', 0, 1), ['2 つの [足し算]'], []);
-    expectWords(rowOf('screen', 0, 2), ['中と外に分かれ', '[1x]'], ['[1x]']);
+    const [red, green, blue] = readFileSync(new URL('../src/ui/theme.css', import.meta.url), 'utf8').match(/--color-breath: #(..)(..)(..);/)!.slice(1).map((part) => parseInt(part, 16)) as [number, number, number];
+    expect(green > 200 && green > red + 60 && green > blue + 60).toBe(true); // 明るい緑
+    expectWords(rowOf('screen', 0, 2), ['明るい緑の線', '[開いた端] を、上から下へ', '中と外に分かれ', 'いま何 % が中へ向いているか', '[1x]'], ['bright green line', '[open end] on the right from top to bottom', 'what % is going in now', '[1x]']);
     expectWords(rowOf('screen', 0, 3), [`${first}〜${last} 倍音から`], [`harmonics ${first}–${last}`]);
     expectWords(rowOf('screen', 0, 4), ['[3 周期]', '1 回ごとの揺れ', '[1 秒]'], ['[3 periods]', '[1 second]']);
     const { length } = levelsOf(sample('string-1'));
@@ -525,9 +528,10 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     const sinc = (x: number): number => Math.sin(Math.PI * x) / (Math.PI * x);
     const push = (x: number): number => x * Math.sin(2 * Math.PI * x) * sinc(x) * sinc((2 * x) / 3) * sinc(x / 3);
     const best = Array.from({ length: 499 }, (_, i) => (i + 1) / 500).reduce((top, x) => (push(x) > push(top) ? x : top));
-    const leap = steadyOf(sample('blow-closed-strong-1').run)!.sound!.overtone;
+    const leaps = [100, 500, 1200].map((pressure) => steadyOf(runOf(blown(pressure, { left: 'closed' })))!.sound!.overtone);
+    expect([leaps, steadyOf(sample('blow-closed-strong-1').run)!.sound!.overtone]).toEqual([[1, 3, 5], 3]);
     expectWords(rowOf('about', 1, 0), [], []);
-    expectWords(rowOf('about', 1, 2), [`周期の ${f.fixed(best, 1)} 倍くらいの時間`, `${leap} 倍音に跳びます`], [`about ${f.fixed(best, 1)} of a period`, `jumps to harmonic ${leap}`]);
+    expectWords(rowOf('about', 1, 2), [`周期の ${f.fixed(best, 1)} 倍くらいの時間`, `${leaps[1]} 倍音、${leaps[2]} 倍音と、奇数倍だけを跳びます`], [`about ${f.fixed(best, 1)} of a period`, `jumps only to odd harmonics: ${leaps[1]}, then ${leaps[2]}`]);
     const gentle = steadyOf(sample('blow-closed-1').run)!.sound!.levels;
     expect([EVEN.filter((n) => !isSilent(gentle[n - 1]!)), isSilent(gentle[2]!)]).toEqual([[], false]);
     expectWords(rowOf('about', 1, 4), ['偶数倍音は、ほぼ 0', 'Fletcher、2005'], ['even harmonics of about 0', 'Fletcher, 2005']);
@@ -541,7 +545,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expectWords(rowOf('about', 3, 1), ['両方に使います'], ['is used for both']);
     const gainAt = (peak: number): number => gainOf({ type: 'pipe', isBlown: true, peak });
     expect([gainAt(0.001) === gainAt(0.01), gainAt(0.011) < gainAt(0.01)]).toEqual([true, true]);
-    expectWords(rowOf('about', 3, 2), ['頭が 0.01 Pa より小さいときは、0.01 Pa とみなして'], ['peaks below 0.01 Pa, the scale is set as if it peaked at 0.01 Pa']);
+    expectWords(rowOf('about', 3, 2), ['頭が 0.01 Pa より小さいときは、0.01 Pa とみなして', 'もう少しで鳴る強さでは、吹き終わりの近くで育ってきた音が、聴こえることがあります'], ['peaks below 0.01 Pa, the scale is set as if it peaked at 0.01 Pa', 'you may hear a tone growing just before the breath ends']);
   },
   '出典のある値と、仮の値（GEN-05）': () => {
     const pressure = Math.round(AIR_STIFFNESS / AIR_HEAT_RATIO);

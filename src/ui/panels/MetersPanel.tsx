@@ -46,7 +46,7 @@ export function MetersPanel({ player: { source, state }, text: { meters: t, comp
           </div>
         ))}
       </dl>
-      {isBlown ? <div className="text-[0.71875rem] leading-4 text-muted"><Stacked current={toldOf(source, state).basis} choices={toldIn(source, null).map(({ basis }) => ({ key: basis, content: t.bases[basis] }))} /></div> : null}
+      {isBlown ? <div className="text-[0.71875rem] leading-4 text-muted"><Stacked current={toldOf(source, state).basis} choices={toldIn(source, null).map(({ basis }) => ({ key: basis, content: basis === 'struck' ? null : t.bases[basis] }))} /></div> : null}
     </section>
   );
 }

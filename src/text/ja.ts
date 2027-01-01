@@ -205,8 +205,10 @@ export const ja = {
       silent: {
         titles: { losing: '吹いても、鳴りません', late: '育つのが遅くて、鳴りません' },
         losing: '息が足す分より、失われる分（口の渦と、管の中）のほうが多いので、小さな揺れが育ちません。',
-        late: (duration: string) => `息が足す分のほうが多いので、小さな揺れは、少しずつ育ちます。でも、育つのが遅いので、吹いている ${duration}では、音になりません。`,
+        late: (duration: string) => `息が足す分のほうが多いので、小さな揺れは、少しずつ育ちます。でも、育つのが遅いので、吹いている ${duration}では、鳴っているとみなす大きさに届きません。`,
         none: '音が無いので、高さも倍音も、まだありません。',
+        /** 2 秒では足りないとき。かすかに聴こえることがあるので、音が無いとは書かない（P61） */
+        faint: 'まだ小さな音なので、高さも倍音も、出していません。',
       },
       /** 何を変えると鳴るか（2B-08）。右は、鳴る倍音の番号 */
       remedies: {
@@ -225,13 +227,17 @@ export const ja = {
         same: (number: string, natural: string) => `高さは、管の ${number} 倍音の ${natural} のままです。`,
       },
       growing: {
-        titles: { rising: '音が、育つ途中です', unfinished: '音が、育ちきりません', lasting: '同じ大きさで、続いています' },
+        titles: { rising: '音が、育つ途中です', unfinished: '音が、育ちきりません', lasting: '同じ大きさで、続いています', easing: '息を、弱めています' },
         passed: (time: string, trips: string) => `吹き始めから ${time}で、波は ${trips} 往復しました。`,
         why: '管の中の波が、息をわずかに揺らし、遅れて着いたその揺れが、波を押して、大きくします。',
         share: (share: string) => `いまの大きさは、続いているときの ${share} です。`,
         same: 'いまの大きさは、続いているときと、ほぼ同じです。',
         last: (share: string) => `いまの大きさは、吹き終わる直前の ${share} です。吹いている間には、育ちきりません。`,
         balance: (fed: string, vortex: string, pipe: string) => `続いているときは、息が足す分（1 秒に ${fed}）と、失われる分（口の渦で ${vortex}、管の中で ${pipe}）が、釣り合います。だから、それより大きくも、小さくもなりません。`,
+        /** 吹き終わりの前の、息を弱めている間 */
+        eased: (share: string) => `いまの大きさは、息を弱め始めたときの ${share} です。`,
+        easedSame: 'いまの大きさは、息を弱め始めたときと、ほぼ同じです。',
+        easing: (time: string) => `吹き終わりの前の ${time}で、息を、だんだん弱めます。息が足す分も、無くなっていきます。`,
         /** 減らない設定では、失われるのは口の渦だけ */
         alone: (fed: string) => `続いているときは、息が足す分（1 秒に ${fed}）が、そのまま、口の渦で失われます。だから、それより大きくも、小さくもなりません。減らない設定なので、管の中では失われません。`,
       },
@@ -513,6 +519,8 @@ export const ja = {
     steady: '減らない設定なので、この先も変わりません。',
     /** 吹いている間（P52）と、吹いても鳴らないとき（UI-20） */
     lasting: '続いているときの値です。',
+    /** たたいている途中（PHY-10、2D-03） */
+    struck: 'たたき終わりの波の成分です。',
     mute: '鳴っていません。',
     /** 13 倍音以上で鳴っているとき（P56） */
     beyond: (n: string, frequency: string) => `鳴っている ${n} 倍音（${frequency}）は、図の右の外です。`,
@@ -529,6 +537,8 @@ export const ja = {
       soundingKey: (side: string, pitch: string, n: string) => `枠線は、${side}（高さ ${pitch}、管の ${n} 倍音）`,
       muteKey: (side: string) => `${side}は、鳴っていないので、枠線はありません。`,
       pitch: '同じ番号でも、基音が違えば、高さは違います。',
+      /** 管の基音は同じでも、吹いている間の棒の周波数が違うとき（2D-05） */
+      shifted: '同じ番号でも、吹いている間は、高さが少し違います。',
       over: (side: string) => `${side}は、もう鳴り終わっているので、重ねていません。`,
       level: 'どちらも、いちばん強い倍音が 0 dB です。音の大きさの差は出ません。',
       /** 減り方が、片方だけ「減らない」とき。名前は、減らないほう */
@@ -542,6 +552,7 @@ export const ja = {
       tagGap: '、',
       about: {
         lasting: (mark: string) => `${mark}は、続いているときの値です。`,
+        struck: (mark: string) => `${mark}は、たたき終わりの波の成分です。`,
         fading: (mark: string) => `${mark}は、いまの波の成分で、高い倍音ほど早く減ります。`,
         steady: (mark: string) => `${mark}は、いまの波の成分で、減らない設定なので、変わりません。`,
         silent: (mark: string) => `${mark}の側は、鳴っていません。`,

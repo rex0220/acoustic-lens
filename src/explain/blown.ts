@@ -48,8 +48,9 @@ function playing(situation: Situation, steady: Sounding): Scene {
   };
 }
 
-function silent({ definition: { bodies: [body] } }: Situation, { trend }: Steady): Scene {
-  return { kind: 'silent', why: trend === 'growing' ? 'late' : 'losing', duration: body.type === 'pipe' && body.blow ? body.blow.duration : 0 };
+/** わけは、足す分と失われる分の大小で決める。0.2 秒前との比では、ゆっくり育つものを、逆に書いてしまう（2D-01） */
+function silent({ definition: { bodies: [body] } }: Situation, { isGaining }: Steady): Scene {
+  return { kind: 'silent', why: isGaining ? 'late' : 'losing', duration: body.type === 'pipe' && body.blow ? body.blow.duration : 0 };
 }
 
 function released({ definition: { bodies: [body] }, state }: Situation, { trend, sound: { pitch } }: Sounding): Scene {
@@ -61,5 +62,7 @@ function released({ definition: { bodies: [body] }, state }: Situation, { trend,
 function growing({ definition, run, state }: Situation, steady: Sounding): Scene {
   const { tick, fed, lost } = steady;
   const share = Math.sqrt(energyOf(state, 0).total / energyOf(stateIn(run, tick), 0).total);
-  return { kind: 'growing', time: state.seconds, trips: state.tick / run.roundTrip, growth: growthAt(state.tick, steady), share, fed, vortex: lost.vortex, pipe: isFadingIn(definition) ? lost.pipe : null };
+  // 測る所の終わりから先は、息を弱めている（2D-02）
+  const growth = state.tick > tick ? 'easing' : growthAt(state.tick, steady);
+  return { kind: 'growing', time: state.seconds, trips: state.tick / run.roundTrip, growth, fade: (run.blowEnd! - tick) * run.tickSeconds, share, fed, vortex: lost.vortex, pipe: isFadingIn(definition) ? lost.pipe : null };
 }

@@ -147,14 +147,29 @@ describe('見ていない側の倍音を、枠線の棒で重ねる（UI-08、P2
     }
     expect(all).toEqual(['枠線 枠線', 'なし 終わり']);
     expect(note()).toBe('前は、もう鳴り終わっているので、重ねていません。 いまの波の成分です。 この先は、高い倍音ほど早く減ります。 棒の無い所は、−50 dB より小さい倍音です。');
-    expect(large().querySelectorAll('.figure-note p')).toHaveLength(2);
+    expect(large().querySelectorAll('.figure-note p')).toHaveLength(3); // たたき終わりまで、その後、もう一方の鳴り終わりの後
     expect(large().querySelector('[data-harmonic="1"] title')!.textContent).not.toContain('前の');
   });
+  it('一方だけがたたき終わった 1 刻みでも、それぞれの側の、いつの値かを書く（2D-03）。まれな組なので、ほかのときは場所を取らない', () => {
+    // たたく長さは、どの管も 0.5 ミリ秒を、それぞれの刻みに丸めたもの。この 2 本では、前が、1 刻み足らずだけ早く終わる
+    const [before, after] = [make(pipe({ length: 0.925 })), make(pipe({ length: 0.215 }))];
+    showPair({ before, after });
+    const paragraphs = (): number => large().querySelectorAll('.figure-note p').length;
+    seek(after.run.tapEnd - 2);
+    const plain = paragraphs();
+    expect(note()).toContain('たたき終わりの波の成分です。');
+    seek(after.run.tapEnd - 1);
+    expect(note()).toContain('塗った棒は、たたき終わりの波の成分です。 枠線は、いまの波の成分で、');
+    expect(paragraphs()).toBe(plain + 1);
+    seek(after.run.tapEnd);
+    expect([note().includes('たたき終わり'), paragraphs()]).toEqual([false, plain]);
+  });
   it('「前」が無い、弦が 2 本、同じ定義のときは、重ねない。説明も、いままでのまま', () => {
-    const plain = 'いまの波の成分です。 この先は、高い倍音ほど早く減ります。 棒の無い所は、−50 dB より小さい倍音です。';
+    const rest = ' この先は、高い倍音ほど早く減ります。 棒の無い所は、−50 dB より小さい倍音です。';
     const two = make(string(), string({ tension: 82 }));
     for (const [shown, isPair] of [[{ after: CLOSED }, false], [{ before: STRING, after: two }, true], [{ before: two, after: STRING }, false], [{ before: two, after: STRING, side: 'before' }, true], [{ before: make(pipe()), after: make(pipe()) }, false]] as const) {
       showPair(shown);
+      const plain = `${'side' in shown || shown.after === two || shown.after === STRING ? 'いまの波の成分です。' : 'たたき終わりの波の成分です。'}${rest}`;
       expect([parts('outline').length, note().endsWith(plain), isPair || note() === plain]).toEqual([0, true, true]);
       document.body.innerHTML = '';
     }
@@ -162,7 +177,9 @@ describe('見ていない側の倍音を、枠線の棒で重ねる（UI-08、P2
   it('凡例に、どちらの側かと、その基音を書く。基音が違うときだけ、高さが違うことも書く（1bA-07）', () => {
     const [key, pitch] = [/^枠線は、前（基音 440\.0 Hz）/, '同じ番号でも、基音が違えば、高さは違います。'];
     showPair({ before: OPEN, after: CLOSED });
-    expect(note()).toBe('枠線は、前（基音 440.0 Hz）同じ番号でも、基音が違えば、高さは違います。 どちらも、いちばん強い倍音が 0 dB です。音の大きさの差は出ません。 いまの波の成分です。 この先は、高い倍音ほど早く減ります。 棒や枠線の無い所は、−50 dB より小さい倍音です。');
+    expect(note()).toBe('枠線は、前（基音 440.0 Hz）同じ番号でも、基音が違えば、高さは違います。 どちらも、いちばん強い倍音が 0 dB です。音の大きさの差は出ません。 たたき終わりの波の成分です。 この先は、高い倍音ほど早く減ります。 棒や枠線の無い所は、−50 dB より小さい倍音です。');
+    seek(CLOSED.run.tapEnd);
+    expect(note()).toContain('音の大きさの差は出ません。 いまの波の成分です。 この先は、高い倍音ほど早く減ります。');
     document.body.innerHTML = '';
     showPair({ before: OPEN, after: CLOSED, side: 'before' });
     expect(note()).toMatch(/^枠線は、後（基音 220\.0 Hz）同じ番号でも/);
@@ -174,7 +191,11 @@ describe('見ていない側の倍音を、枠線の棒で重ねる（UI-08、P2
     const [steady, fading] = [make(pipe({ decay: null })), make(pipe({ decay: 0.5, left: 'closed' }))];
     const told = (shown: Shown): string => {
       showPair(shown);
-      const found = /いまの波の成分です。 (.*) 棒や枠線の無い所/.exec(note())![1]!;
+      const found = /たたき終わりの波の成分です。 (.*) 棒や枠線の無い所/.exec(note())![1]!;
+      // たたき終わりの後は、初めの文だけが替わる
+      const first = note();
+      seek(Math.max(shown.before!.run.tapEnd, shown.after.run.tapEnd) + 1);
+      expect(note()).toBe(first.replace('たたき終わりの波の', 'いまの波の'));
       document.body.innerHTML = '';
       return found;
     };
@@ -187,11 +208,16 @@ describe('見ていない側の倍音を、枠線の棒で重ねる（UI-08、P2
     const struck = (): string[] => parts('tag').map(({ textContent }) => textContent);
     showPair({ before: STRING, after: CLOSED });
     expect(struck()).toEqual(['塗った棒: たたき終わりの値']);
+    // 図の下の説明も、同じことを書く（2D-03）
+    expect(note()).toContain('塗った棒は、たたき終わりの波の成分です。 枠線は、いまの波の成分で、高い倍音ほど早く減ります。');
+    seek(CLOSED.run.tapEnd - 1);
+    expect([struck(), note().includes('塗った棒は、たたき終わりの波の成分です。')]).toEqual([['塗った棒: たたき終わりの値'], true]);
     seek(CLOSED.run.tapEnd);
-    expect(struck()).toEqual([]);
+    expect([struck(), note().includes('たたき終わり'), note().includes('いまの波の成分です。')]).toEqual([[], false, true]);
     document.body.innerHTML = '';
     showPair({ before: STRING, after: CLOSED, side: 'before' });
     expect(struck()).toEqual(['枠線: たたき終わりの値']);
+    expect(note()).toContain('塗った棒は、いまの波の成分で、高い倍音ほど早く減ります。 枠線は、たたき終わりの波の成分です。');
     seek(tickAt(STRING.run, 0.0006));
     expect(struck()).toEqual([]);
     document.body.innerHTML = '';
@@ -206,7 +232,7 @@ describe('見ていない側の倍音を、枠線の棒で重ねる（UI-08、P2
   it('英語でも、同じことを書く（GEN-05）', () => {
     const large = (): string => [...document.querySelectorAll('.figure-note p')].filter((each) => each.getAttribute('aria-hidden') !== 'true').map(({ textContent }) => textContent).join(' ');
     showPair({ before: make(pipe({ decay: null })), after: CLOSED, text: TEXTS.en });
-    expect(large()).toBe('Outlines: before (fundamental 440.0 Hz)The same number is a different pitch when the fundamentals differ. The strongest of each is 0 dB, so loudness is not compared. These are the parts of the wave right now. In the bars, higher harmonics fade faster. The outlines are set not to fade, so they stay. No bar or outline: below −50 dB.');
+    expect(large()).toBe('Outlines: before (fundamental 440.0 Hz)The same number is a different pitch when the fundamentals differ. The strongest of each is 0 dB, so loudness is not compared. These are the parts of the wave as the tap ends. In the bars, higher harmonics fade faster. The outlines are set not to fade, so they stay. No bar or outline: below −50 dB.');
     document.body.innerHTML = '';
     showPair({ before: CLOSED, after: make(pipe({ decay: null })), text: TEXTS.en });
     expect(large()).toContain('The bars are set not to fade, so they stay. In the outlines, higher harmonics fade faster.');

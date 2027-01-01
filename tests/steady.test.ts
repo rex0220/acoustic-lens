@@ -8,6 +8,7 @@ import { heardAt } from '../src/engine/sound';
 import { strongestOf } from '../src/engine/steady';
 import { blown, type Json, peakOf, pipe, range, readingsOf, runOf, stateOf, string } from './helpers';
 import { listen } from './listen';
+import { naiveBlown, spreadOf } from './naive';
 
 const CLOSED: Json = { left: 'closed' };
 const steadyIn = (json: Json) => steadyOf(runOf(json))!;
@@ -240,9 +241,37 @@ describe('鳴らないとき（PHY-16・UI-20、P53・P58）', () => {
   });
 
   it('57 Pa は、育っているが 2 秒では足りない。40 Pa は、育たない。音は、ふつうの音よりずっと小さい', () => {
-    expect([57, 40].map((pressure) => steadyIn(blown(pressure)).trend)).toEqual(['growing', 'fading']);
+    expect([57, 40].map((pressure) => steadyIn(blown(pressure))).map(({ trend, isGaining }) => [trend, isGaining])).toEqual([['growing', true], ['fading', false]]);
     const run = runOf(blown(40));
     expect(peakOf(range(0, 5000, 20).map((tick) => heardAt(voicesIn(run)[0]!, tick)))).toBeLessThan(0.0041);
+  });
+
+  it('消えた揺れの丸めの誤差を、育っているとは言わない（2C-01）。1 刻みずつの計算では、減り続けている', () => {
+    const sizeOf = (flow: Float64Array, to: number, width: number): number => Math.sqrt(flow.slice(to - width, to).reduce((sum, value) => sum + value * value, 0) / width);
+    const json = blown(40, { decay: 0.2 });
+    const run = runOf(json);
+    const { body, blown: own } = voicesIn(run)[0]!;
+    const { tick, speed, trend, isGaining } = steadyOf(run)!;
+    const [width, back] = [2 * 8 * body.cells, Math.round(0.2 / run.tickSeconds)];
+    const { flow } = own!.breathing();
+    const naive = naiveBlown(body, spreadOf(body.blow!.delay), tick).flow;
+    expect([sizeOf(flow, tick, width) > 1000 * sizeOf(flow, tick - back, width), trend]).toEqual([true, 'growing']); // 製品の計算では、終わりに、丸めの誤差が残る
+    expect(sizeOf(naive, tick, width)).toBeLessThan(0.1 * sizeOf(naive, tick - back, width));
+    expect([speed < 1e-12, isGaining]).toEqual([true, false]);
+    for (const each of [blown(100, { length: 0.2, decay: 0.2 }), blown(980, { length: 1, decay: 0.2, radius: 20, temperature: -10, endCorrection: true }), blown(140, { length: 0.2, radius: 20, endCorrection: true })]) {
+      const { sound, speed: left, isGaining: gains } = steadyIn(each);
+      expect([sound, left < 1e-9, gains], JSON.stringify(each)).toEqual([null, true, false]);
+    }
+  });
+
+  it('育つか育たないかは、足す分と失われる分の大小のとおり。ゆっくり育つものも（2D-01）', () => {
+    for (const [pressure, wanted] of [[54.4, false], [54.45, true], [54.5, true]] as const) {
+      const { isGaining, fed, lost, trend } = steadyIn(blown(pressure));
+      expect([isGaining, fed > lost.vortex + lost.pipe, trend]).toEqual([wanted, wanted, 'steady']);
+    }
+    // 初めの揺れが消えながら、別の倍音が育つ所。0.2 秒前より小さいが、足す分のほうが多い
+    const { isGaining, trend } = steadyIn(blown(172.5, { length: 0.2, decay: 10, radius: 20 }));
+    expect([isGaining, trend]).toEqual([true, 'fading']);
   });
 
   it('1 m・80 Pa の開管は、鳴るが、2 秒の終わりでも育っている', () => {

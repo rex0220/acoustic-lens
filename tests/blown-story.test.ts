@@ -79,6 +79,29 @@ describe('吹いている間の場面（UI-19、PHY-14）', () => {
     expect(made.text(made.when(1), 'eighth', 1)).toContain('音は、まだ育つ途中で、吹き終わるまでには、育ちきりません。');
     expect(made.text(made.blowEnd)).toContain('まだ育っている途中ですが、息を止めました。');
   });
+  it('息を弱めている間は、「同じ大きさで続いています」と書かず、弱め始めたときの何 % かを書く（2D-02）', () => {
+    for (const body of [blown(100), blown(500), closed(100), SLOW, blown(100, { decay: null })]) {
+      const made = book(body);
+      const { run, blowEnd, sceneAt, text, tell } = made;
+      const { tick } = steadyOf(run)!;
+      const held = (at: number): number => energyOf(stateOf(run, at), 0).total;
+      // 弱め始める直前までは、いままでのとおり
+      expect(sceneAt('growing', tick, 'tenth')).toMatchObject({ growth: body === SLOW ? 'unfinished' : 'lasting', share: 1 });
+      for (const at of [tick + 1, Math.round((tick + blowEnd) / 2), blowEnd - 1]) {
+        const { growth, share, fade } = sceneAt('growing', at, 'tenth');
+        expect([growth, share, fade]).toEqual(['easing', Math.sqrt(held(at) / held(tick)), expect.closeTo(0.02, 4)]);
+        const written = Math.abs(share - 1) < 0.03 ? 'いまの大きさは、息を弱め始めたときと、ほぼ同じです。' : `いまの大きさは、息を弱め始めたときの ${Math.round(share * 100)}% です。`;
+        expect(tell(at, 'tenth').title).toBe('息を、弱めています');
+        expect(text(at, 'tenth')).toContain(written);
+        expect(text(at, 'tenth')).toContain('吹き終わりの前の 20 ミリ秒で、息を、だんだん弱めます。');
+        expect(text(at, 'tenth')).not.toMatch(/続いて|釣り合|育/);
+        expect(text(at, 'tenth', null, 'en')).toMatch(/^The breath is easing off\n.*In the last 20 ms, the breath eases off/s);
+      }
+      expect(tell(blowEnd, 'tenth').title).toBe('吹き終わりです');
+    }
+    const strong = book(blown(500));
+    expect(strong.sceneAt('growing', strong.blowEnd - 1, 'tenth').share).toBeLessThan(0.9); // 小さくなるものが、確かにある
+  });
   it('右の端では、正負が逆になる分と、息が足した分を分けて書く。左の端は、たたく管と同じ', () => {
     const pascals = (value: number): string => `${value < 0 ? '−' : '+'}${Math.abs(value).toPrecision(3)} Pa`;
     for (const [body, left] of [[blown(100), '開いた左の端に着き、正負が逆'], [closed(500), '閉じた左の端に着き、同じ正負']] as const) {

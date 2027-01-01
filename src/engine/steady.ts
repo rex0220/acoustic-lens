@@ -12,8 +12,10 @@ export interface Steady {
   readonly tick: number;
   /** 測る所での、口の流れの大きさ（2 乗して平均したものの平方根。m/s） */
   readonly speed: number;
-  /** その 0.2 秒前と比べて、大きくなっているか、続いているか、小さくなっているか（P58） */
+  /** その 0.2 秒前と比べて、大きくなっているか、続いているか、小さくなっているか（P58）。鳴る音が、育ちきったかどうかに使う */
   readonly trend: 'growing' | 'steady' | 'fading';
+  /** 測る所で、息が足す分のほうが、失われる分より多いか。鳴らないわけに使う（P58、7.5） */
+  readonly isGaining: boolean;
   /** 鳴っている音。鳴らないなら `null`（UI-20） */
   readonly sound: SteadySound | null;
   /** 1 秒あたりに、息が足す分（W）。口の渦で失う分も入れた全体（P57） */
@@ -47,7 +49,9 @@ export const FLOOR = -180;
 const SEARCHED = 40;
 /** 口の流れがこれより小さければ、鳴らないとみなす（m/s、P53） */
 const SILENT = 0.01;
-/** 測る窓の長さ（鳴っている音の、もとの周期の数） */
+/** 口の流れがこれより小さければ、揺れはもう消えている（m/s）。残るのは、丸めの誤差だけになる（7.5、付録 F.8） */
+const GONE = 1e-9;
+/** 測る窓の長さ。棒の間隔（鳴っている高さ ÷ 倍音の番号）の、周期の数 */
 const PERIODS = 8;
 /** 育ち方を比べる間隔（秒）と、変わったとみなす比 */
 const EARLIER = 0.2;
@@ -102,7 +106,7 @@ function measure(voice: Voice): Steady {
   const { body, ring } = voice;
   const { blow } = voice.blown!;
   const { flow } = voice.blown!.breathing();
-  // 息が弱まり始める直前を終わりとする、鳴っている音の 8 周期
+  // 息が弱まり始める直前を終わりとする、棒の間隔の 8 周期
   const end = Math.round(blow.ticks - BREATH_FADE / body.tickSeconds);
   const { pitch, overtone } = pitchAt(voice, end);
   const width = (PERIODS * overtone) / pitch / body.tickSeconds;
@@ -112,12 +116,14 @@ function measure(voice: Voice): Steady {
   const growth = speed / sizeOf(flow, start - earlier, end - earlier);
   const trend = growth > CHANGED ? 'growing' : growth < 1 / CHANGED ? 'fading' : 'steady';
   const sounds = speed >= SILENT;
+  const powers = powersOf(voice, start, end);
   return Object.freeze({
     tick: end,
     speed,
     trend,
+    isGaining: speed >= GONE && powers.fed > powers.lost.vortex + powers.lost.pipe,
     sound: sounds ? soundOf(voice, { pitch, overtone }, end, width) : null,
-    ...powersOf(voice, start, end),
+    ...powers,
     grownTick: sounds && trend !== 'growing' ? grownAt(flow, end, Math.round(width / 2), 2 * body.cells, GROWN * speed) : null,
     pressure: 2 * AIR_STIFFNESS * ring.valuesAt(end).reduce((top, value) => Math.max(top, Math.abs(value)), 0),
   });

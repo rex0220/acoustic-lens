@@ -61,6 +61,19 @@ describe('何を変えると鳴るか（UI-20）', () => {
     act1((player) => player.open(long, null, { side: 'after', tick: 320 }));
     expect(last()).toBe(' ');
   });
+  it('組み替えるか、画面が無くなったら、残りを試すのをやめる', () => {
+    const long = make(100, { length: 1.5, decay: 0.2 });
+    open(long);
+    later(151);
+    expect(vi.getTimerCount()).toBe(1); // 次の 1 つを待っている
+    act1((player) => player.open(make(100), null, { side: 'after', tick: 320 }));
+    expect(vi.getTimerCount()).toBe(0); // 鳴る管では、求めない
+    open(long);
+    later(151);
+    expect(vi.getTimerCount()).toBe(1);
+    cleanup();
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it('時刻を進めても、消えずに残る。鳴り始めに戻すと出ない', () => {
     open(make(40));
     later(300);

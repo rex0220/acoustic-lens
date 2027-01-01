@@ -4,7 +4,7 @@ import { isSilent } from '../../explain';
 import { fixed, hertz } from '../../text/format';
 import { useReading, useShown } from '../hooks/use-player';
 import { barPath, LEVELS, levelScale, placesFor, strideFor } from '../model/bars';
-import { type Basis, basisOf, isSteady, overlayOf, type Told, toldIn, toldOf } from '../model/other';
+import { type Basis, basisOf, isSteady, overlayOf, spacingOf, type Told, toldIn, toldOf } from '../model/other';
 import type { Player } from '../model/player';
 import { otherIn } from '../model/rebuild';
 import type { Source } from '../model/source';
@@ -126,13 +126,14 @@ export function BarsNote({ handle, text: { bars: t } }: Pick<FigureProps, 'handl
   const other = otherIn(pair);
   const side = t.other.sides[pair.side === 'before' ? 'after' : 'before'];
 
-  const about = ({ basis }: Told, of: Source): readonly string[] => (basis === 'silent' ? [t.mute] : basis === 'lasting' ? [t.lasting] : [t.now, isSteady(of) ? t.steady : t.fading]);
+  const about = ({ basis }: Told, of: Source): readonly string[] => (basis === 'silent' ? [t.mute] : basis === 'lasting' ? [t.lasting] : [t[basis], isSteady(of) ? t.steady : t.fading]);
   const beyond = ({ sounding }: Told, write: (n: string, frequency: string) => string): readonly string[] => (sounding !== null && sounding.overtone > HARMONICS ? [write(String(sounding.overtone), hertz(sounding.pitch, 0))] : []);
   const alone = (own: Told): readonly string[] => [...about(own, source), ...beyond(own, t.beyond), ...(own.basis === 'silent' ? [] : [t.silentNote])];
   /** 2 つの側の値の意味。同じなら 1 つに、違えば分けて書く */
   const both = (own: Told, its: Told, of: Source): readonly string[] => {
-    if (own.basis === its.basis && (own.basis !== 'now' || isSteady(source) === isSteady(of))) return about(own, source);
-    if (own.basis === 'now' && its.basis === 'now') return [t.now, isSteady(source) ? t.other.steadyBars : t.other.steadyOutlines];
+    const isWave = own.basis === 'now' || own.basis === 'struck';
+    if (own.basis === its.basis && (!isWave || isSteady(source) === isSteady(of))) return about(own, source);
+    if (own.basis === its.basis && isWave) return [t[own.basis], isSteady(source) ? t.other.steadyBars : t.other.steadyOutlines];
     const tell = ({ basis }: Told, each: Source, [mark]: readonly [string, string]): string => t.other.about[basis === 'now' ? (isSteady(each) ? 'steady' : 'fading') : basis](mark);
     return [tell(own, source, t.other.bars), tell(its, of, t.other.outlines)];
   };
@@ -144,7 +145,7 @@ export function BarsNote({ handle, text: { bars: t } }: Pick<FigureProps, 'handl
       <>
         <Key color="outline">{key}</Key>
         {[
-          ...(fundamental === itsFundamental ? [] : [t.other.pitch]),
+          ...(fundamental !== itsFundamental ? [t.other.pitch] : hertz(spacingOf(source, own)) !== hertz(spacingOf(of, its)) ? [t.other.shifted] : []),
           ...(own.basis === 'silent' ? [] : [t.other.level]),
           ...both(own, its, of),
           ...beyond(own, t.beyond),
@@ -154,10 +155,16 @@ export function BarsNote({ handle, text: { bars: t } }: Pick<FigureProps, 'handl
       </>
     );
   };
+  /** たたいている途中の側があるとき、もう一方は、弦か、吹いている間か、同じ「途中」。ほかは、同時にはまず出ないので、場所を取らない */
+  const isApart = (own: Told, its: Other): boolean => {
+    const pair = [[own, source], [its, other]] as const;
+    return pair.some(([one]) => one !== null && one !== 'over' && one.basis === 'struck') && pair.some(([one, of]) => one === 'over' || (one !== null && one.basis === 'now' && of!.definition.bodies[0].type === 'pipe'));
+  };
   // 動いている間に文が替わっても、図の高さが変わらないように、替わりうるものを全部、重ねて置く
   const choices = toldIn(source, ownNow).flatMap((own) =>
     (itsNow === null ? [null] : [...toldIn(other!, itsNow === 'over' ? null : itsNow), 'over' as const]).map((its) => ({
       key: keyOf(own, its),
+      isRare: isApart(own, its),
       content:
         its === null ? (
           <>
@@ -167,5 +174,5 @@ export function BarsNote({ handle, text: { bars: t } }: Pick<FigureProps, 'handl
         ) : its === 'over' ? [t.other.over(side), ...alone(own)].join(' ') : overlaid(own, its, other!),
     })),
   );
-  return <Stacked current={current} choices={choices} />;
+  return <Stacked current={current} choices={choices.filter(({ key, isRare }) => !isRare || key === current)} />;
 }

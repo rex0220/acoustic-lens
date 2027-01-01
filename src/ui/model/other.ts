@@ -32,17 +32,16 @@ export function basisOf({ run }: Source, { tick }: State): Basis {
 }
 /** 倍音の図の下に書く文を選ぶもの。`sounding` は、吹いた音の高さで、ほかでは `null` */
 export interface Told {
-  readonly basis: Exclude<Basis, 'struck'>;
+  readonly basis: Basis;
   readonly sounding: Sounding | null;
 }
-export function toldOf(source: Source, state: State): Told {
-  const basis = basisOf(source, state);
-  return { basis: basis === 'struck' ? 'now' : basis, sounding: soundingOf(state) };
-}
+export const toldOf = (source: Source, state: State): Told => ({ basis: basisOf(source, state), sounding: soundingOf(state) });
+/** 1 倍音の棒の周波数（Hz）。吹いている間は、管の基音とわずかに違う（2D-05） */
+export const spacingOf = ({ run }: Source, { sounding }: Told): number => (sounding === null ? run.bodies[0]!.fundamental : sounding.pitch / sounding.overtone);
 /** 時刻が進むと替わりうるもの。説明の文の場所を、先に取っておくために使う。いまと同じ種類のものは、`now` をそのまま入れる */
 export function toldIn({ run }: Source, now: Told | null): readonly Told[] {
   const sound = steadyOf(run)?.sound;
-  if (!sound) return [now ?? { basis: run.blowEnd === null ? 'now' : 'silent', sounding: null }];
+  if (!sound) return (run.blowEnd !== null ? ['silent'] as const : run.tapEnd > 0 ? ['struck', 'now'] as const : ['now'] as const).map((basis) => ({ basis, sounding: null }));
   const { overtone } = sound;
   return [{ basis: 'lasting', sounding: { pitch: sound.pitch, overtone } }, now?.basis === 'now' ? now : { basis: 'now', sounding: { pitch: overtone * run.bodies[0]!.fundamental, overtone } }];
 }

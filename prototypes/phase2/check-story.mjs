@@ -10,8 +10,8 @@ const STRONG = 'e=blow-closed-strong-1&set=blow:1200&from=blow-closed-1', OPEN =
 const SCENES = [
   // 名前、URL、動かす秒（無ければ止まったまま）
   ['弦の 1x', 'e=string-1', 0.5], ['たたく管の途中', 'e=open-pipe-1&t=0.0005'], ['たたく閉管の 1x', 'e=closed-pipe-1', 0.15],
-  ['口の空気', `${OPEN}&t=${mark(4)}`], ['往復の節目', `${STRONG}&t=${mark(0)}`], ['反射', `${OPEN}&t=${mark(2)}`], ['0.1 秒', `${OPEN}&t=1&len=tenth`], ['吹き終わり', `${OPEN}&t=2`], ['鳴り終わり', `${STRONG}&t=2.5`],
-  ['鳴らない', 'e=blow-open-1&set=blow:57&t=1'], ['1x 育つ途中', `${OPEN}`, 0.15], ['1x 跳んだ閉管', 'e=blow-closed-strong-1&from=blow-closed-1', 1], ['1x 5 倍音', STRONG, 1], ['1x 吹き終わりの後', STRONG, 2.05],
+  ['口の空気', `${OPEN}&t=${mark(4)}`], ['往復の節目', `${STRONG}&t=${mark(0)}`], ['反射', `${OPEN}&t=${mark(2)}`], ['0.1 秒', `${OPEN}&t=1&len=tenth`], ['息を弱める', `${OPEN}&t=1.99&len=tenth`], ['息を弱める 減らない', 'e=blow-open-1&set=decay:none&t=1.99&len=tenth'], ['吹き終わり', `${OPEN}&t=2`], ['鳴り終わり', `${STRONG}&t=2.5`],
+  ['鳴らない 遅い', 'e=blow-open-1&set=blow:57&t=1'], ['鳴らない 育たない', 'e=blow-open-1&set=blow:40&t=1'], ['1x 育つ途中', `${OPEN}`, 0.15], ['1x 跳んだ閉管', 'e=blow-closed-strong-1&from=blow-closed-1', 1], ['1x 5 倍音', STRONG, 1], ['1x 吹き終わりの後', STRONG, 2.05],
 ];
 const SIZES = [[1280, 800], [1440, 900], [1024, 768], [390, 844], [320, 568]];
 const lanes = [0, 1, 2];

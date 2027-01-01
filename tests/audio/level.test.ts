@@ -71,13 +71,22 @@ describe('吹く管の倍率（AUD-03、P53）', () => {
     expect(gainOf(faint(0.001), ordinary)).toBe(gainOf(ordinary));
     expect(gainOf(faint(0.001), { type: 'pipe', isBlown: false, peak: 0.004 })).toBe(0.5 / FAINTEST);
   });
-  it('鳴らない強さで吹いた管の音は、ふつうの音の大きさまで引き上げられない', () => {
-    // 57 Pa・半径 20 mm は、鳴らない中で、いちばん大きく聴こえる組み合わせ（付録 F.7）
-    for (const json of [blown(20), blown(50), blown(57, { radius: 20 })]) {
+  it('揺れが育たない管の音は、ふつうの音の大きさまで引き上げられない。25 dB 以上小さい', () => {
+    for (const json of [blown(20), blown(50), blown(54.4, { radius: 20 }), blown(172.5, { length: 0.2, radius: 20, temperature: 40, decay: null })]) {
       const loudness = loudnessOf(json);
-      expect(steadyOf(runOf(json))!.sound).toBeNull();
+      expect(steadyOf(runOf(json))).toMatchObject({ sound: null, isGaining: false });
       expect(loudness.peak).toBeGreaterThan(0); // 息の出始めの、かすかな音はある
-      expect(decibels(loudness.peak * gainOf(loudness) / 0.5)).toBeLessThan(-7);
+      expect(decibels(loudness.peak * gainOf(loudness) / 0.5)).toBeLessThan(-25);
+    }
+  });
+  it('育つのが遅くて鳴らない管では、育ってきた音を、計算のとおりに出す。境目のすぐ下でも、ふつうの音より大きくはない（P61、付録 F.8）', () => {
+    const late: readonly [Json, number][] = [[blown(57, { radius: 20 }), -7.7], [blown(71, { length: 0.3, radius: 20, decay: 2, endCorrection: true }), -5.4], [blown(173.555, { length: 0.2, radius: 20, decay: 10, temperature: -10 }), -0.1]];
+    for (const [json, wanted] of late) {
+      const loudness = loudnessOf(json);
+      expect(steadyOf(runOf(json))).toMatchObject({ sound: null, isGaining: true });
+      const level = decibels(loudness.peak * gainOf(loudness) / 0.5);
+      expect(level).toBeCloseTo(wanted, 0);
+      expect(level).toBeLessThan(0);
     }
   });
 });

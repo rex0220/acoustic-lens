@@ -36,10 +36,10 @@ export function strengthFor(key: string, now: number): number | null {
       return null;
   }
 }
-/** 指やマウスで押さえずに、つまみが動いたとき（読み上げの操作など）。動きが小さくて、いまの値に寄るときは、となりへ動かす。動いていなければ、選べない値でも、そのまま */
+/** 指やマウスで押さえずに、つまみが動いたとき（読み上げの操作など）。動きが小さくて、いちばん近い値が、いまの値か、動いた向きと逆にあるときは、となりへ動かす（2D-04）。動いていなければ、選べない値でも、そのまま */
 export function strengthMoved(now: number, position: number): number {
   const moved = position - positionOf(now);
   if (Math.abs(moved) < SLACK) return now;
   const near = strengthAt(position);
-  return near === now ? strengthBeside(now, moved > 0 ? 1 : -1) : near;
+  return (near - now) * moved > 0 ? near : strengthBeside(now, moved > 0 ? 1 : -1);
 }

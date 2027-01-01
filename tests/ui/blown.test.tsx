@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { breathOf, harmonicsOf, pressureOf, soundingOf, stateAt, steadyOf, tickAt } from '../../src/engine';
+import { breathOf, harmonicsOf, peakOf, pressureOf, soundingOf, stateAt, steadyOf, tickAt } from '../../src/engine';
 import { noteOf } from '../../src/explain';
 import { SAMPLES } from '../../src/samples';
 import { FIRST_LOOK, type Look } from '../../src/share/look';
 import { TEXTS } from '../../src/text';
-import { fixed, hertz, joulesPerSecond, letterOf, signed } from '../../src/text/format';
+import { fixed, hertz, joulesPerSecond, letterOf, signed, significant } from '../../src/text/format';
 import { type PlayerHandle, usePlayer } from '../../src/ui/hooks/use-player';
 import { breathValuesOf } from '../../src/ui/model/jet';
 import type { Side } from '../../src/ui/model/rebuild';
@@ -73,6 +73,12 @@ describe('息の図（UI-19）', () => {
     expect([parts('breath').length, parts('nozzle').length, parts('edge').length]).toEqual([0, 0, 0]);
     showPair({ after: STRONG, tick: at(STRONG, 1.5) });
     expect([parts('breath').length, parts('breath-body').length, parts('nozzle').length, parts('edge').length]).toEqual([1, 1, 1, 1]);
+    // エッジは、息の出口の真ん中から、ずれの 0.1 mm だけ、管の中（左）へ寄る。口の 4 mm が断面の高さなので、その 40 分の 1
+    const [nozzle, edge] = ['nozzle', 'edge'].map((name) => parts(name)[0]!.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number)) as [number[], number[]];
+    const middle = (nozzle[2]! + nozzle[6]!) / 2;
+    const tall = edge[1]! + 1 - nozzle[3]!;
+    expect(middle - edge[0]!).toBeCloseTo(tall / 40, 1);
+    expect(middle - edge[0]!).toBeGreaterThan(0.5);
     const seen = new Set<string>();
     for (const more of [0, 7, 15, 22, 30, 41]) {
       const now = at(STRONG, 1.5) + more;
@@ -86,9 +92,11 @@ describe('息の図（UI-19）', () => {
   it('吹き始める前は、曲がっていない点線。吹き終わりの後は、息が無い。管の波は残る', () => {
     showPair({ after: STRONG });
     expect([parts('breath-to-come').length, parts('breath').length, parts('inward').length]).toEqual([1, 0, 0]);
+    expect(parts('breath-to-come')[0]!.hasAttribute('stroke-dasharray')).toBe(true);
     expect(new Set(parts('breath-to-come')[0]!.getAttribute('d')!.slice(1).split('L').map((point) => point.split(' ')[0])).size).toBe(1); // まっすぐ
     seek(STRONG.run.blowEnd! - 1);
     expect([parts('breath-to-come').length, parts('breath').length, parts('inward').length]).toEqual([0, 1, 1]);
+    expect(parts('breath')[0]!.hasAttribute('stroke-dasharray')).toBe(false);
     seek(STRONG.run.blowEnd!);
     expect([parts('breath').length, parts('breath-body').length, parts('inward').length]).toEqual([0, 0, 0]);
     expect(Math.max(...pressureOf(stateOf(STRONG.run, STRONG.run.blowEnd!), 0)!.total)).toBeGreaterThan(10);
@@ -141,9 +149,10 @@ describe('吹いた音の、倍音の棒（UI-08、P52・P56・UI-20）', () => 
   it('たたく管との比べ: 片方だけ、または両方が「いま」でなければ、どちらの側の、いつの値かを書く', () => {
     showPair({ before: TAPPED, after: WEAK, tick: 5, look });
     expect(words('tag')).toEqual(['塗った棒: 続いているときの値、枠線: たたき終わりの値']);
+    expect(note()).toContain('塗った棒は、続いているときの値です。 枠線は、たたき終わりの波の成分です。');
     seek(at(WEAK, 0.05));
     expect(words('tag')).toEqual(['塗った棒: 続いているときの値']);
-    expect(note()).toBe('枠線は、前（基音 440.0 Hz）どちらも、いちばん強い倍音が 0 dB です。音の大きさの差は出ません。 塗った棒は、続いているときの値です。 枠線は、いまの波の成分で、高い倍音ほど早く減ります。 棒や枠線の無い所は、−50 dB より小さい倍音です。');
+    expect(note()).toBe('枠線は、前（基音 440.0 Hz）同じ番号でも、吹いている間は、高さが少し違います。 どちらも、いちばん強い倍音が 0 dB です。音の大きさの差は出ません。 塗った棒は、続いているときの値です。 枠線は、いまの波の成分で、高い倍音ほど早く減ります。 棒や枠線の無い所は、−50 dB より小さい倍音です。');
     showPair({ before: TAPPED, after: WEAK, side: 'before', tick: at(TAPPED, 0.05), look });
     expect(words('tag')).toEqual(['枠線: 続いているときの値']);
     expect(note()).toContain(`枠線は、後（高さ ${hertz(soundOf(WEAK).pitch)}、管の 1 倍音）`);
@@ -156,7 +165,18 @@ describe('吹いた音の、倍音の棒（UI-08、P52・P56・UI-20）', () => 
   it('吹いた管どうし: 同じ「続いているときの値」なら、1 つだけ書く。枠線の側の高さと倍音の番号を書く', () => {
     showPair({ before: WEAK, after: STRONG, tick: at(WEAK, 1), look });
     expect(words('tag')).toEqual(['続いているときの値']);
-    expect(note()).toBe(`枠線は、前（高さ ${hertz(soundOf(WEAK).pitch)}、管の 1 倍音）どちらも、いちばん強い倍音が 0 dB です。音の大きさの差は出ません。 続いているときの値です。 棒や枠線の無い所は、−50 dB より小さい倍音です。`);
+    expect(note()).toBe(`枠線は、前（高さ ${hertz(soundOf(WEAK).pitch)}、管の 1 倍音）同じ番号でも、吹いている間は、高さが少し違います。 どちらも、いちばん強い倍音が 0 dB です。音の大きさの差は出ません。 続いているときの値です。 棒や枠線の無い所は、−50 dB より小さい倍音です。`);
+    // 2 倍音の棒の周波数は、873.6 と 870.4 Hz。管の基音は同じなので、吹き終わると、同じ高さになる（2D-05）
+    const [own, its] = [STRONG, WEAK].map((source) => harmonicsOf(stateOf(source.run, at(source, 1))).bodies[0]!.frequencies[0]!) as [number, number];
+    expect([hertz(own), hertz(its)]).toEqual(['436.8 Hz', '435.2 Hz']);
+    seek(STRONG.run.blowEnd! + 100);
+    expect(note()).not.toContain('同じ番号でも');
+    showPair({ before: WEAK, after: make(100, { decay: 0.6 }), tick: at(WEAK, 1), look, text: TEXTS.en });
+    expect(hertz(soundOf(make(100, { decay: 0.6 })).pitch)).not.toBe(hertz(soundOf(WEAK).pitch));
+    expect(document.querySelector('.figure-note')!.textContent).toContain('While a pipe is blown, the same number is at a slightly different pitch.');
+    // 基音が違えば、そのことだけを書く
+    showPair({ before: WEAK, after: sourceOf(SAMPLES['blow-closed-1']), tick: at(WEAK, 1), look });
+    expect([note().includes('基音が違えば、高さは違います。'), note().includes('少し違います')]).toEqual([true, false]);
   });
   it('文字を大きくした狭い窓では、「dB」に重ならないように、短い字にする（付録 C.25）', () => {
     showPair({ before: WEAK, after: STRONG, tick: at(WEAK, 1), look });
@@ -246,6 +266,14 @@ describe('吹いた音の、計測と値（UI-09・UI-11・UI-14、P48・P52）'
     }
     showPair({ after: WEAK, tick: at(WEAK, 1) });
     expect(shares()[0]).toMatch(/97\.\d\d%$/);
+  });
+  it('値の欄: 頭が 0.01 Pa に届かない吹いた音の倍率は、0.01 Pa とみなしたもの（AUD-03、P53）。届けば、実際の頭で決める', () => {
+    const gain = (): string => within(region('詳しい値')).getByText('音の倍率（1 Pa あたり）', { selector: 'dt' }).nextElementSibling!.textContent;
+    expect([peakOf(SILENT.run) < 0.005, peakOf(WEAK.run) > 0.02]).toEqual([true, true]);
+    showPair({ after: SILENT, tick: 320 });
+    expect(gain()).toBe(significant(0.5 / 0.01));
+    showPair({ after: WEAK, tick: 320 });
+    expect(gain()).toBe(significant(0.5 / peakOf(WEAK.run)));
   });
   it('値の欄: 息が足す分と、失う分、速さ、届く時間、周期との比。吹き終わると「—」。たたく管には無い', () => {
     const NAMES = ['息が足す分（1 秒に）', '口の渦で失う分（1 秒に）', '管の中で失う分（1 秒に）', '息の速さ', '息が届く時間', '届く時間 ÷ 音の周期'];

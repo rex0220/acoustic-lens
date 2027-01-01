@@ -66,6 +66,8 @@ const probe = `(async () => {
     '吹く 後': async () => { await choose('overblow-open'); await seek(2.1); await press(STEP); },
     '吹く 前の音': async () => { await choose('blow'); one('.changes [role=group] button').click(); await drawn(); await press(STEP); },
     '鳴らない': async () => { await choose('blow'); await tab(1); await write(one('[data-field=blow] input'), '40'); await seek(1); await new Promise((ok) => setTimeout(ok, 700)); },
+    '鳴らない 遅い': async () => { await choose('blow'); await tab(1); await write(one('[data-field=blow] input'), '57'); await seek(1); await new Promise((ok) => setTimeout(ok, 700)); },
+    '息を弱める': async () => { await choose('overblow-open'); group('1 区間', 'Section').children[2].click(); await drawn(); await seek(1.99); },
     '吹く 閉 1x': async () => { await choose('overblow-closed'); await press(BEGIN); },
     '吹く管を組み替え': async () => { await choose('overblow-closed'); await tab(1); const [length, temperature, radius] = fields(); await write(length, '1.2345'); await write(temperature, '-7.25'); await write(radius, '12.75'); await write(one('[data-field=blow] input'), '1123.5'); group('開口端補正', 'End correction').children[1].click(); await drawn(); [...document.querySelectorAll('[data-field=decay] button')].at(-1).click(); await drawn(); await seek(1); await press(STEP); },
     '弾く位置の終わり': async () => { await choose('pluck'); group('移る', 'Go to').children[2].click(); await drawn(); },
@@ -99,7 +101,7 @@ const probe = `(async () => {
         const isShown = (e) => e && box(e).width > 0;
         // 見ていない側の枠線（6.5）。弦 2 本の側があるとき、「前」が無いとき、同じ定義のとき、「前」が鳴り終わった後（吹く 続く）、「前」が鳴らないとき（吹く管を組み替え）は出ない
         const base = scene.replace(' 足りない', ''), outlines = [...document.querySelectorAll('[data-part=outline]')].filter(isShown);
-        const wants = ['始め 開管と閉管', '始め 弾く位置', '弾く位置 前の音', '閉管', '閉管 1x', '管を組み替え', 'たたいている途中', '弾く位置の終わり', '弦と閉管', '閉管と弦', '減り方が違う', '始め 吹き続ける', '始め 強く吹く 開', '始め 強く吹く 閉', '吹く 開 返る', '吹く 開 口', '吹く 閉 口', '吹く 育つ途中', '吹き終わり', '吹く 後', '吹く 前の音', '鳴らない', '吹く 閉 1x'].includes(base) && (fig === 2 || innerWidth >= 48 * rem);
+        const wants = ['始め 開管と閉管', '始め 弾く位置', '弾く位置 前の音', '閉管', '閉管 1x', '管を組み替え', 'たたいている途中', '弾く位置の終わり', '弦と閉管', '閉管と弦', '減り方が違う', '始め 吹き続ける', '始め 強く吹く 開', '始め 強く吹く 閉', '吹く 開 返る', '吹く 開 口', '吹く 閉 口', '吹く 育つ途中', '吹き終わり', '吹く 後', '吹く 前の音', '鳴らない', '鳴らない 遅い', '息を弱める', '吹く 閉 1x'].includes(base) && (fig === 2 || innerWidth >= 48 * rem);
         if (wants !== outlines.length > 0) add('枠線が、出るはずと違う', at + ' ' + outlines.length);
         for (const e of outlines) { const b = e.getBBox(), r = box(e.ownerSVGElement); if (b.x < 0 || b.x + b.width > r.width || b.y < 0) add('枠線が、枠の外', at); }
         // 重なりの字（6.7）。「弦と管」を大きく見て、止まっているときだけ。「前の音」の場面は、止めた時刻が決まらないので見ない。

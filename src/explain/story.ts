@@ -85,8 +85,8 @@ export type Scene =
   | { readonly kind: 'silent'; readonly why: 'losing' | 'late'; readonly duration: number }
   /** 吹き終わり。高さは、`pitch` から、管の倍音 `natural` に戻る。`decay` は、減り方（秒） */
   | { readonly kind: 'released'; readonly isUnfinished: boolean; readonly decay: number | null; readonly number: number; readonly pitch: number; readonly natural: number }
-  /** 吹いている間の、0.1 秒の目盛り。`share` は、続いているときの大きさとの比。足す分と失う分は、続いているときの、1 秒あたり（W）。`pipe` は、減らない設定では `null` */
-  | { readonly kind: 'growing'; readonly time: number; readonly trips: number; readonly growth: Growth; readonly share: number; readonly fed: number; readonly vortex: number; readonly pipe: number | null }
+  /** 吹いている間の、0.1 秒の目盛り。`easing` は、`fade` 秒かけて息を弱めている間。`share` は、続いているとき（弱め始めたとき）の大きさとの比。足す分と失う分は、続いているときの、1 秒あたり（W）。`pipe` は、減らない設定では `null` */
+  | { readonly kind: 'growing'; readonly time: number; readonly trips: number; readonly growth: Growth | 'easing'; readonly fade: number; readonly share: number; readonly fed: number; readonly vortex: number; readonly pipe: number | null }
   /** 吹いている間の、往復の節目 */
   | { readonly kind: 'lap'; readonly trips: number; readonly time: number; readonly reach: Reach; readonly bounce: Bounce | null }
   /** 吹いている間の、ほかの所。口の空気の速さ（m/s、管の中へが正）と、遅れて着いた息が中へ向いている割合 */

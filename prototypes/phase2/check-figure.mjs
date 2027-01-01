@@ -8,6 +8,8 @@ const CASES = {
   '吹く 開・補正': 'v=1&e=blow-open-strong-1&set=correction:1,blow:1200&from=blow-open-1&t=1.5&only=4',
   '吹く 閉': 'v=1&e=blow-closed-strong-1&set=length:1.2,decay:none,blow:1200&from=blow-closed-1&t=1.5&only=3',
   '倍音': 'v=1&e=blow-open-1&from=open-pipe-1&t=0.0004&fig=bars',
+  '倍音 強さ違い': 'v=1&e=blow-open-strong-1&from=blow-open-1&t=1.5&fig=bars',
+  '倍音 たたく途中': 'v=1&e=closed-pipe-1&from=open-pipe-1&t=0.0004&fig=bars',
   '波形': 'v=1&e=blow-open-strong-1&from=blow-open-1&t=1.5&fig=wave',
 };
 const probe = `(() => { const svg = document.querySelector('.figure svg'), own = svg.getBoundingClientRect(); const words = [...svg.querySelectorAll('text')].filter((e) => e.dataset.part !== 'silent').map((e) => [e.textContent, e.getBoundingClientRect()]);

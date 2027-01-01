@@ -225,7 +225,7 @@ function blownStory(kind: Kind, { pitch, note, number, natural, course, reach, h
 
 /** 2 つめの段落は、何を変えると鳴るか。計算ができてから、画面の側が足す（`tellRemedy`） */
 function silentStory({ why, duration }: SceneOf<'silent'>, { story: { blown: { silent: t }, gap }, time }: Text): ToldStory {
-  return { title: t.titles[why], paragraphs: [[why === 'late' ? t.late(`${f.times(duration)} ${time.second}`) : t.losing, t.none].join(gap)] };
+  return { title: t.titles[why], paragraphs: [(why === 'late' ? [t.late(`${f.times(duration)} ${time.second}`), t.faint] : [t.losing, t.none]).join(gap)] };
 }
 /** 何を変えると鳴るか（UI-20、2B-08） */
 export function tellRemedy(remedy: Remedy, { story: { blown: { remedies: t } }, time }: Text): string {
@@ -243,11 +243,12 @@ function releasedStory({ isUnfinished, decay, number, pitch, natural }: SceneOf<
 
 /** 続いているときの大きさと、ほぼ同じと書く幅 */
 const SAME = 0.03;
-function growingStory({ time, trips, growth, share, fed, vortex, pipe }: SceneOf<'growing'>, { story: { blown: { growing: t }, tiny, gap }, time: units }: Text): ToldStory {
+function growingStory({ time, trips, growth, fade, share, fed, vortex, pipe }: SceneOf<'growing'>, { story: { blown: { growing: t }, tiny, gap }, time: units }: Text): ToldStory {
   const size = share < 0.1 ? f.share(share, tiny) : `${count(share * 100)}%`;
-  const now = growth === 'unfinished' ? t.last(size) : Math.abs(share - 1) < SAME ? t.same : t.share(size);
+  const isSame = Math.abs(share - 1) < SAME;
+  const now = growth === 'easing' ? (isSame ? t.easedSame : t.eased(size)) : growth === 'unfinished' ? t.last(size) : isSame ? t.same : t.share(size);
   const balance = pipe === null ? t.alone(f.joulesPerSecond(fed)) : t.balance(f.joulesPerSecond(fed), f.joulesPerSecond(vortex), f.joulesPerSecond(pipe));
-  return { title: t.titles[growth], paragraphs: [[t.passed(f.moment(time, units), trips1(trips)), now].join(gap), growth === 'lasting' ? balance : t.why] };
+  return { title: t.titles[growth], paragraphs: [[t.passed(f.moment(time, units), trips1(trips)), now].join(gap), growth === 'easing' ? t.easing(`${f.fixed(fade * 1000, 0)} ${units.millisecond}`) : growth === 'lasting' ? balance : t.why] };
 }
 
 function lapStory(kind: Kind, { trips, time, reach, bounce }: SceneOf<'lap'>, text: Text): ToldStory {

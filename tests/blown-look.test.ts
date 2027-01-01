@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { breathOf, LIMITS, type Run, soundingOf, steadyOf, tickAt } from '../src/engine';
 import { SAMPLES } from '../src/samples';
 import { TEXTS } from '../src/text';
-import { joulesPerSecond } from '../src/text/format';
+import { airSpeed, joulesPerSecond } from '../src/text/format';
 import { sliderText } from '../src/text/settings';
 import { type Blow, breathValuesOf, jetBand, jetLine, jetScale } from '../src/ui/model/jet';
 import { basisOf, toldIn, toldOf } from '../src/ui/model/other';
@@ -50,6 +50,11 @@ describe('吹く強さのつまみ（UI-12、P55、2B-10）', () => {
   it('押さえずに少しだけ動いたとき（読み上げの操作など）も、となりへ進む', () => {
     const at = positionOf(500);
     expect([strengthMoved(500, at + 0.001), strengthMoved(500, at - 0.001), strengthMoved(500, positionOf(800))]).toEqual([510, 490, 800]);
+    // いまの値が選べる値でなくても、動いた向きへ進む。いちばん近い値が、逆の向きにあっても（2D-04）
+    for (const [now, less, more] of [[57.1, 57, 58], [57.9, 57, 58], [104.5, 100, 110], [1199.9, 1190, 1200], [20.1, 20, 21]] as const) for (const slip of [0.001, 0.002]) {
+      expect([strengthMoved(now, positionOf(now) - slip), strengthMoved(now, positionOf(now) + slip)], String(now)).toEqual([less, more]);
+    }
+    expect([strengthMoved(1200, positionOf(1200) + 0.001), strengthMoved(20, positionOf(20) - 0.001)]).toEqual([1200, 20]);
     // 動いていなければ、選べない値でも、そのまま。字を縮めた分の差も、動いたとはみなさない
     for (const each of [...STRENGTHS, 57.1, 104.5]) expect([-1e-4, 0, 1e-4].map((slip) => strengthMoved(each, Math.log(each) + slip))).toEqual([each, each, each]);
   });
@@ -173,11 +178,15 @@ describe('息の値と、値がいつのものか（PHY-14・UI-11・P52・UI-20
   it('1 秒に何 J かを、読める桁で書く。小さい値や、わずかな負の値を、0 とは書かない', () => {
     expect([0.0109, 7.81e-4, 9.99e-4, 1e-3, 2.5e-7, 1.9e-7, 4e-10, -1e-45, 0].map(joulesPerSecond)).toEqual(['10.9 mJ', '781 µJ', '999 µJ', '1.00 mJ', '0.250 µJ', '0.190 µJ', '< 0.001 µJ', '< 0.001 µJ', '0.000 µJ']);
   });
+  it('口を通る空気の速さを、3 桁が読める単位で書く。向きは、字で書くので、大きさだけ', () => {
+    expect([1.5, 0.257, -0.257, 0.0999, 7.9e-3, 1e-4, 9.5e-5, 2.5e-6].map(airSpeed)).toEqual(['1.50 m/s', '0.257 m/s', '0.257 m/s', '99.9 mm/s', '7.90 mm/s', '0.100 mm/s', '95.0 µm/s', '2.50 µm/s']);
+  });
   it('吹いている間は「続いているとき」、後は「いま」、鳴らなければ、ずっと「鳴らない」。たたく管は、たたき終わりまで', () => {
     const at = (source: ReturnType<typeof make>, ticks: readonly number[]) => ticks.map((tick) => basisOf(source, stateOf(source.run, tick)));
     const { blowEnd, end } = STRONG.run;
     expect(at(STRONG, [0, blowEnd! - 1, blowEnd!, end])).toEqual(['lasting', 'lasting', 'now', 'now']);
     expect(at(SILENT, [0, SILENT.run.blowEnd!, SILENT.run.end])).toEqual(['silent', 'silent', 'silent']);
+    expect([0, TAPPED.run.tapEnd - 1, TAPPED.run.tapEnd].map((tick) => toldOf(TAPPED, stateOf(TAPPED.run, tick)).basis)).toEqual(['struck', 'struck', 'now']);
     expect(at(TAPPED, [0, TAPPED.run.tapEnd - 1, TAPPED.run.tapEnd])).toEqual(['struck', 'struck', 'now']);
     expect(at(STRING, [0, 100])).toEqual(['now', 'now']);
   });

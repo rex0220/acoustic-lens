@@ -186,7 +186,7 @@ export const helpEn: HelpTexts = {
       rows: [
         ['Why the tone lasts', 'The wave in the pipe moves the air at its mouth, and this bends the breath crossing there a little. The bent breath reaches the edge of the mouth a little later, and goes into and out of the pipe by turns. This pushes the returning wave, and makes up for what it loses on each round trip.'],
         ['Why it stops growing', 'As the tone gets louder, the loss in eddies at the mouth grows faster than what the breath adds. Where the gain and the loss balance, the tone goes on at the same loudness.'],
-        ['Why it jumps when blown harder', 'The harder you blow, the sooner the breath arrives. It pushes the wave hardest when it takes about 0.3 of a period. When it arrives sooner, a higher harmonic, which has a shorter period, grows more strongly, and the tone jumps to it. A closed pipe resonates only at odd multiples, so it jumps to harmonic 3.'],
+        ['Why it jumps when blown harder', 'The harder you blow, the sooner the breath arrives. It pushes the wave hardest when it takes about 0.3 of a period. When it arrives sooner, a higher harmonic, which has a shorter period, grows more strongly, and the tone jumps to it. A closed pipe resonates only at odd multiples, so it jumps only to odd harmonics: 3, then 5.'],
         ['How it differs from a real flute', 'It is a simple set of equations for how a flute works. The size of the mouth and the like are placeholder values that are not matched to a particular flute. Even at the same pressure, a real flute may have a different pitch and loudness.'],
         ['Even harmonics of a closed pipe', 'In this calculation, a closed pipe blown gently has even harmonics of about 0. Real panpipes do have even harmonics, and on high notes they come close to the odd ones (Fletcher, 2005).'],
       ],
@@ -210,7 +210,7 @@ export const helpEn: HelpTexts = {
       rows: [
         ['Sound scale', 'It is chosen so that, with [Volume] at 0 dB, the highest peak of the calculated sound is half of the most the device can put out. You can see it under [Values].'],
         ['Before and after', 'Between strings, or between pipes, the scale set by the louder one is used for both, so you can compare how loud they are. For a string and a pipe it is set separately, so their loudness cannot be compared.'],
-        ['A pipe that does not sound', 'If a blown sound peaks below 0.01 Pa, the scale is set as if it peaked at 0.01 Pa. This keeps the faint sound of the breath from being as loud as a normal tone.'],
+        ['A pipe that does not sound', 'If a blown sound peaks below 0.01 Pa, the scale is set as if it peaked at 0.01 Pa. This keeps the faint sound of the breath from being as loud as a normal tone. Even so, when you blow almost hard enough for it to sound, you may hear a tone growing just before the breath ends.'],
       ],
     },
     {
