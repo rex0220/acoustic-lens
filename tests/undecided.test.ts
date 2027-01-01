@@ -117,7 +117,7 @@ describe('スライダーを動かしている間（UI-12、5.11）', () => {
     player.begin();
     player.adjust('length', 0.6, false);
     player.adjust('at', 40, false);
-    expect([settingsOf(player.pair.before!.definition).length, settings(player), player.isGoing, calls]).toEqual([0.6, { length: 0.6, tension: 80.65, at: 40, decay: 4 }, true, ['play 0', 'stop']]);
+    expect([settingsOf(player.pair.before!.definition).length, settings(player), player.isGoing, calls]).toEqual([0.6, { length: 0.6, tension: 80.65, at: 40, decay: 4, diameter: 0.4, stiff: false }, true, ['play 0', 'stop']]);
     player.settle('at');
     expect(calls).toEqual(['play 0', 'stop', 'play 0']);
   });
@@ -130,7 +130,7 @@ describe('スライダーを動かしている間（UI-12、5.11）', () => {
       player.adjust(second, VALUES[second], true);
       expect(after(() => player.settle(first))).toEqual([]);
       pass(5000);
-      expect([calls, player.motion, player.isGoing, settings(player)]).toEqual([[], 'still', true, { length: 0.6, tension: 80.65, at: 40, decay: 4 }]);
+      expect([calls, player.motion, player.isGoing, settings(player)]).toEqual([[], 'still', true, { length: 0.6, tension: 80.65, at: 40, decay: 4, diameter: 0.4, stiff: false }]);
       expect(player.pair.last).toBe(second);
       expect(after(() => player.settle(second))).toEqual(['play 0']);
       expect(after(() => player.settle(second))).toEqual([]);
@@ -252,7 +252,7 @@ describe('種類の変更・数の欄・戻すボタン（UI-12・UI-13）', () 
     player.set('length', 0.5);
     player.set('decay', 2);
     player.restore('length');
-    expect([settings(player), settingsOf(player.pair.before!.definition).length, player.pair.last]).toEqual([{ length: 0.65, tension: 80.65, at: 23, decay: 2 }, 0.5, null]);
+    expect([settings(player), settingsOf(player.pair.before!.definition).length, player.pair.last]).toEqual([{ length: 0.65, tension: 80.65, at: 23, decay: 2, diameter: 0.4, stiff: false }, 0.5, null]);
   });
 });
 

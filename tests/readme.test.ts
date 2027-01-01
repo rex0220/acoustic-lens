@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { END_CORRECTION } from '../src/engine/constants';
 import * as engine from '../src/engine';
 import { breathOf, harmonicsOf, nextMark, stateAt, steadyOf, tickAt } from '../src/engine';
-import type { PipeDefinition, StringDefinition } from '../src/engine/definition/types';
+import type { PipeDefinition, StringDefinition, WireDefinition } from '../src/engine/definition/types';
 import { explain, gapOf, isSilent } from '../src/explain';
 import * as samples from '../src/samples';
 import { EXPERIMENTS, type SampleId, SAMPLES } from '../src/samples';
@@ -141,7 +141,7 @@ describe('README に書いた数（HLP-04）', () => {
     const [open] = SAMPLES['open-pipe-1'].bodies as [PipeDefinition];
     const [near] = SAMPLES['pluck-end-1'].bodies as [StringDefinition];
     const [middle] = SAMPLES['pluck-middle-1'].bodies as [StringDefinition];
-    expect([FIGURES.length, EXPERIMENTS.length, middle.pluck.at, open.length]).toEqual([3, 7, 50, (SAMPLES['closed-pipe-1'].bodies as [PipeDefinition])[0].length]);
+    expect([FIGURES.length, EXPERIMENTS.length, middle.pluck.at, open.length]).toEqual([3, 9, 50, (SAMPLES['closed-pipe-1'].bodies as [PipeDefinition])[0].length]);
     // 写真 1: 1/8 を 2 つ進めた所。左の端で返ったばかり
     const { run, definition } = sample('string-1');
     const tick = nextMark(run, nextMark(run, 0, 'eighth'), 'eighth');
@@ -169,6 +169,13 @@ describe('README に書いた数（HLP-04）', () => {
     // 弱く吹いた閉管の偶数倍音は、ほぼ 0。奇数倍音は残る（TST-02）
     const gentle = steadyOf(sample('blow-closed-1').run)!.sound!.levels;
     expect([EVEN.filter((n) => !isSilent(gentle[n - 1]!)), [1, 3, 5].filter((n) => isSilent(gentle[n - 1]!))]).toEqual([[], []]);
+    // 硬い弦の 2 つ。8 倍音の、整数倍からのずれ
+    const wireOf = (id: SampleId): WireDefinition => SAMPLES[id].bodies[0] as WireDefinition;
+    const [stiff, long, short] = (['stiff-string-1', 'stiff-long-1', 'stiff-short-1'] as const).map((id) => {
+      const { frequencies } = harmonicsOf(stateOf(sample(id).run, 0)).bodies[0]!;
+      return { length: wireOf(id).length, diameter: wireOf(id).diameter, pitch: hertz(frequencies[0]!, 0), cents: Math.round(1200 * Math.log2(frequencies[7]! / 8 / frequencies[0]!)) };
+    });
+    expect([long!.diameter, long!.pitch, wireOf('thick-string-1').diameter]).toEqual([short!.diameter, short!.pitch, stiff!.diameter]);
     const [c, e] = BOTH.map((language) => TEXTS[language].controls);
 
     const words: Readonly<Record<Language, readonly string[]>> = {
@@ -176,12 +183,14 @@ describe('README に書いた数（HLP-04）', () => {
         `弾いてから ${moment} ミリ秒後の画面`, `選んだ長さ（${Object.values(c!.units).join('、')}）`, '1/8 は、波が端から端まで進む時間の 8 分の 1', `\`${c!.speeds[200]}\` と \`${c!.speeds[1000]}\``, `${FIGURES.length} つの図`, `1x で動いている間のほかは、${FIGURES.length} つとも同じ時刻`, '倍音 1 つだけ', `${EXPERIMENTS.length} つの実験`,
         `${string.length} m・${hertz(first(sample('string-1')))} の弦の、左の端から ${string.pluck.at}% の所`, '2 つの波に分かれ、1 往復で', '1〜12 倍音が、どれも', '1 オクターブ低く', `差は ${shrunk} セントに`, `端の近く（${near.pluck.at}%）`, `${hertz(first(beats))} と ${hertz(first(beats, 1))} の 2 本の弦が、1 秒に ${f.fixed(gap.hertz, 0)} 回`,
         '吹く強さを 100 Pa から 500 Pa に', 'ほぼ 1 オクターブ上の 2 倍音に', '1・3・5 倍音は無くなり、2・4・6 倍音が残る', '2 倍音には跳べず、ほぼ 1 オクターブと 5 度上の 3 倍音に',
+        `太さ ${stiff!.diameter} mm の鋼の弦`, '1 往復しても、ちょうどは戻らない', `8 倍音で ${stiff!.cents} セント`, `どちらも約 ${long!.pitch} の 2 本`, `8 倍音で、${long!.length} m の弦は ${long!.cents} セント、${short!.length} m の弦は ${short!.cents} セント`,
         `開管の ${hertz(first(sample('open-pipe-1')))} と閉管の ${hertz(first(sample('closed-pipe-1')))}`, 'ほぼ 0', '同じ 1 つの計算', '吹き始めから 1 秒後の画面', `100 Pa の ${softPitch} と 500 Pa の ${hardPitch} を`, '偶数倍音は、この計算では、ほぼ 0', 'Terrien ほか（2014）', 'Auvray ほか（2015）', 'Fletcher、2005', '1x の速さ', '直近の 1 周期', '1948', '0.6133', '2026 年', `${END_CORRECTION} に直した`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 以上（23 と 25 を除く）',
       ],
       en: [
-        `The standard string ${moment} ms after`, 'the two waves that make it', `(${Object.values(e!.units).slice(0, -1).join(', ').replace('Round', 'round')} or ${Object.values(e!.units).at(-1)})`, '1/8 is an eighth of the time', `\`${e!.speeds[200]}\` and \`${e!.speeds[1000]}\``, 'Compare three figures', `Except while it moves at 1x, all ${FIGURES.length} show the same moment`, 'Seven experiments',
+        `The standard string ${moment} ms after`, 'the two waves that make it', `(${Object.values(e!.units).slice(0, -1).join(', ').replace('Round', 'round')} or ${Object.values(e!.units).at(-1)})`, '1/8 is an eighth of the time', `\`${e!.speeds[200]}\` and \`${e!.speeds[1000]}\``, 'Compare three figures', `Except while it moves at 1x, all ${FIGURES.length} show the same moment`, 'Nine experiments',
         `A ${string.length} m string at ${hertz(first(sample('string-1')))} is plucked ${string.pluck.at}% of the way from the left end`, 'splits into 2 waves', 'after one round trip', 'Harmonics 1–12 all', 'by one octave', 'on in both pipes', `shrinks to ${shrunk} cents`, `near the end (${near.pluck.at}%)`, `Two strings at ${hertz(first(beats))} and ${hertz(first(beats, 1))} get louder and quieter ${f.fixed(gap.hertz, 0)} times a second`,
         'from 100 Pa to 500 Pa', 'about one octave up, to harmonic 2', 'Harmonics 1, 3 and 5 vanish, and 2, 4 and 6 stay', 'cannot jump to harmonic 2', 'about an octave and a fifth up, to harmonic 3',
+        `a steel string ${stiff!.diameter} mm thick`, 'does not come back exactly after one round trip', `harmonic 8 by ${stiff!.cents} cents`, 'Two strings are equally thick', `both sound at about ${long!.pitch}`, `harmonic 8 is ${long!.cents} cents high at ${long!.length} m, and ${short!.cents} cents high at ${short!.length} m`,
         `the open pipe at ${hertz(first(sample('open-pipe-1')))} with the closed pipe at ${hertz(first(sample('closed-pipe-1')))}`, 'where the odd ones remain and the even ones have no bar and are marked about 0', 'one and the same calculation', '1 s after the start', `comparing ${softPitch} at 100 Pa with ${hardPitch} at 500 Pa`, 'even harmonics of about 0', 'Terrien and others (2014)', 'Auvray and others (2015)', 'One simple part', 'Fletcher, 2005', 'moves at 1x', '1948', '0.6133', 'preprint of 2026', `corrected to ${END_CORRECTION}`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 or later, except 23 and 25',
       ],
     };

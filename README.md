@@ -22,7 +22,7 @@ Acoustic Lens is a teaching tool for the sound of strings and pipes that runs in
 
 The interface is in English and Japanese.
 
-## Seven experiments
+## Nine experiments
 
 When you choose an experiment, the explanation tells you what to press and what to look and listen for, and the figures are set to suit it. `Restart experiment` always takes you back to its original values and view.
 
@@ -35,6 +35,8 @@ When you choose an experiment, the explanation tells you what to press and what 
 | Keep blowing | A tapped open pipe soon goes quiet, but the same pipe, when blown, sounds as long as the blowing lasts. The breath makes up for what the wave loses on each round trip |
 | Blow harder (open) | The pipe is the same, but raising the blowing pressure from 100 Pa to 500 Pa makes the tone jump about one octave up, to harmonic 2. Harmonics 1, 3 and 5 vanish, and 2, 4 and 6 stay |
 | Blow harder (closed) | With its left end closed, the pipe cannot jump to harmonic 2, even when blown harder. It jumps about an octave and a fifth up, to harmonic 3 |
+| Stiff string | When a steel string 1 mm thick resists bending, finer waves travel faster, and the shape does not come back exactly after one round trip. Higher harmonics sit further above whole multiples (harmonic 8 by 147 cents) |
+| Long & short strings | Two strings are equally thick, and both sound at about 60 Hz. In the short, slack string, the harmonics sit much further above whole multiples (harmonic 8 is 21 cents high at 1.3 m, and 289 cents high at 0.65 m) |
 
 ![The experiment with open and closed pipes: on the left, bars for the harmonics: the filled bars are the closed pipe, where the odd ones remain and the even ones have no bar and are marked about 0, and the white outlines are the open pipe, which has the even ones too; on the right, an explanation, the cross-section of the pipe, the waveform, and a table comparing the open pipe at 440.0 Hz with the closed pipe at 220.0 Hz](docs/images/harmonics-en.png)
 

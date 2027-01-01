@@ -23,13 +23,13 @@ describe('何も書いていない URL（UI-17）', () => {
     choose('string');
     expect(whole()).toBe(first);
   });
-  it.each(IDS)('%s を選ぶと、大きい図・波形の長さ・倍音・欄・1 区間が、表のとおり（要件 8.2・8.3）', (id) => {
+  it.each(IDS)('%s を選ぶと、大きい図・波形の長さ・倍音・欄・1 区間が、表のとおり（要件 8.2〜8.4）', (id) => {
     show();
     for (const name of ['5', '倍音', '組み替え', '1 往復']) press(name); // 前の見え方は、残らない
     choose(id);
     const on = (name: string): string => group(name).getByRole('button', { pressed: true }).textContent;
     const seen = ['大きく見る図', '詳しい値', '1 区間'].map(on);
-    expect(seen).toEqual({ string: ['弦と管', '値', '1/8'], 'open-closed': ['弦と管', '前と後', '1/8'], pluck: ['倍音', '前と後', '1/8'], beats: ['波形', '値', '0.1 秒'], blow: ['波形', '前と後', '0.1 秒'], 'overblow-open': ['倍音', '前と後', '1/8'], 'overblow-closed': ['倍音', '前と後', '1/8'] }[id]);
+    expect(seen).toEqual({ string: ['弦と管', '値', '1/8'], 'open-closed': ['弦と管', '前と後', '1/8'], pluck: ['倍音', '前と後', '1/8'], beats: ['波形', '値', '0.1 秒'], blow: ['波形', '前と後', '0.1 秒'], 'overblow-open': ['倍音', '前と後', '1/8'], 'overblow-closed': ['倍音', '前と後', '1/8'], stiff: ['弦と管', '前と後', '1/8'], 'stiff-length': ['倍音', '前と後', '1/8'] }[id]);
     press('波形');
     expect(on('波形の長さ')).toBe(id === 'beats' || id === 'blow' ? '1 秒' : '3 周期');
     press('弦と管');
@@ -99,7 +99,7 @@ describe('見どころが出るとき（UI-16、6.3）', () => {
     press('◀ Step Back');
     expect(guide()).toBe(first);
     press('1/200x');
-    expect(begin()).toBe({ string: '▶ 弾く', 'open-closed': '▶ たたく', pluck: '▶ 弾く', beats: '▶ 弾く', blow: '▶ 吹く', 'overblow-open': '▶ 吹く', 'overblow-closed': '▶ 吹く' }[id]);
+    expect(begin()).toBe({ string: '▶ 弾く', 'open-closed': '▶ たたく', pluck: '▶ 弾く', beats: '▶ 弾く', blow: '▶ 吹く', 'overblow-open': '▶ 吹く', 'overblow-closed': '▶ 吹く', stiff: '▶ 弾く', 'stiff-length': '▶ 弾く' }[id]);
     press(begin());
     expect(guide()).toBeNull();
     pass(3);

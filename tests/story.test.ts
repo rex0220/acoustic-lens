@@ -4,7 +4,7 @@ import { arrivalsOf, energyOf, harmonicsOf, type InstrumentDefinition, nextMark,
 import { explain, type Scene } from '../src/explain';
 import { type Language, tellStory, TEXTS } from '../src/text';
 import { createPlayer, type Player, type Speed } from '../src/ui/model/player';
-import { blown, instrument, type Json, peakOf, pipe, range, runOf, stateOf, string } from './helpers';
+import { blown, instrument, type Json, peakOf, pipe, range, runOf, stateOf, string, wire } from './helpers';
 
 const pluck = (at: number): Json => ({ pluck: { at, height: 3 } });
 const beats = (tension = 81.753, at = 50): readonly Json[] => [string({ length: 0.325, ...pluck(at) }), string({ length: 0.325, tension, ...pluck(at) })];
@@ -25,6 +25,7 @@ describe('すべての場面の文（UI-10）', () => {
     ['標準の弦', [string()]], ['端の近くで弾いた弦', [string(pluck(5))]], ['減らない弦', [string({ decay: null, ...pluck(49.99) })]],
     ['うなり', beats()], ['同じ高さの 2 本', beats(80.65, 23)], ['ほぼ同じ高さの 2 本', beats(80.667, 23)], ['もっと近い 2 本', beats(80.6501)], ['離れた 2 本', beats(20, 23)], ['弾く位置の違う 2 本', [string(), string(pluck(50))]],
     ['開管', [pipe()]], ['閉管', [pipe({ left: 'closed' })]], ['補正を入れた、早く減る長い管', [pipe({ length: 1.5, decay: 0.2, endCorrection: true })]], ['減らない短い閉管', [pipe({ length: 0.2, left: 'closed', decay: null })]],
+    ['太いだけの弦', [wire({ stiffness: null })]], ['硬い弦', [wire()]], ['端の近くで弾いた、いちばん曲がりにくい弦', [wire({ diameter: 1.2, length: 0.2, tension: 20, ...pluck(5) })]], ['減らない硬い弦', [wire({ decay: null })]],
     ['吹く開管', [blown()]], ['補正を入れて強く吹く閉管', [blown(500, { left: 'closed', endCorrection: true })]],
   ];
   it.each(books)('%s で、どの場面でも、両方の言語の題と、1 つか 2 つの段落が出る', (_, bodies) => {
@@ -239,6 +240,29 @@ describe('文の中の数と、計算の値（UI-10）', () => {
     expect(steady.text(steady.run.end)).toMatch(/減らない設定で.*10\.00 秒で.*\n1〜12 倍音が、どれも残っています。$/);
   });
 
+  it('硬い弦の鳴り始めは、三角と書かず、丸いわけと、曲げにくさを入れた計算であることを書く。太いだけの弦は、いままでの文（設計書 8.8）', () => {
+    const NEXT = ['「Step ▶」で、波の進みを少しずつ追えます。「▶ 弾く」で動き続け、速さが 1x なら、音が出ます。', '“Step ▶” follows the waves bit by bit. “▶ Pluck” keeps them moving, and you hear the sound at 1x.'];
+    const stiff = book(wire());
+    expect(stiff.tell(0)).toEqual({ scene: 'pulled', title: '弦を引っぱった所です', paragraphs: ['左の端から 23% の所を、3 mm 引っぱりました。曲げにくい弦なので、引っぱった所は、とがらずに、丸くなります。この形は、高さが半分の、行きの波と帰りの波の足し算です。放すと、行きの波は右へ、帰りの波は左へ進みます。曲げにくさを入れた弦の計算です。', NEXT[0]] });
+    expect(stiff.tell(0, 'en')).toEqual({ scene: 'pulled', title: 'The string is pulled', paragraphs: ['The string is pulled by 3 mm at a point 23% from the left end. It resists bending, so it is round where it is pulled, not pointed. This shape is the sum of a going wave and a returning wave, each half as high. When you let go, the going wave moves right and the returning wave moves left. This string resists bending.', NEXT[1]] });
+    // 丸い: 引っぱった所の、両側の傾きの変わり方が、1 マスに集まらない。半分の高さの、同じ形の 2 つの波
+    const bendOf = (...bodies: readonly Json[]): number => {
+      const { total, forward, backward } = shapeOf(stateOf(runOf(...bodies), 0), 0);
+      forward.forEach((value, i) => expect([value / 0.003, backward[i]! / 0.003]).toEqual([expect.closeTo(total[i]! / 0.006, 9), expect.closeTo(total[i]! / 0.006, 9)]));
+      const turns = [...total].slice(1, -1).map((value, i) => total[i]! - 2 * value + total[i + 2]!);
+      return Math.max(...turns.map(Math.abs)) / turns.reduce((sum, turn) => sum + Math.abs(turn), 0);
+    };
+    expect(bendOf(wire())).toBeLessThan(bendOf(wire({ stiffness: null })) / 5);
+    for (const language of ['ja', 'en'] as const) {
+      const thick = book(wire({ stiffness: null })).tell(0, language);
+      expect(thick).toEqual(book(string()).tell(0, language));
+      expect(thick.paragraphs[0]).toContain(TEXTS[language].story.playing.idealString);
+      // どこを弾いた硬い弦でも、三角とも、高さの数とも書かない。端の近くでは、いちばん高い所が 3 mm を越えるため
+      const far = book(wire({ diameter: 1.2, length: 0.2, tension: 20, ...pluck(5) })).tell(0, language);
+      expect(`${far.title} ${far.paragraphs[0]}`).not.toMatch(/三角|triangle|1\.5 mm|理想|ideal/);
+    }
+    expect(peakOf(shapeOf(stateOf(runOf(wire({ diameter: 1.2, length: 0.2, tension: 20, ...pluck(5) })), 0), 0).total)).toBeGreaterThan(0.007);
+  });
   it('吹く管の鳴り始めは、吹く強さと長さ、管の計算の理想。強さは、書いたとおりの数で、丸めない（要件 8.3、設計書 7.9）', () => {
     const at = (pressure: number, changes: Json = {}, language: Language = 'ja') => book(blown(pressure, changes)).tell(0, language);
     const { title, paragraphs } = at(100);

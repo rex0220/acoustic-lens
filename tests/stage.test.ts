@@ -1,7 +1,7 @@
 // 再生（ui/model/player.ts）と、音の側（audio/output.ts）を、つないだところ（AUD-05・AUD-06、STP-01・STP-03。設計書 5.4・5.5）。
 // 片方ずつのテストでは、秒と刻みの換算や、知らせの順の食い違いが見つからない。ブラウザーの部品は、まねたものを使う。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextMark, previousMark, tickAt } from '../src/engine';
+import { ceilingOf, nextMark, peakOf, previousMark, renderSound, SAMPLE_RATE, tickAt } from '../src/engine';
 import { type SampleId, SAMPLES } from '../src/samples';
 import { UNITS } from '../src/share/look';
 import { createStage, type Trouble } from '../src/ui/hooks/stage';
@@ -259,5 +259,32 @@ describe('音の道具を用意している間に止められたとき（AUD-06�
     await load();
     begin();
     expect([stage.trouble, player.isSounding, opened.contexts.length]).toEqual([null, true, 1]);
+  });
+});
+
+describe('音の倍率の、基準の大きさ（AUD-03・P73、設計書 8.6）', () => {
+  it('「減らない」硬い弦だけ、どの時刻でも越えない上限から決める。ほかの弦と管は、いままでどおり、音の頭から', () => {
+    for (const id of IDS) for (const decay of [undefined, null]) {
+      const { player, stage } = open(id);
+      if (decay === null) player.set('decay', null);
+      const { run } = player.source;
+      const isEndless = decay === null && id.startsWith('stiff-');
+      // 「減らない」に替えると、替える前のものが「前」になる。頭の大きいほうで決める
+      const before = player.pair.before?.run;
+      const own = isEndless ? ceilingOf(run) : peakOf(run);
+      const wanted = Math.max(own, before === undefined || before.blowEnd !== run.blowEnd ? 0 : peakOf(before));
+      if (run.blowEnd === null) expect([id, decay, stage.gain]).toEqual([id, decay, 0.5 / wanted]);
+      expect([id, decay, ceilingOf(run) > peakOf(run) * 1.01]).toEqual([id, decay, isEndless]);
+    }
+  });
+  it('「減らない」硬い弦を、鳴り終わりまで鳴らしても、出口の頭は 0.5 を越えず、小さくなりすぎもしない', () => {
+    const { player, stage } = open('stiff-string-1');
+    player.set('at', 5);
+    player.set('decay', null);
+    const { run } = player.source;
+    const sound = renderSound(run, 0, Math.ceil(run.end * run.tickSeconds * SAMPLE_RATE));
+    const top = (samples: Float64Array): number => samples.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+    expect(top(sound) * stage.gain).toBeLessThanOrEqual(0.5);
+    expect(top(sound) * stage.gain).toBeGreaterThan(0.25); // ほかの音より、6 dB まで小さい（8.6）
   });
 });

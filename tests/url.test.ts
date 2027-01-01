@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type InstrumentDefinition, type Kind, kindOf, LIMITS, nextMark, shapeOf, type stateAt, type StepUnit, tickAt } from '../src/engine';
 import { type SampleId, SAMPLES } from '../src/samples';
 import { FIGURES, FIRST_LOOK, type Look, OVERTONES, SPANS, TABS, UNITS } from '../src/share/look';
-import { applied, BASES, HOWS, KINDS, limitOf, SETTING_KEYS, type SettingKey, settingsOf } from '../src/share/settings';
+import { applied, BASES, HOWS, isSwitch, KINDS, limitOf, SETTING_KEYS, type SettingKey, settingsOf } from '../src/share/settings';
 import { decodeShare, encodeShare, MAX_LENGTH, type Shared, type SharedInstrument } from '../src/share/url';
 import { LONGEST, readNumber, writeNumber } from '../src/text/settings';
 import { openedFrom, openIn, sharedFrom } from '../src/ui/model/opened';
@@ -52,6 +52,24 @@ describe('書き方（SHR-01・SHR-03・SHR-04）', () => {
     expect(write('open-pipe-1', { correction: true, temperature: -5, radius: 12 })).toBe('v=1&e=open-pipe-1&set=temperature:-5,radius:12,correction:1');
     expect(write('open-pipe-1', { temperature: 1e-7 })).toBe('v=1&e=open-pipe-1&set=temperature:1e-7');
   });
+  it('太さと硬さは、終わりに書く。硬さは 1・0。もとの定義と同じなら書かない（8.5）', () => {
+    const write = (base: SampleId, changes: Parameters<typeof applied>[1]): string => encodeShare({ ...FIRST, after: { base, definition: applied(plain(base).definition, changes) } });
+    for (const [base, changes, text] of [
+      ['string-1', { diameter: 1 }, 'v=1&e=string-1&set=diameter:1'],
+      ['string-1', { stiff: true }, 'v=1&e=string-1&set=stiff:1'],
+      ['string-1', { stiff: true, diameter: 0.85, decay: null, length: 0.5 }, 'v=1&e=string-1&set=length:0.5,decay:none,diameter:0.85,stiff:1'],
+      ['stiff-string-1', {}, 'v=1&e=stiff-string-1'],
+      ['stiff-string-1', { stiff: false }, 'v=1&e=stiff-string-1&set=stiff:0'],
+      ['stiff-short-1', { diameter: 0.4, stiff: false, tension: 150 }, 'v=1&e=stiff-short-1&set=tension:150,diameter:0.4,stiff:0'],
+    ] as const) {
+      expect(write(base, changes)).toBe(text);
+      const { definition } = read(text).after;
+      expect(definition).toEqual(applied(plain(base).definition, changes));
+      expect(encodeShare({ ...FIRST, after: { base, definition } })).toBe(text);
+    }
+    // 0.4 mm・硬さ無しに戻した弦は、いままでの弦と、同じ計算になる
+    expect(read('v=1&e=stiff-string-1&set=diameter:0.4,stiff:0').after.definition.bodies).toEqual(SAMPLES['string-1'].bodies);
+  });
   it('`set` の順が違っても、意味は同じ', () => {
     expect(read('v=1&e=string-1&set=decay:2,length:0.5')).toEqual(read('v=1&e=string-1&set=length:0.5,decay:2'));
     expect(read('len=tenth&e=string-1&v=1').unit).toBe('tenth');
@@ -71,7 +89,7 @@ describe('書き方（SHR-01・SHR-03・SHR-04）', () => {
       if (kind === null && random(4) === 0) source = turnedInto(source, among([...KINDS, ...HOWS]));
       const own = settingsOf(source.definition);
       const key = among(SETTING_KEYS.filter((each) => own[each] !== undefined)) as SettingKey;
-      source = adjusted(source, { [key]: key === 'correction' ? random(2) === 0 : key === 'decay' && random(3) === 0 ? null : numberIn(limitOf(source.definition, key as 'length')) });
+      source = adjusted(source, { [key]: isSwitch(key) ? random(2) === 0 : key === 'decay' && random(3) === 0 ? null : numberIn(limitOf(source.definition, key as 'length')) });
     }
     return source;
   }
@@ -136,6 +154,10 @@ describe('検査（SHR-02）', () => {
     // 4. 値の名前と書き方
     ...['nothing:1', 'length', 'length:', ':0.5', 'length:0.5:1', 'length:0.5,', ',length:0.5', 'length:0.5,length:0.6', 'tension2:80', 'temperature:20', 'correction:1', 'length:0.65', 'length:0.50', 'length:.5', 'length:+0.5', 'length: 0.5', 'length:5e-1', 'length:０.5', 'length:NaN', 'length:Infinity', 'length:none', 'length:true', 'decay:null', 'decay:None', 'at:0x10', '__proto__:1', 'toString:1']
       .map((set) => [`v=1&e=string-1&set=${set}`, 'unreadable'] as const),
+    // 太さと硬さ（8.5）。もとの定義と同じ値、1・0 でない硬さ、弦 2 本と管に書いたもの
+    ...['diameter:0.4', 'diameter:none', 'stiff:0', 'stiff:2', 'stiff:true', 'stiff:none', 'stiffness:207', 'density:1'].map((set) => [`v=1&e=string-1&set=${set}`, 'unreadable'] as const),
+    ...['diameter:1', 'stiff:1'].flatMap((set) => ['stiff-string-1', 'beats-1', 'open-pipe-1', 'blow-open-1'].map((base) => [`v=1&e=${base}&set=${set}`, 'unreadable'] as const)),
+    ...['diameter:0.39', 'diameter:1.3', 'diameter:0', 'diameter:1,length:0.1', 'stiff:1,tension:151'].map((set) => [`v=1&e=string-1&set=${set}`, 'out-of-range'] as const),
     ...['tension:80', 'at:10', 'correction:true', 'correction:0', 'correction:2', 'temperature:-0', 'temperature:1e-31', 'temperature:-1e-30', 'temperature:1e-300'].map((set) => [`v=1&e=open-pipe-1&set=${set}`, 'unreadable'] as const),
     ['v=1&e=string-1&from=string-1&fset=length:0.65', 'unreadable'],
     ['v=1&e=string-1&set=length:9,x:1', 'unreadable'], // 書き方が先
@@ -150,10 +172,10 @@ describe('検査（SHR-02）', () => {
     expect(problem(text)).toBe(wanted);
   });
   it('範囲の端の値と、「減らない」は開ける', () => {
-    for (const id of ['string-1', 'beats-1', 'open-pipe-1', 'closed-pipe-1'] as const) {
+    for (const id of ['string-1', 'beats-1', 'open-pipe-1', 'closed-pipe-1', 'thick-string-1', 'stiff-string-1'] as const) {
       const { definition } = plain(id);
       const usual = settingsOf(definition);
-      for (const key of SETTING_KEYS.filter((each) => each !== 'correction' && usual[each] !== undefined)) {
+      for (const key of SETTING_KEYS.filter((each) => !isSwitch(each) && usual[each] !== undefined)) {
         const { min, max } = limitOf(definition, key as 'length');
         for (const value of [min, max]) expect([key, value, problem(`v=1&e=${id}&set=${key}:${value}`)]).toEqual([key, value, usual[key] === value ? 'unreadable' : 'ok']);
       }

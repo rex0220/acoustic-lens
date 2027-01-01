@@ -4,7 +4,7 @@
 import { type InstrumentDefinition, parseInstrument, type StepUnit } from '../engine';
 import { type SampleId, SAMPLES } from '../samples';
 import { FIGURES, FIRST_LOOK, FIRST_UNIT, type Look, OVERTONES, SPANS, TABS, UNITS } from './look';
-import { applied, SETTING_KEYS, type SettingKey, type Settings, settingsOf } from './settings';
+import { applied, isSwitch, SETTING_KEYS, type SettingKey, type Settings, settingsOf } from './settings';
 
 /** 定義と、もとにした定義の名前。`definition` は、もとの定義に、組み替えた値を当てはめたもの */
 export interface SharedInstrument {
@@ -55,7 +55,7 @@ function readNumber(written: string): number | null {
 const writeSetting = (value: Settings[SettingKey]): string => (value === null ? 'none' : String(typeof value === 'boolean' ? Number(value) : value));
 /** 値 1 つを読む。`null` は「減らない」なので、読めないときは `undefined` */
 function readSetting(key: SettingKey, written: string): Settings[SettingKey] {
-  if (key === 'correction') return written === '1' ? true : written === '0' ? false : undefined;
+  if (isSwitch(key)) return written === '1' ? true : written === '0' ? false : undefined;
   if (key === 'decay' && written === 'none') return null;
   return readNumber(written) ?? undefined;
 }

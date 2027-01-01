@@ -1,22 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { type InstrumentDefinition, kindOf, LIMITS, parseInstrument } from '../src/engine';
+import { type InstrumentDefinition, isStiff, kindOf, LIMITS, parseInstrument } from '../src/engine';
 import { type SampleId, SAMPLES } from '../src/samples';
-import { applied, BASES, type Choice, chosenIn, type Difference, differencesOf, HOWS, isSameInstrument, kindAfter, KINDS, limitOf, type NumberKey, SETTING_KEYS, settingsOf, standardOf, turned } from '../src/share/settings';
+import { applied, BASES, type Choice, chosenIn, type Difference, differencesOf, HOWS, isSameInstrument, isSwitch, kindAfter, KINDS, limitOf, type NumberKey, SETTING_KEYS, settingsOf, standardOf, turned } from '../src/share/settings';
 import { TEXTS } from '../src/text';
 import { LONGEST, readNumber, settingName, settingText, sliderText, writeNumber } from '../src/text/settings';
-import { blown, pipe, string } from './helpers';
+import { blown, pipe, string, wire } from './helpers';
 
-// 組み替えられる値（UI-12・UI-13、DEF-07。設計書 5.11・5.12・7.6）
+// 組み替えられる値（UI-12・UI-13、DEF-07。設計書 5.11・5.12・7.6・8.5）
 
 const sample = (id: SampleId): InstrumentDefinition => structuredClone(SAMPLES[id]) as unknown as InstrumentDefinition;
 const IDS = Object.keys(SAMPLES) as SampleId[];
 const isPlayable = (definition: InstrumentDefinition): boolean => parseInstrument(definition).ok;
-const numbersOf = (definition: InstrumentDefinition): NumberKey[] => SETTING_KEYS.filter((key): key is NumberKey => key !== 'correction' && settingsOf(definition)[key] !== undefined);
+const numbersOf = (definition: InstrumentDefinition): NumberKey[] => SETTING_KEYS.filter((key): key is NumberKey => !isSwitch(key) && settingsOf(definition)[key] !== undefined);
 
 describe('値の取り出しと当てはめ', () => {
   it('種類ごとに、使う値だけを取り出す。並びは、共有 URL と同じ', () => {
-    expect(SETTING_KEYS).toEqual(['length', 'tension', 'tension2', 'at', 'temperature', 'radius', 'correction', 'decay', 'blow']);
-    expect(settingsOf(sample('string-1'))).toEqual({ length: 0.65, tension: 80.65, at: 23, decay: 4 });
+    expect(SETTING_KEYS).toEqual(['length', 'tension', 'tension2', 'at', 'temperature', 'radius', 'correction', 'decay', 'blow', 'diameter', 'stiff']);
+    expect(settingsOf(sample('string-1'))).toEqual({ length: 0.65, tension: 80.65, at: 23, decay: 4, diameter: 0.4, stiff: false });
+    expect(settingsOf(sample('thick-string-1'))).toEqual({ length: 0.65, tension: 80.65, at: 23, decay: 4, diameter: 1, stiff: false });
+    expect(settingsOf(sample('stiff-short-1'))).toEqual({ length: 0.65, tension: 37.5, at: 23, decay: 4, diameter: 1, stiff: true });
     expect(settingsOf(sample('beats-1'))).toEqual({ length: 0.325, tension: 80.65, tension2: 81.753, at: 50, decay: 4 });
     expect(settingsOf(sample('closed-pipe-1'))).toEqual({ length: 0.39, temperature: 20, radius: 10, correction: false, decay: 0.5 });
     expect(settingsOf(sample('blow-closed-strong-1'))).toEqual({ length: 0.39, temperature: 20, radius: 10, correction: false, decay: 0.5, blow: 500 });
@@ -41,6 +43,43 @@ describe('値の取り出しと当てはめ', () => {
   });
 });
 
+describe('太さと硬さ（UI-12、DEF-02、設計書 8.5）', () => {
+  const plain = sample('string-1');
+  it('太さか硬さを替えると、太さを書く書き方になる。線密度は書かない。どちらも標準に戻すと、いままでの書き方に戻る', () => {
+    const made = (changes: Parameters<typeof applied>[1], from = plain) => applied(from, changes).bodies;
+    expect(made({ diameter: 1 })).toEqual([wire({ stiffness: null })]);
+    expect(made({ stiff: true })).toEqual([wire({ diameter: 0.4 })]);
+    expect(made({ diameter: 1, stiff: true })).toEqual([wire()]);
+    for (const body of [made({ diameter: 1 }), made({ stiff: true })].flat()) expect([Object.hasOwn(body, 'density'), Object.hasOwn(body, 'diameter'), Object.hasOwn(body, 'stiffness')]).toEqual([false, true, true]);
+    for (const id of ['thick-string-1', 'stiff-string-1'] as const) {
+      const [back] = made({ diameter: 0.4, stiff: false }, sample(id));
+      expect(back).toEqual(string());
+      expect([Object.hasOwn(back, 'density'), Object.hasOwn(back, 'diameter'), Object.hasOwn(back, 'stiffness')]).toEqual([true, false, false]);
+    }
+    // 0.4 mm で硬さ無しを、新しい書き方で書いたものも、同じ弦とみなす
+    const written = { ...plain, bodies: [wire({ diameter: 0.4, stiffness: null })] } as unknown as InstrumentDefinition;
+    expect([isSameInstrument(written, plain), applied(written, {}).bodies, differencesOf(written)]).toEqual([true, [string()], []]);
+  });
+  it('ほかの値は、そのまま残る。太さと硬さも、ほかの値を替えても残る', () => {
+    const changes = { length: 0.5, tension: 60, at: 11, decay: null };
+    for (const thickness of [{ diameter: 1.2, stiff: true }, { diameter: 0.7, stiff: false }, { diameter: 0.4, stiff: true }]) {
+      for (const order of [[changes, thickness], [thickness, changes]]) {
+        const made = order.reduce((definition, each) => applied(definition, each), plain);
+        expect(settingsOf(made)).toEqual({ ...changes, ...thickness });
+        expect([isPlayable(made), isStiff(made)]).toEqual([true, thickness.stiff]);
+      }
+    }
+  });
+  it('弦 2 本と管では、太さと硬さを読まない。「標準と違う値」にも出ない。弦から管へ替えて戻すと、標準の弦から', () => {
+    for (const id of ['beats-1', 'open-pipe-1', 'blow-closed-1'] as const) {
+      expect(applied(sample(id), { diameter: 1, stiff: true })).toEqual(sample(id));
+      for (const values of [settingsOf(sample(id)), standardOf(sample(id))]) expect([values.diameter, values.stiff]).toEqual([undefined, undefined]);
+    }
+    expect(turned(turned(sample('stiff-string-1'), 'open'), 'string')).toEqual(SAMPLES['string-1']);
+    expect(turned(sample('stiff-short-1'), 'string').bodies).toEqual(sample('stiff-short-1').bodies);
+  });
+});
+
 describe('弦 2 本の減り方（1D-03）', () => {
   it('どう組み替えても、2 本で同じ。鳴り終わりの理由と、減り方の文は、これを前提にしている', () => {
     const losses = ({ bodies }: InstrumentDefinition): unknown[] => bodies.map(({ decay, damping }) => [decay, damping]);
@@ -58,7 +97,7 @@ describe('弦 2 本の減り方（1D-03）', () => {
 
 describe('値の範囲（DEF-07）', () => {
   it('画面の範囲の端は、どれも定義の検査に通り、すぐ外は通らない', () => {
-    for (const id of ['string-1', 'beats-1', 'open-pipe-1', 'closed-pipe-1', 'blow-open-1', 'blow-closed-1'] as const) {
+    for (const id of ['string-1', 'beats-1', 'open-pipe-1', 'closed-pipe-1', 'blow-open-1', 'blow-closed-1', 'thick-string-1', 'stiff-string-1'] as const) {
       const definition = sample(id);
       const keys = numbersOf(definition);
       expect(keys.length).toBeGreaterThanOrEqual(4);
@@ -88,7 +127,7 @@ describe('種類の変更（UI-12・UI-13）', () => {
   });
   it('弦 2 本から弦にすると、1 本目の値を引き継ぐ', () => {
     const one = turned(applied(sample('beats-1'), { tension: 70, at: 12 }), 'string');
-    expect([kindOf(one), settingsOf(one)]).toEqual(['string', { length: 0.325, tension: 70, at: 12, decay: 4 }]);
+    expect([kindOf(one), settingsOf(one)]).toEqual(['string', { length: 0.325, tension: 70, at: 12, decay: 4, diameter: 0.4, stiff: false }]);
   });
   it('どの定義からどの種類へ替えても、鳴らせる定義になる', () => {
     for (const id of IDS) for (const choice of [...KINDS, ...HOWS]) {
@@ -109,6 +148,7 @@ describe('鳴らし方の変更（UI-12・UI-13、設計書 7.6 の表）', () =
     expect(IDS.map((id) => chosenIn(sample(id)))).toEqual([
       { kind: 'string', how: null }, { kind: 'open', how: 'tap' }, { kind: 'closed', how: 'tap' }, { kind: 'string', how: null }, { kind: 'string', how: null }, { kind: null, how: null },
       { kind: 'open', how: 'blow' }, { kind: 'open', how: 'blow' }, { kind: 'closed', how: 'blow' }, { kind: 'closed', how: 'blow' },
+      ...Array<unknown>(4).fill({ kind: 'string', how: null }),
     ]);
   });
   it('押した後の種類は、表のとおり', () => {
@@ -140,7 +180,7 @@ describe('鳴らし方の変更（UI-12・UI-13、設計書 7.6 の表）', () =
 
 describe('標準と違う値（UI-12）', () => {
   it('弦は標準の弦、管は、標準の、たたく開管と比べる。吹く強さは、標準の 100 Pa と比べる', () => {
-    const wanted: Record<SampleId, Difference[]> = { 'string-1': [], 'open-pipe-1': [], 'closed-pipe-1': ['left'], 'pluck-end-1': ['at'], 'pluck-middle-1': ['at'], 'beats-1': ['pair', 'length', 'tension2', 'at'], 'blow-open-1': ['how'], 'blow-open-strong-1': ['how', 'blow'], 'blow-closed-1': ['left', 'how'], 'blow-closed-strong-1': ['left', 'how', 'blow'] };
+    const wanted: Record<SampleId, Difference[]> = { 'string-1': [], 'open-pipe-1': [], 'closed-pipe-1': ['left'], 'pluck-end-1': ['at'], 'pluck-middle-1': ['at'], 'beats-1': ['pair', 'length', 'tension2', 'at'], 'blow-open-1': ['how'], 'blow-open-strong-1': ['how', 'blow'], 'blow-closed-1': ['left', 'how'], 'blow-closed-strong-1': ['left', 'how', 'blow'], 'thick-string-1': ['diameter'], 'stiff-string-1': ['diameter', 'stiff'], 'stiff-long-1': ['length', 'tension', 'diameter', 'stiff'], 'stiff-short-1': ['tension', 'diameter', 'stiff'] };
     expect(Object.fromEntries(IDS.map((id) => [id, differencesOf(sample(id))]))).toEqual(wanted);
   });
   it('いちばん多くて 8 つ。1 つずつ標準に戻すと、そのぶんだけ減り、最後は無くなる', () => {
@@ -148,6 +188,7 @@ describe('標準と違う値（UI-12）', () => {
       [applied(sample('beats-1'), { tension: 70, decay: 3 }), ['pair', 'length', 'tension', 'tension2', 'at', 'decay']],
       [applied(sample('closed-pipe-1'), { length: 0.5, temperature: 0, radius: 6, correction: true, decay: null }), ['left', 'length', 'temperature', 'radius', 'correction', 'decay']],
       [applied(sample('blow-closed-1'), { length: 0.5, temperature: 0, radius: 6, correction: true, decay: null, blow: 700 }), ['left', 'how', 'length', 'temperature', 'radius', 'correction', 'decay', 'blow']],
+      [applied(sample('stiff-long-1'), { at: 9, decay: null }), ['length', 'tension', 'at', 'decay', 'diameter', 'stiff']],
     ];
     for (const [first, wanted] of cases) {
       let definition = first;
@@ -200,9 +241,9 @@ describe('値の書き方と読み方（5.11）', () => {
   });
   it('名前と単位を付ける。弦が 2 本なら、張力に、何本目かを付ける', () => {
     const { ja, en } = TEXTS;
-    const all = { ...settingsOf(sample('beats-1')), ...settingsOf(applied(sample('blow-open-1'), { decay: null })) };
-    expect(SETTING_KEYS.map((key) => settingText(key, all, ja))).toEqual(['0.39 m', '80.65 N', '81.753 N', '50%', '20 ℃', '10 mm', '無', '減らない', '100 Pa']);
-    expect(SETTING_KEYS.map((key) => settingText(key, { ...all, decay: 0.5, correction: true }, en))).toEqual(['0.39 m', '80.65 N', '81.753 N', '50%', '20 °C', '10 mm', 'On', '0.5 s', '100 Pa']);
+    const all = { ...settingsOf(sample('thick-string-1')), ...settingsOf(sample('beats-1')), ...settingsOf(applied(sample('blow-open-1'), { decay: null })) };
+    expect(SETTING_KEYS.map((key) => settingText(key, all, ja))).toEqual(['0.39 m', '80.65 N', '81.753 N', '50%', '20 ℃', '10 mm', '無', '減らない', '100 Pa', '1 mm', '無']);
+    expect(SETTING_KEYS.map((key) => settingText(key, { ...all, decay: 0.5, correction: true, diameter: 0.45, stiff: true }, en))).toEqual(['0.39 m', '80.65 N', '81.753 N', '50%', '20 °C', '10 mm', 'On', '0.5 s', '100 Pa', '0.45 mm', 'On']);
     expect([settingName('tension', 'string', ja), settingName('tension', 'strings', ja), settingName('tension2', 'strings', ja)]).toEqual(['張力', '1 本目の張力', '2 本目の張力']);
     expect([sliderText('length', 0.65, ja), sliderText('at', 23, ja), sliderText('at', 23.46, ja)]).toEqual(['0.650 m', '23%', '23.5%']);
   });

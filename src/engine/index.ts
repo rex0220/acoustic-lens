@@ -4,8 +4,8 @@
 export type * from './definition/types';
 export { type Instrument, parseInstrument, type ParseResult } from './definition/compile';
 export { FORMAT, VERSION } from './definition/parse';
-export { type Limit, LIMITS } from './definition/limits';
-export { type Kind, kindOf } from './definition/kind';
+export { type Limit, LIMITS, STRINGS } from './definition/limits';
+export { isStiff, type Kind, kindOf } from './definition/kind';
 export { createRun, type Run, type RunBody, type State, stateAt, type StateResult } from './run';
 export { nextMark, previousMark, type StepUnit, tickAt } from './marks';
 export { type HarmonicShape, harmonicShapeOf, type Pressure, pressureOf, type Shape, shapeOf } from './shape';

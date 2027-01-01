@@ -1,5 +1,5 @@
-// 波形（UI-07、docs/architecture.md 5.8・7.8）。描く値は、どれも `renderSound` のもの。
-import { peakOf, renderSound, type Run, SAMPLE_RATE, steadyOf } from '../../engine';
+// 波形（UI-07、docs/architecture.md 5.8・7.8・8.6）。描く値は、どれも `renderSound` のもの。
+import { ceilingOf, peakOf, renderSound, type Run, SAMPLE_RATE, steadyOf } from '../../engine';
 import { type Source, sourceOf } from './source';
 import { reachOf, type Scale } from './plot';
 import { cycleAt } from './slow';
@@ -60,13 +60,21 @@ export function widthFor(head: number): number {
   return (([1, 2, 5] as const).find((each) => each * digit >= wanted) ?? 10) * digit;
 }
 
-/** 音の頭。求めるのに数ミリ秒かかるので、1 回だけ求める */
-const peaks = new WeakMap<Run, number>();
-export function peakFor(run: Run): number {
-  const peak = peaks.get(run) ?? peakOf(run);
-  peaks.set(run, peak);
-  return peak;
+/** 求めるのに数ミリ秒かかるので、1 回だけ求める */
+function once(measure: (run: Run) => number): (run: Run) => number {
+  const kept = new WeakMap<Run, number>();
+  return (run) => {
+    const value = kept.get(run) ?? measure(run);
+    kept.set(run, value);
+    return value;
+  };
 }
+/** 音の頭 */
+export const peakFor = once(peakOf);
+/** 音の倍率を決める、基準の大きさ。「減らない」硬い弦のほかは、頭と同じ（8.6） */
+export const ceilingFor = once(ceilingOf);
+/** 音の頭の、`before` から `after` への差（dB） */
+export const louderIn = (before: Run, after: Run): number => 20 * Math.log10(peakFor(after) / peakFor(before));
 /** 吹く管の幅は、頭がこれより小さくても、この大きさで決める（Pa、P53）。鳴らない管のかすかな音を、幅いっぱいに描かないため */
 const FAINTEST = 0.01;
 /** 1 秒ぶんの縦の幅。鳴り始めから変えない */

@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useId } from 'react';
 import { kindOf } from '../../engine';
-import { chosenIn, HOWS, KINDS, limitOf, type NumberKey, SETTING_KEYS, settingsOf } from '../../share/settings';
+import { chosenIn, HOWS, isSwitch, KINDS, limitOf, type NumberKey, SETTING_KEYS, settingsOf } from '../../share/settings';
 import type { Text } from '../../text';
 import { LONGEST, readNumber, settingName, writeNumber } from '../../text/settings';
 import type { DraftsHandle } from '../hooks/use-drafts';
@@ -11,8 +11,8 @@ type RebuildPanelProps = Pick<PlayerHandle, 'player' | 'act'> & { readonly draft
 const ROW = 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5';
 const NAME = 'min-w-22 text-muted';
 
-/** 数を書く欄 1 つ。範囲をいつも添え、外れたら、そのわけに替える。Enter かボタンを押すまでは、何も変わらない */
-function NumberField({ name, player, act, drafts, text, children }: RebuildPanelProps & { readonly name: NumberKey; readonly children?: ReactNode }) {
+/** 数を書く欄 1 つ。範囲をいつも添え、外れたら、そのわけに替える。`noteId` は、ほかの所に書いた説明。Enter かボタンを押すまでは、何も変わらない */
+function NumberField({ name, player, act, drafts, text, noteId, children }: RebuildPanelProps & { readonly name: NumberKey; readonly noteId?: string | undefined; readonly children?: ReactNode }) {
   const id = useId();
   const t = text.rebuild;
   const { definition } = player.source;
@@ -43,7 +43,7 @@ function NumberField({ name, player, act, drafts, text, children }: RebuildPanel
         autoComplete="off"
         value={draft ?? written}
         aria-invalid={wrong !== null}
-        aria-describedby={`${id}-range`}
+        aria-describedby={noteId === undefined ? `${id}-range` : `${id}-range ${noteId}`}
         onChange={({ target }) => drafts.write(name, target.value)}
         className={`w-16 rounded border bg-raised px-1 text-right font-mono leading-5 tabular-nums ${wrong ? 'border-changed' : 'border-line'}`}
       />
@@ -59,13 +59,14 @@ function NumberField({ name, player, act, drafts, text, children }: RebuildPanel
   );
 }
 
-/** 組み替え（UI-12、5.11）。種類、開口端補正、「減らない」は、押したときに決まる */
+/** 組み替え（UI-12、5.11・8.7）。種類、開口端補正、硬さ、「減らない」は、押したときに決まる */
 export function RebuildPanel(props: RebuildPanelProps) {
   const { player, act, drafts, text } = props;
   const { settings: t, rebuild } = text;
   const { definition } = player.source;
   const { kind, how } = chosenIn(definition);
   const settings = settingsOf(definition);
+  const thickerId = useId();
   return (
     <>
       <div className={`mb-1 ${ROW}`}>
@@ -85,7 +86,7 @@ export function RebuildPanel(props: RebuildPanelProps) {
       )}
       <div className="fields">
         {SETTING_KEYS.filter((key) => settings[key] !== undefined).map((key) =>
-          key === 'correction' ? (
+          isSwitch(key) ? (
             <div key={key} className={ROW}>
               <span aria-hidden="true" className={NAME}>
                 {t.names[key]}
@@ -93,7 +94,7 @@ export function RebuildPanel(props: RebuildPanelProps) {
               <Segments label={t.names[key]} current={settings[key] ? 'on' : 'off'} choices={(['off', 'on'] as const).map((each) => ({ key: each, label: t.corrections[each] }))} onChoose={(each) => act((p) => p.set(key, each === 'on'))} />
             </div>
           ) : (
-            <NumberField key={key} name={key} {...props}>
+            <NumberField key={key} name={key} noteId={key === 'diameter' ? thickerId : undefined} {...props}>
               {key === 'decay' ? (
                 <Button
                   isSmall
@@ -110,7 +111,15 @@ export function RebuildPanel(props: RebuildPanelProps) {
           ),
         )}
       </div>
-      <p className="mt-1 text-muted">{rebuild.note}</p>
+      <p className="mt-1 text-muted">
+        {rebuild.note}
+        {settings.diameter === undefined ? null : (
+          <>
+            {text.story.gap}
+            <span id={thickerId}>{rebuild.thicker}</span>
+          </>
+        )}
+      </p>
     </>
   );
 }

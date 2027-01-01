@@ -22,6 +22,8 @@ export const ja = {
     blow: '吹き続ける',
     'overblow-open': '強く吹く（開管）',
     'overblow-closed': '強く吹く（閉管）',
+    stiff: '硬い弦',
+    'stiff-length': '長い弦と短い弦',
   } satisfies Record<Experiment['id'], string>,
   /** 選んでいる実験を、初めからやり直す（UI-18） */
   restart: '実験を初めから',
@@ -40,11 +42,18 @@ export const ja = {
     /** 「前」と「後」の、吹く強さ */
     strengths: (before: string, after: string) => `「♪ 前の音」が ${before}、「♪ 後の音」が ${after} です。前の音は小さく聴こえます。`,
     intervals: { octave: 'ほぼ 1 オクターブ上', twelfth: 'ほぼ 1 オクターブと 5 度上' } satisfies Record<Leap['interval'], string>,
+    /** 1 往復までに押す回数、例に出す倍音の番号と、そのずれ */
+    stiff: (steps: string, number: string, cents: string) =>
+      `「Step ▶」を ${steps} 回押すと、1 倍音の波が 1 往復します。細かい波ほど速く進むので、形は、ちょうどは戻りません。高い倍音ほど、整数倍より高くなります（${number} 倍音で ${cents} セント）。「♪ 前の音」が硬さ無し、「♪ 後の音」が硬さ有りです。`,
+    /** 例に出す倍音の番号、長い弦と短い弦のずれ、後の音が小さい分（dB） */
+    stiffLength: (number: string, long: string, short: string, quieter: string) =>
+      `太さが同じで、高さもほぼ同じ 2 本の弦です。「倍音」で、棒が点線から離れる分を比べます。${number} 倍音のずれは、前の長い弦が ${long} セント、後の短い弦が ${short} セントです。「♪ 後の音」は、約 ${quieter} dB 小さく聴こえます。`,
     /** いまの設定では足りないもの。渡すのは、いまの速さ */
     lacks: {
       unit: () => '1 区間は「1/8」にします。',
       body: () => '「弦と管」で見えます。',
       wave: () => '「波形」の「1 秒」で見えます。',
+      bars: () => '「倍音」で見えます。',
       slow: (speed: string) => `${speed} では、音は出ません。「1x」で聴けます。`,
       muted: () => '消音中です。聴くときは、「消音」を外します。',
       silent: () => 'いまは、音は出ません。「1x」を選び、「消音」を外します。',
@@ -137,6 +146,7 @@ export const ja = {
       },
       octave: '同じ長さの開管より、ちょうど 1 オクターブ低い音です。',
       idealString: '曲げにくさの無い、理想の弦の計算です。',
+      stiffString: '曲げにくさを入れた弦の計算です。',
       idealPipe: '理想の管の計算です。実物の管では、開いた端の外の空気も一緒に揺れるので、少し低くなります。',
       corrected: '開いた端の外の空気が一緒に揺れるぶん（開口端補正）も、入れた高さです。',
       beat: (one: string, other: string, count: string) => `${one} と ${other} の弦を、一緒に鳴らしています。山と山が重なると強め合い、山と谷が重なると打ち消し合うので、音は 1 秒に ${count} 回、大きくなったり小さくなったりします。`,
@@ -276,10 +286,13 @@ export const ja = {
       trips: (time: string, trips: string) => `ここまでの ${time}で、波は ${trips} 往復しました。`,
     },
     start: {
-      titles: { string: '弦を、三角に引っぱった所です', strings: '2 本の弦を、三角に引っぱった所です', tap: '管の左の端を、たたき始める所です', blow: '管の右の端を、吹き始める所です' },
+      titles: { string: '弦を、三角に引っぱった所です', stiff: '弦を引っぱった所です', strings: '2 本の弦を、三角に引っぱった所です', tap: '管の左の端を、たたき始める所です', blow: '管の右の端を、吹き始める所です' },
       pulled: (at: string, height: string) => `左の端から ${at} の所を、${height} 引っぱりました。`,
       bothPulled: (at: string, height: string) => `どちらも、左の端から ${at} の所を、${height} 引っぱりました。`,
       split: (half: string) => `この三角は、高さ ${half} の、行きの波と帰りの波の足し算です。放すと、行きの波は右へ、帰りの波は左へ進みます。`,
+      /** 硬い弦（8.8）。端の近くを引っぱると、いちばん高い所は、引っぱった所とは別になるので、高さの数は書かない */
+      rounded: '曲げにくい弦なので、引っぱった所は、とがらずに、丸くなります。',
+      splitStiff: 'この形は、高さが半分の、行きの波と帰りの波の足し算です。放すと、行きの波は右へ、帰りの波は左へ進みます。',
       tap: {
         open: (pressure: string, time: string) => `左の開いた端から、頭が ${pressure} の圧力の波を、${time}かけて送り込みます。管の中には、まだ波がありません。`,
         closed: (pressure: string, time: string) => `左の閉じた端から、頭が ${pressure} の圧力の波を、${time}かけて送り込みます。管の中には、まだ波がありません。`,
@@ -396,10 +409,10 @@ export const ja = {
   },
   /** 組み替えられる値（5.11） */
   settings: {
-    names: { length: '長さ', tension: '張力', tension2: '2 本目の張力', at: '弾く位置', temperature: '気温', radius: '管の半径', correction: '開口端補正', decay: '減り方', blow: '吹く強さ' } satisfies Record<SettingKey, string>,
+    names: { length: '長さ', tension: '張力', tension2: '2 本目の張力', at: '弾く位置', temperature: '気温', radius: '管の半径', correction: '開口端補正', decay: '減り方', blow: '吹く強さ', diameter: '太さ', stiff: '硬さ' } satisfies Record<SettingKey, string>,
     /** 弦が 2 本のときの `tension` */
     firstTension: '1 本目の張力',
-    units: { length: 'm', tension: 'N', tension2: 'N', at: '%', temperature: '℃', radius: 'mm', decay: '秒', blow: 'Pa' } satisfies Record<NumberKey, string>,
+    units: { length: 'm', tension: 'N', tension2: 'N', at: '%', temperature: '℃', radius: 'mm', decay: '秒', blow: 'Pa', diameter: 'mm' } satisfies Record<NumberKey, string>,
     kind: '種類',
     kinds: { string: '弦', strings: '弦 2 本', open: '開管', closed: '閉管', 'blown-open': '開管（吹く）', 'blown-closed': '閉管（吹く）' } satisfies Record<Kind, string>,
     /** 管の鳴らし方 */
@@ -430,6 +443,7 @@ export const ja = {
     long: (most: number) => `${most} 文字までの数にしてください`,
     /** 押せないわけ */
     reasons: { same: 'いまと同じ値です。', outside: '範囲の中の数を書いてください。', long: '数が長すぎます。' },
+    thicker: '太くすると、重くなるので、音は低くなります。',
     note: '値を変えると、鳴り始めに戻ります。減り方は、基音が 60 dB 小さくなるまでの時間です。',
   },
   compare: {

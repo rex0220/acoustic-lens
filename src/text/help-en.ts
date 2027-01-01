@@ -29,7 +29,7 @@ export const helpEn: HelpTexts = {
       ['Move [Blow pressure] to 500 Pa, and press [▶ Blow].', 'The pipe is the same, but the tone rises from 435.2 Hz to 873.6 Hz, about one octave. Stronger breath crosses the mouth of the pipe sooner, so it feeds harmonic 2 of the pipe more than the fundamental.'],
     ],
     experiments: {
-      heading: 'What to look for in the 7 experiments',
+      heading: 'What to look for in the 9 experiments',
       rows: [
         ['[Standard string]', 'A string 0.65 m long is pulled at a point 23% from the left end, and let go.', 'Look for: the triangle splits into 2 waves, and is a triangle again after one round trip. Harmonics 1–12 all sound.'],
         ['[Open & closed pipes]', 'The left end of a pipe 0.39 m long is tapped. “Before” is open at both ends, and “after” has only its left end closed.', 'Look for: closing the end lowers the tone by one octave and takes away the even harmonics. With [End correction] on in both pipes, the difference shrinks to 1,173 cents, because the correction lengthens 2 ends of the open pipe but only 1 of the closed pipe.'],
@@ -38,6 +38,8 @@ export const helpEn: HelpTexts = {
         ['[Keep blowing]', 'A pipe 0.39 m long is open at both ends. “Before”, its left end is tapped 1 time. “After”, its right end is blown at 100 Pa for 2 s.', 'Look for: the tapped tone ends after 0.5 s, but the blown tone lasts as long as the blowing. The breath makes up for what the wave loses on each round trip. In [Waveform] at [1 second], you can see the tone grow from nothing.'],
         ['[Blow harder (open)]', 'The same open pipe is blown at 100 Pa “before”, and at 500 Pa “after”.', 'Look for: the pipe is the same, but blowing harder makes the tone jump about one octave up, to harmonic 2. Harmonics 1, 3 and 5 vanish, and 2, 4 and 6 stay. “Before” sounds quieter.'],
         ['[Blow harder (closed)]', 'A pipe of the same length, with its left end closed, is blown at 100 Pa “before”, and at 500 Pa “after”.', 'Look for: it cannot jump to harmonic 2. It jumps about an octave and a fifth up, to harmonic 3. “Before” sounds quieter.'],
+        ['[Stiff string]', 'A steel string 1 mm thick and 0.65 m long is plucked, with no stiffness “before”, and with stiffness “after”.', 'Look for: in a stiff string, finer waves travel faster. After one round trip, the shape does not come back exactly. Higher harmonics sit further above whole multiples: harmonic 8 by 147 cents, and harmonic 12 by 303 cents.'],
+        ['[Long & short strings]', 'Two steel strings are equally thick. “Before” is 1.3 m long, at a tension of 150 N. “After” is half as long, at 37.5 N.', 'Look for: both sound at about 60 Hz, but the harmonics of the short, slack string sit much further above whole multiples. Harmonic 8 is 21 cents high “before”, and 289 cents high “after”. “After” sounds about 5 dB quieter.'],
       ],
       note: 'When you choose an experiment, it is stopped at the start of the sound. The large figure, the values panel and [Section] are set to suit it. If it has a “before” and an “after”, you see “after”.',
     },
@@ -229,7 +231,7 @@ export const helpEn: HelpTexts = {
         ['Decay', 'The standard 4 s for the string and 0.5 s for the pipe. How much faster the higher parts fade: 0.06 for the string and 0.1 for the pipe.'],
         ['Breath', 'The 4 mm from the mouth of the player to the edge, the breath 1 mm thick, and the edge 0.1 mm off the center of the breath are borrowed from research on a recorder (Auvray and others, 2015). There is no source for making the cross-section of the pipe 5 times as large as its mouth, or for taking 20 ms to start and stop the breath smoothly.'],
       ],
-      note: 'Placeholder values were chosen only to be of the right size. They were not measured on real things. When each of them was raised or lowered by 20%, what to look for in the 7 experiments did not change. For values that set the travel time of the breath, such as the distance to the edge, the blowing pressure was adjusted to keep that time the same.',
+      note: 'Placeholder values were chosen only to be of the right size. They were not measured on real things. When each of them was raised or lowered by 20%, what to look for in the 9 experiments did not change. For values that set the travel time of the breath, such as the distance to the edge, the blowing pressure was adjusted to keep that time the same.',
     },
   ],
 };

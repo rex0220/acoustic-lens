@@ -1,4 +1,4 @@
-// 実験を選んだときに開くものと、実験の定義のままかどうか（UI-16〜18、docs/architecture.md 6.3・6.4・7.6）。
+// 実験を選んだときに開くものと、実験の定義のままかどうか（UI-16〜18、docs/architecture.md 6.3・6.4・7.6・8.5）。
 import type { InstrumentDefinition, StepUnit } from '../engine';
 import { type Experiment, EXPERIMENTS, type SampleId, SAMPLES } from '../samples';
 import { FIRST_LOOK, FIRST_UNIT, type Look } from './look';
@@ -7,7 +7,7 @@ import type { Shared, SharedInstrument } from './url';
 
 export type ExperimentId = Experiment['id'];
 
-/** 実験ごとの、初めの見え方（要件 8.2・8.3）。`look` に無いものは、`FIRST_LOOK` のまま */
+/** 実験ごとの、初めの見え方（要件 8.2〜8.4）。`look` に無いものは、`FIRST_LOOK` のまま */
 const VIEWS: Readonly<Record<ExperimentId, { readonly look: Partial<Look>; readonly unit: StepUnit }>> = {
   string: { look: {}, unit: FIRST_UNIT },
   'open-closed': { look: { tab: 'compare' }, unit: FIRST_UNIT },
@@ -16,6 +16,8 @@ const VIEWS: Readonly<Record<ExperimentId, { readonly look: Partial<Look>; reado
   blow: { look: { figure: 'wave', span: 'long', tab: 'compare' }, unit: 'tenth' },
   'overblow-open': { look: { figure: 'bars', tab: 'compare' }, unit: FIRST_UNIT },
   'overblow-closed': { look: { figure: 'bars', tab: 'compare' }, unit: FIRST_UNIT },
+  stiff: { look: { tab: 'compare' }, unit: FIRST_UNIT },
+  'stiff-length': { look: { figure: 'bars', tab: 'compare' }, unit: FIRST_UNIT },
 };
 const madeOf = (base: SampleId): SharedInstrument => ({ base, definition: SAMPLES[base] as unknown as InstrumentDefinition });
 
@@ -42,9 +44,9 @@ export function untouchedIn({ before, after }: Pick<Shared, 'before' | 'after'>)
 
 /**
  * 見どころのとおりに押しても、聴こえない・見えないわけ（P34・P37）。
- * `unit` は、1 区間が 1/8 でない。`wave` は、1 秒の波形を大きく見ていない。`slow` は、音の出ない速さ。`muted` は、消音中。`silent` は、その両方
+ * `unit` は、1 区間が 1/8 でない。`body` は、弦の形を大きく見ていない。`wave` は、1 秒の波形を大きく見ていない。`bars` は、倍音の図を大きく見ていない。`slow` は、音の出ない速さ。`muted` は、消音中。`silent` は、その両方
  */
-export type Lack = 'unit' | 'body' | 'wave' | 'slow' | 'muted' | 'silent';
+export type Lack = 'unit' | 'body' | 'wave' | 'bars' | 'slow' | 'muted' | 'silent';
 /** 強く吹いて、上の倍音へ跳んだこと（要件 8.3）。どれも、計算の値から */
 export interface Leap {
   /** 跳んだ先の、管の倍音の番号 */
@@ -55,6 +57,17 @@ export interface Leap {
   readonly gone: readonly number[];
   /** 1〜6 倍音のうち、強く吹いても鳴っているもの */
   readonly left: readonly number[];
+}
+/** 硬い弦の倍音の、整数倍からのずれ（要件 8.4）。どれも、計算の値から */
+export interface Shift {
+  /** 1/8 の `Step` で、1 倍音の波が 1 往復する回数 */
+  readonly steps: number;
+  /** 例に出す倍音の番号 */
+  readonly number: number;
+  /** 「前」と「後」の、その倍音のずれ（セント）。硬さの無い弦は 0 */
+  readonly cents: readonly [number, number];
+  /** 音の頭の、「前」から「後」への差（dB） */
+  readonly louder: number;
 }
 /** 実験の見どころに書くこと（UI-16） */
 export interface Guide {
@@ -67,6 +80,8 @@ export interface Guide {
   readonly pressures: readonly number[];
   /** 跳ばない実験では `null` */
   readonly leap: Leap | null;
+  /** 「前」と「後」の、どちらも硬い弦でなければ `null` */
+  readonly shift: Shift | null;
   /** 書く順 */
   readonly lacks: readonly Lack[];
 }

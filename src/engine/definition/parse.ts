@@ -1,5 +1,5 @@
 // 定義の JSON の検査（設計書 3.2）。形と範囲だけを見る。SI 単位への換算は compile.ts で行う。
-import { type Limit, LIMITS } from './limits';
+import { type Limit, LIMITS, STRINGS } from './limits';
 import type { BlownPipeDefinition, Diagnostic, InstrumentDefinition, PipeItems, PlainStringDefinition, TappedPipeDefinition, WireDefinition } from './types';
 
 export const FORMAT = 'acoustic-lens-instrument';
@@ -64,8 +64,8 @@ const stringItems = <T extends Items>(weight: T) => ({
   damping: only(0.06),
   pluck: { at: between(LIMITS.string.at), height: only(3) },
 });
-const PLAIN: ItemsOf<Omit<PlainStringDefinition, 'diameter' | 'stiffness'>> = stringItems({ density: only(0.986) });
-const THICKNESS = { diameter: between(LIMITS.string.diameter), stiffness: orNull(only(207)) };
+const PLAIN: ItemsOf<Omit<PlainStringDefinition, 'diameter' | 'stiffness'>> = stringItems({ density: only(STRINGS.plainDensity) });
+const THICKNESS = { diameter: between(LIMITS.string.diameter), stiffness: orNull(only(STRINGS.steel)) };
 const WIRE: ItemsOf<Omit<WireDefinition, 'density'>> = stringItems(THICKNESS);
 /** 線密度と、太さか硬さの、両方を書いた弦。線密度は太さから決まるので、食い違うことがある */
 const WEIGHED: Items = stringItems({ density: () => ({ kind: 'value', message: '"diameter" と "density" は、どちらか 1 つにしてください。' }), ...THICKNESS });

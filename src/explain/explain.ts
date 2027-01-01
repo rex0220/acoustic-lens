@@ -1,5 +1,5 @@
-// いまの場面を選び、解説に書く値を集める（UI-10、docs/architecture.md 5.9）。
-import { energyOf, kindOf, nextMark, pressureOf, type Run, shapeOf, soundingOf, type State, steadyOf } from '../engine';
+// いまの場面を選び、解説に書く値を集める（UI-10、docs/architecture.md 5.9・8.8）。
+import { energyOf, isStiff, kindOf, nextMark, pressureOf, type Run, shapeOf, soundingOf, type State, steadyOf } from '../engine';
 import { blownSceneOf } from './blown';
 import { returnedOf } from './compare';
 import { headsOf, nextHeadsOf, turningEndOf } from './heads';
@@ -50,7 +50,8 @@ function ended(situation: Situation): Scene {
   };
 }
 
-function begun({ definition: { bodies } }: Situation): Scene {
+function begun({ definition }: Situation): Scene {
+  const { bodies } = definition;
   const [body] = bodies;
   if (body.type === 'pipe') {
     const hasCorrection = body.endCorrection;
@@ -58,7 +59,7 @@ function begun({ definition: { bodies } }: Situation): Scene {
   }
   const plucks = bodies.flatMap((each) => (each.type === 'string' ? [{ at: each.pluck.at, height: each.pluck.height / 1000 }] : []));
   const [one, other] = plucks;
-  return { kind: 'pulled', plucks: other !== undefined && one!.at === other.at && one!.height === other.height ? [one!] : plucks };
+  return { kind: 'pulled', plucks: other !== undefined && one!.at === other.at && one!.height === other.height ? [one!] : plucks, isStiff: isStiff(definition) };
 }
 
 function tenth({ definition, run, state }: Situation): Scene {

@@ -63,8 +63,8 @@ export type Scene =
   | { readonly kind: 'slow'; readonly trip: number; readonly tripTime: number; readonly speed: number; readonly isBlown: boolean }
   /** `after` は、吹く管で、吹き終わりからの時間（秒）と、鳴っていた倍音。ほかでは `null` */
   | { readonly kind: 'end'; readonly time: number; readonly trips: number; readonly isFading: boolean; readonly overtones: Overtones; readonly after: { readonly time: number; readonly number: number } | null }
-  /** 弦の鳴り始め。`at` は %、`height` は m。2 本とも同じなら 1 つ */
-  | { readonly kind: 'pulled'; readonly plucks: readonly { readonly at: number; readonly height: number }[] }
+  /** 弦の鳴り始め。`at` は %、`height` は m。2 本とも同じなら 1 つ。`isStiff` は、硬い弦か（8.8） */
+  | { readonly kind: 'pulled'; readonly plucks: readonly { readonly at: number; readonly height: number }[]; readonly isStiff: boolean }
   /** 管の鳴り始め。たたく波の頭（Pa）と、長さ（秒） */
   | { readonly kind: 'tap'; readonly pressure: number; readonly duration: number; readonly hasCorrection: boolean }
   /** 吹く管の、吹き始める前。吹く強さ（Pa）と、吹いている長さ（秒） */

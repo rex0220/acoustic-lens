@@ -4,6 +4,9 @@ export interface Limit {
   readonly max: number;
 }
 
+/** 弦の、1 つだけ選べる値。太さ 0.4 mm で硬さの無い弦は、線密度だけを書く（P74） */
+export const STRINGS = { plainDiameter: 0.4, plainDensity: 0.986, steel: 207 } as const;
+
 /** 画面で変えられる値の範囲（DEF-07）。定義の検査と、画面のスライダーと数の欄が、同じものを使う */
 export const LIMITS = {
   string: {
@@ -13,7 +16,7 @@ export const LIMITS = {
     at: { min: 5, max: 50 },
     decay: { min: 1, max: 10 },
     /** 太さ（mm） */
-    diameter: { min: 0.4, max: 1.2 },
+    diameter: { min: STRINGS.plainDiameter, max: 1.2 },
   },
   pipe: {
     length: { min: 0.2, max: 1.5 },

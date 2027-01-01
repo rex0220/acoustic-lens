@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { gainOf, VOLUME } from '../src/audio/level';
 import { AIR_GAS_CONSTANT, AIR_HEAT_RATIO, AIR_STIFFNESS, BREATH_FADE, END_CORRECTION, ENDLESS_SECONDS } from '../src/engine/constants';
 import { breathOf, harmonicsOf, peakOf, type SteadySound, steadyOf, type StepUnit } from '../src/engine';
-import type { PipeDefinition, StringDefinition } from '../src/engine/definition/types';
+import type { PipeDefinition, StringDefinition, WireDefinition } from '../src/engine/definition/types';
 import { explain, gapOf, isSilent, noteOf, SILENT } from '../src/explain';
 import { EXPERIMENTS, type SampleId, SAMPLES } from '../src/samples';
 import { FIGURES, OVERTONES } from '../src/share/look';
@@ -12,6 +12,7 @@ import { LANGUAGES, type Language, TEXTS, tellStory } from '../src/text';
 import * as f from '../src/text/format';
 import { HELP_TABS, HELP_TEXTS, helpParts, type HelpSection, type HelpTexts, README_URLS } from '../src/text/help';
 import { comparisonOf } from '../src/ui/model/compare';
+import { shiftOf } from '../src/ui/model/guide';
 import type { Player } from '../src/ui/model/player';
 import { adjusted } from '../src/ui/model/rebuild';
 import { type Source, sourceOf } from '../src/ui/model/source';
@@ -417,9 +418,9 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expect([soft.overtone, hard.overtone, Math.round(12 * Math.log2(hard.pitch / soft.pitch))]).toEqual([1, 2, 12]);
     expectWords(step(12), ['500 Pa まで', `${f.hertz(soft.pitch)} だった音が、ほぼ 1 オクターブ高い ${f.hertz(hard.pitch)} に`, `${hard.overtone} 倍音のほうを強く`], ['to 500 Pa', `rises from ${f.hertz(soft.pitch)} to ${f.hertz(hard.pitch)}, about one octave`, `feeds harmonic ${hard.overtone} of the pipe more than the fundamental`]);
   },
-  '7 つの実験の見どころ': () => {
-    expect(EXPERIMENTS).toHaveLength(7);
-    expectWords((texts) => texts.start.experiments.heading, ['7 つの実験'], ['the 7 experiments']);
+  '9 つの実験の見どころ': () => {
+    expect(EXPERIMENTS).toHaveLength(9);
+    expectWords((texts) => texts.start.experiments.heading, ['9 つの実験'], ['the 9 experiments']);
     expect(levelsOf(sample('string-1')).filter(isSilent)).toEqual([]);
     expectWords(look(0), [`長さ ${STRING.length} m の弦の、左の端から ${STRING.pluck.at}% の所`, '2 つの波に分かれ、1 往復で、また三角に', '1〜12 倍音が、どれも鳴って'], [`${STRING.length} m long is pulled at a point ${STRING.pluck.at}% from the left end`, 'splits into 2 waves', 'after one round trip', 'Harmonics 1–12 all sound']);
     // 開口端補正
@@ -454,6 +455,17 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expect([soft!.overtone, Math.round(12 * Math.log2(hard!.pitch / soft!.pitch)), closedSoft!.overtone, Math.round(12 * Math.log2(closedHard!.pitch / closedSoft!.pitch))]).toEqual([1, 12, 1, 12 + 7]);
     expectWords(look(5), [`前は ${first!.pressure} Pa、後は ${strong!.pressure} Pa`, `ほぼ 1 オクターブ上の ${hard!.overtone} 倍音`, `${gone.join('・')} 倍音は無くなり、${left.join('・')} 倍音が残り`, '前の音は、小さく'], [`at ${first!.pressure} Pa “before”, and at ${strong!.pressure} Pa “after”`, `about one octave up, to harmonic ${hard!.overtone}`, `Harmonics ${gone.slice(0, -1).join(', ')} and ${gone.at(-1)} vanish, and ${left.slice(0, -1).join(', ')} and ${left.at(-1)} stay`]);
     expect(closedHard!.overtone).not.toBe(2);
+    // 硬い弦の 2 つ。文のとおりになることは experiments.test.ts と outcomes-stiff.test.ts でも見る
+    const strings = (['thick-string-1', 'stiff-string-1', 'stiff-long-1', 'stiff-short-1'] as const).map((id) => sample(id));
+    const [thick, stiff, long, short] = strings.map(({ definition: { bodies: [body] } }) => body as WireDefinition);
+    expect([new Set(strings.map((_, i) => [thick, stiff, long, short][i]!.diameter)).size, thick!.length, thick!.tension, thick!.stiffness, stiff!.stiffness === null, long!.length / short!.length]).toEqual([1, stiff!.length, stiff!.tension, null, false, 2]);
+    const shifts = strings.map((each) => harmonicsOf(stateOf(each.run, 0)).bodies[0]!.frequencies.map((hertz, i, [one]) => Math.round(1200 * Math.log2(hertz / (i + 1) / one!))));
+    expectWords(look(7), [`太さ ${stiff!.diameter} mm、長さ ${stiff!.length} m の鋼の弦`, '1 往復しても', `8 倍音で ${shifts[1]![7]} セント、12 倍音で ${shifts[1]![11]} セント`], [`A steel string ${stiff!.diameter} mm thick and ${stiff!.length} m long`, 'After one round trip', `harmonic 8 by ${shifts[1]![7]} cents, and harmonic 12 by ${shifts[1]![11]} cents`]);
+    const pitches = [strings[2]!, strings[3]!].map(({ run }) => f.hertz(run.bodies[0]!.fundamental, 0));
+    expect(pitches[0]).toBe(pitches[1]);
+    const { louder } = shiftOf(strings[2]!.run, strings[3]!.run)!;
+    const quieter = f.fixed(-louder, 0);
+    expectWords(look(8), [`前は ${long!.length} m の弦を ${long!.tension} N で、後は半分の長さの弦を ${short!.tension} N で`, `どちらも約 ${pitches[0]}`, `8 倍音のずれは、前が ${shifts[2]![7]} セント、後が ${shifts[3]![7]} セント`, `約 ${quieter} dB 小さく`], ['Two steel strings', `“Before” is ${long!.length} m long, at a tension of ${long!.tension} N. “After” is half as long, at ${short!.tension} N`, `both sound at about ${pitches[0]}`, `Harmonic 8 is ${shifts[2]![7]} cents high “before”, and ${shifts[3]![7]} cents high “after”`, `about ${quieter} dB quieter`]);
     expectWords(look(6), [`前は ${closed!.pressure} Pa、後は ${closedStrong!.pressure} Pa`, '2 倍音には跳べず', `ほぼ 1 オクターブと 5 度上の、${closedHard!.overtone} 倍音`], [`at ${closed!.pressure} Pa “before”, and at ${closedStrong!.pressure} Pa “after”`, 'cannot jump to harmonic 2', `about an octave and a fifth up, to harmonic ${closedHard!.overtone}`]);
   },
   '画面の見かたと、動かし方': () => {
@@ -563,7 +575,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expectWords(rowOf('about', 5, 1), [`長さ ${OPEN.tap!.duration} ミリ秒と、頭の音圧 ${OPEN.tap!.pressure} Pa`], [`lasts ${OPEN.tap!.duration} ms and peaks at a pressure of ${OPEN.tap!.pressure} Pa`]);
     expect([CLOSED.decay, CLOSED.damping]).toEqual([OPEN.decay, OPEN.damping]);
     expectWords(rowOf('about', 5, 2), [`弦の ${STRING.decay} 秒と、管の ${OPEN.decay} 秒`, `弦の ${STRING.damping} と、管の ${OPEN.damping}`], [`${STRING.decay} s for the string and ${OPEN.decay} s for the pipe`, `${STRING.damping} for the string and ${OPEN.damping} for the pipe`]);
-    // 見どころが変わらないことは、outcomes.test.ts と outcomes-blown-*.test.ts（TST-03・TST-07）で確かめている
+    // 見どころが変わらないことは、outcomes.test.ts と outcomes-blown-*.test.tsと outcomes-stiff.test.ts（TST-03・TST-07・TST-08）で確かめている
     expectWords(noteTextOf('about', 5), ['どれも 20% ずつ増減', `${EXPERIMENTS.length} つの実験`], ['raised or lowered by 20%', `the ${EXPERIMENTS.length} experiments`]);
   },
 };

@@ -350,7 +350,7 @@ it('1x では、高さと音名と、2 本の違いを書く（UI-09・UI-10）'
     const { note, gap, fundamentals } = sceneAt('playing', 0, 'eighth', 1);
     return [id, fundamentals.map((value) => Math.round(value)), `${note.step} ${note.octave}`, gap?.kind ?? null];
   });
-  expect(kinds).toEqual([['string-1', [220], '9 3', null], ['open-pipe-1', [440], '9 4', null], ['closed-pipe-1', [220], '9 3', null], ['pluck-end-1', [220], '9 3', null], ['pluck-middle-1', [220], '9 3', null], ['beats-1', [440, 443], '9 4', 'beat']]);
+  expect(kinds).toEqual([['string-1', [220], '9 3', null], ['open-pipe-1', [440], '9 4', null], ['closed-pipe-1', [220], '9 3', null], ['pluck-end-1', [220], '9 3', null], ['pluck-middle-1', [220], '9 3', null], ['beats-1', [440, 443], '9 4', 'beat'], ['thick-string-1', [88], '5 2', null], ['stiff-string-1', [88], '5 2', null], ['stiff-long-1', [60], '11 1', null], ['stiff-short-1', [60], '11 1', null]]);
 });
 
 it('吹く管の鳴り始めは、吹く強さと、吹いている長さ（UI-10、要件 8.3）', () => {

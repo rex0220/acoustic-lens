@@ -1,0 +1,8 @@
+{
+  "format": "acoustic-lens-instrument",
+  "version": 1,
+  "name": "短い硬い弦",
+  "bodies": [
+    { "type": "string", "length": 0.65, "tension": 37.5, "diameter": 1.0, "stiffness": 207, "decay": 4, "damping": 0.06, "pluck": { "at": 23, "height": 3 } }
+  ]
+}

@@ -110,11 +110,12 @@ function startStory(kind: Kind, scene: SceneOf<keyof typeof BEGINS>, text: Text)
     }
     const pulls = scene.plucks.flatMap(({ at, height }, i) => {
       const values = [`${at}%`, millimetres(height)] as const;
-      return [scene.plucks.length > 1 ? of(count(i + 1), t.pulled(...values)) : (kind === 'strings' ? t.bothPulled : t.pulled)(...values), t.split(millimetres(height / 2))];
+      const split = scene.isStiff ? [t.rounded, t.splitStiff] : [t.split(millimetres(height / 2))];
+      return [scene.plucks.length > 1 ? of(count(i + 1), t.pulled(...values)) : (kind === 'strings' ? t.bothPulled : t.pulled)(...values), ...split];
     });
-    return [...pulls, playing.idealString];
+    return [...pulls, scene.isStiff ? playing.stiffString : playing.idealString];
   };
-  const title = t.titles[scene.kind !== 'pulled' ? scene.kind : kind === 'strings' ? 'strings' : 'string'];
+  const title = t.titles[scene.kind !== 'pulled' ? scene.kind : scene.isStiff ? 'stiff' : kind === 'strings' ? 'strings' : 'string'];
   return { title, paragraphs: [told().join(gap), t.guide(controls.step, controls.begin[BEGINS[scene.kind]])] };
 }
 

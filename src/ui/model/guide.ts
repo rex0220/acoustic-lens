@@ -1,10 +1,11 @@
-// 実験の見どころを出すかと、いまの設定で足りないもの（UI-16、P34・P37、docs/architecture.md 6.3・7.9）。文は src/text/guide.ts が決める。
-import { type Run, steadyOf } from '../../engine';
+// 実験の見どころを出すかと、いまの設定で足りないもの（UI-16、P34・P37、docs/architecture.md 6.3・7.9・8.8）。文は src/text/guide.ts が決める。
+import { nextMark, type Run, steadyOf, stretchOf } from '../../engine';
 import { isSilent, type Scene } from '../../explain';
-import { type ExperimentId, type Guide, type Lack, type Leap, untouchedIn } from '../../share/experiments';
+import { type ExperimentId, type Guide, type Lack, type Leap, type Shift, untouchedIn } from '../../share/experiments';
 import type { Look } from '../../share/look';
 import { settingsOf } from '../../share/settings';
 import type { Player } from './player';
+import { louderIn } from './wave';
 
 /** 弾いて聴く実験。「前の音」「後の音」は、速さを 1x に替えて鳴らすので、遅い速さでも困らない */
 const isPlucked = (id: ExperimentId): boolean => id === 'string' || id === 'beats';
@@ -23,24 +24,44 @@ export function leapOf(soft: Run, hard: Run): Leap | null {
   return { overtone: to.overtone, interval, gone: numbers.filter((n) => before(n) && !after(n)), left: numbers.filter(after) };
 }
 
+/** 例に出す倍音。高い倍音ほど、ずれは大きく、音は小さい */
+const EXAMPLE = 8;
+/** 1/8 の目盛りを、1 倍音の波の 1 往復まで数える */
+function stepsIn(run: Run): number {
+  let steps = 0;
+  for (let tick = 0; tick < run.roundTrip; tick = nextMark(run, tick, 'eighth')) steps += 1;
+  return steps;
+}
+/** 整数倍からのずれ。どちらも硬い弦でなければ `null` */
+export function shiftOf(before: Run, after: Run): Shift | null {
+  const [from, to] = [stretchOf(before), stretchOf(after)];
+  if (from === null && to === null) return null;
+  const [own, its] = [from, to].map((stretch) => stretch?.cents[EXAMPLE - 1] ?? 0) as [number, number];
+  return { steps: stepsIn(after), number: EXAMPLE, cents: [own, its], louder: louderIn(before, after) };
+}
+
 /** 見どころ。出さないときは `null`。いまの状態だけで決め、実験を選んだばかりかは、覚えておかない（AD-24） */
 export function guideOf({ pair, speed, unit }: Pick<Player, 'pair' | 'speed' | 'unit'>, scene: Scene['kind'], { figure, span }: Look, isMuted: boolean): Guide | null {
   const id = scene === 'pulled' || scene === 'tap' || scene === 'blow' ? untouchedIn(pair) : null;
   if (id === null) return null;
   const isSlow = isPlucked(id) && speed !== 1;
   const lacks: Lack[] = [];
-  if (id === 'string' && unit !== 'eighth') lacks.push('unit');
-  if (id === 'string' && figure !== 'body') lacks.push('body'); // 行きと帰りの波は、大きい図にだけ描く（P39）
+  const isStepped = id === 'string' || id === 'stiff';
+  if (isStepped && unit !== 'eighth') lacks.push('unit');
+  if (isStepped && figure !== 'body') lacks.push('body'); // 行きと帰りの波は、大きい図にだけ描く（P39）
   if (id === 'beats' && !(figure === 'wave' && span === 'long')) lacks.push('wave');
+  if (id === 'stiff-length' && figure !== 'bars') lacks.push('bars');
   if (isSlow || isMuted) lacks.push(!isMuted ? 'slow' : isSlow ? 'silent' : 'muted');
   const [first, second = first] = pair.after.run.bodies.map(({ fundamental }) => fundamental);
   const sides = [pair.before, pair.after].flatMap((side) => (side === null ? [] : [{ ...settingsOf(side.definition), run: side.run }]));
+  const [one, other] = sides.map((side) => side.run);
   return {
     id,
     plucks: sides.flatMap(({ at }) => at ?? []),
     gap: Math.abs(second! - first!),
     pressures: sides.flatMap(({ blow }) => blow ?? []),
-    leap: sides.length === 2 ? leapOf(sides[0]!.run, sides[1]!.run) : null,
+    leap: one && other ? leapOf(one, other) : null,
+    shift: one && other ? shiftOf(one, other) : null,
     lacks,
   };
 }

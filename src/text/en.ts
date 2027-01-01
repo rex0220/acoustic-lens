@@ -15,6 +15,8 @@ export const en: Text = {
     blow: 'Keep blowing',
     'overblow-open': 'Blow harder (open)',
     'overblow-closed': 'Blow harder (closed)',
+    stiff: 'Stiff string',
+    'stiff-length': 'Long & short strings',
   },
   restart: 'Restart experiment',
   restartNote: 'Puts the chosen experiment back to how it opens.',
@@ -29,10 +31,15 @@ export const en: Text = {
     overblowClosed: (interval, overtone) => `A pipe with its left end closed cannot jump to harmonic 2. Blowing harder makes it jump ${interval}, to harmonic ${overtone}.`,
     strengths: (before, after) => `“♪ Before” is ${before}, “♪ After” is ${after}. “Before” is quieter.`,
     intervals: { octave: 'about one octave up', twelfth: 'about an octave and a fifth up' },
+    stiff: (steps, number, cents) =>
+      `Press “Step ▶” ${steps} times for one round trip of harmonic 1. Finer waves are faster, so the shape does not quite return. Higher harmonics sit further above whole multiples (harmonic ${number} by ${cents} cents). “♪ Before” has no stiffness, “♪ After” has it.`,
+    stiffLength: (number, long, short, quieter) =>
+      `Two strings, equally thick and almost equal in pitch. In “Harmonics”, see how far the bars are from the dotted lines: for harmonic ${number}, ${long} cents in the long string (before), ${short} cents in the short one (after). “♪ After” is about ${quieter} dB quieter.`,
     lacks: {
       unit: () => 'Set “Section” to “1/8”.',
       body: () => 'See “String/pipe”.',
       wave: () => 'See “Waveform”, “1 second”.',
+      bars: () => 'See “Harmonics”.',
       slow: (speed) => `No sound at ${speed}: choose “1x” to listen.`,
       muted: () => '“Mute” is on: turn it off to listen.',
       silent: () => 'No sound now: choose “1x”, turn off “Mute”.',
@@ -112,6 +119,7 @@ export const en: Text = {
       },
       octave: 'That is exactly one octave below an open pipe of the same length.',
       idealString: 'This is an ideal string with no stiffness.',
+      stiffString: 'This string resists bending.',
       idealPipe: 'This is an ideal pipe. A real one sounds slightly lower, because some air outside the open end moves along with it.',
       corrected: 'This includes the air outside the open end that moves along with the wave (the end correction).',
       beat: (one, other, count) => `Strings at ${one} and ${other} are sounding together. They add up when crest meets crest and cancel when crest meets trough, so the sound grows and shrinks ${count} times a second.`,
@@ -238,10 +246,12 @@ export const en: Text = {
       trips: (time, trips) => `In these ${time} the wave made ${trips} round trips.`,
     },
     start: {
-      titles: { string: 'The string is pulled into a triangle', strings: 'Two strings are pulled into triangles', tap: 'About to tap the left end of the pipe', blow: 'About to blow at the right end of the pipe' },
+      titles: { string: 'The string is pulled into a triangle', stiff: 'The string is pulled', strings: 'Two strings are pulled into triangles', tap: 'About to tap the left end of the pipe', blow: 'About to blow at the right end of the pipe' },
       pulled: (at, height) => `The string is pulled by ${height} at a point ${at} from the left end.`,
       bothPulled: (at, height) => `Both are pulled by ${height} at a point ${at} from the left end.`,
       split: (half) => `This triangle is the sum of a going wave and a returning wave, each ${half} high. When you let go, the going wave moves right and the returning wave moves left.`,
+      rounded: 'It resists bending, so it is round where it is pulled, not pointed.',
+      splitStiff: 'This shape is the sum of a going wave and a returning wave, each half as high. When you let go, the going wave moves right and the returning wave moves left.',
       tap: {
         open: (pressure, time) => `A pressure wave with a peak of ${pressure} will be sent in from the open left end over ${time}. There is no wave in the pipe yet.`,
         closed: (pressure, time) => `A pressure wave with a peak of ${pressure} will be sent in from the closed left end over ${time}. There is no wave in the pipe yet.`,
@@ -351,9 +361,9 @@ export const en: Text = {
     },
   },
   settings: {
-    names: { length: 'Length', tension: 'Tension', tension2: 'Tension 2', at: 'Plucked at', temperature: 'Temperature', radius: 'Radius', correction: 'End correction', decay: 'Decay time', blow: 'Blow pressure' },
+    names: { length: 'Length', tension: 'Tension', tension2: 'Tension 2', at: 'Plucked at', temperature: 'Temperature', radius: 'Radius', correction: 'End correction', decay: 'Decay time', blow: 'Blow pressure', diameter: 'Thickness', stiff: 'Stiffness' },
     firstTension: 'Tension 1',
-    units: { length: 'm', tension: 'N', tension2: 'N', at: '%', temperature: '°C', radius: 'mm', decay: 's', blow: 'Pa' },
+    units: { length: 'm', tension: 'N', tension2: 'N', at: '%', temperature: '°C', radius: 'mm', decay: 's', blow: 'Pa', diameter: 'mm' },
     kind: 'Kind',
     kinds: { string: 'String', strings: 'Two strings', open: 'Open pipe', closed: 'Closed pipe', 'blown-open': 'Open pipe, blown', 'blown-closed': 'Closed pipe, blown' },
     how: 'Played by',
@@ -382,6 +392,7 @@ export const en: Text = {
     wrong: (min, max) => `Enter a number from ${min} to ${max}`,
     long: (most) => `Use at most ${most} characters`,
     reasons: { same: 'This is the value now.', outside: 'Enter a number within the range.', long: 'The number is too long.' },
+    thicker: 'A thicker string is heavier, so it sounds lower.',
     note: 'Changing a value goes back to the start of the sound. Decay time is how long the fundamental takes to drop by 60 dB.',
   },
   compare: {

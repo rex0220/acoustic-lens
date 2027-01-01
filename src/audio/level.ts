@@ -1,4 +1,4 @@
-// 音の倍率と音量（AUD-01〜03、P9・P53、設計書 5.4・7.7）。ブラウザーの API は使わない。
+// 音の倍率と音量（AUD-01〜03、P9・P53、設計書 5.4・7.7・8.6）。ブラウザーの API は使わない。
 
 /** 出口の頭の大きさ。1 で切れるので、2 倍の余裕を取る。頭の求め方で、最大 6% 上回ることがあるため */
 const TOP = 0.5;
@@ -9,7 +9,7 @@ const FAINTEST = 0.01;
 export interface Loudness {
   readonly type: 'string' | 'pipe';
   readonly isBlown: boolean;
-  /** エンジンの `peakOf` の値 */
+  /** エンジンの `ceilingOf` の値。「減らない」硬い弦のほかは、`peakOf` と同じ */
   readonly peak: number;
 }
 

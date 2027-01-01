@@ -7,16 +7,16 @@ import { FIRST_LOOK, type Look } from '../src/share/look';
 import { applied, isSameInstrument, turned } from '../src/share/settings';
 import { decodeShare, encodeShare } from '../src/share/url';
 import { type Language, tellGuide, TEXTS } from '../src/text';
-import { guideOf, leapOf } from '../src/ui/model/guide';
+import { guideOf, leapOf, shiftOf } from '../src/ui/model/guide';
 import { openedFrom, openIn } from '../src/ui/model/opened';
 import type { Player } from '../src/ui/model/player';
-import { blown, runOf as runIn, stateOf } from './helpers';
+import { blown, runOf as runIn, stateOf, string, wire } from './helpers';
 import { studio } from './studio';
 
-// 実験の初めの見え方と、見どころ（UI-16・UI-17、TST-06。設計書 6.3・7.6・7.9）。画面を通した確かめは tests/ui/experiments.test.tsx。
+// 実験の初めの見え方と、見どころ（UI-16・UI-17、TST-06。設計書 6.3・7.6・7.9・8.8）。画面を通した確かめは tests/ui/experiments.test.tsx。
 
 const IDS = EXPERIMENTS.map(({ id }) => id);
-/** 要件 8.2・8.3 の表。製品を通さずに、ここに書く */
+/** 要件 8.2〜8.4 の表。製品を通さずに、ここに書く */
 const VIEWS: Readonly<Record<Experiment['id'], Pick<Look, 'figure' | 'span' | 'overtone' | 'tab'> & { readonly unit: string }>> = {
   string: { figure: 'body', span: 'short', overtone: null, tab: 'values', unit: 'eighth' },
   'open-closed': { figure: 'body', span: 'short', overtone: null, tab: 'compare', unit: 'eighth' },
@@ -25,9 +25,11 @@ const VIEWS: Readonly<Record<Experiment['id'], Pick<Look, 'figure' | 'span' | 'o
   blow: { figure: 'wave', span: 'long', overtone: null, tab: 'compare', unit: 'tenth' },
   'overblow-open': { figure: 'bars', span: 'short', overtone: null, tab: 'compare', unit: 'eighth' },
   'overblow-closed': { figure: 'bars', span: 'short', overtone: null, tab: 'compare', unit: 'eighth' },
+  stiff: { figure: 'body', span: 'short', overtone: null, tab: 'compare', unit: 'eighth' },
+  'stiff-length': { figure: 'bars', span: 'short', overtone: null, tab: 'compare', unit: 'eighth' },
 };
 
-describe('実験を選んだときに開くもの（UI-17、要件 8.2・8.3）', () => {
+describe('実験を選んだときに開くもの（UI-17、要件 8.2〜8.4）', () => {
   it.each(IDS)('%s: 見え方と 1 区間は、表のとおり。「後」を見て、鳴り始めから', (id) => {
     const { after, before, side, seconds, look, unit } = openingOf(id);
     const experiment = EXPERIMENTS.find((each) => each.id === id)!;
@@ -55,7 +57,7 @@ describe('実験を選んだときに開くもの（UI-17、要件 8.2・8.3）'
     expect(FIRST_LOOK).toEqual({ figure: 'body', span: 'short', overtone: null, tab: 'values' });
   });
   it('定義の名前から、使う実験が 1 つに決まる。2 つの実験が使う定義は、「後」に使うほう', () => {
-    expect(Object.keys(SAMPLES).map((name) => experimentWith(name as keyof typeof SAMPLES).id)).toEqual(['string', 'open-closed', 'open-closed', 'pluck', 'pluck', 'beats', 'blow', 'overblow-open', 'overblow-closed', 'overblow-closed']);
+    expect(Object.keys(SAMPLES).map((name) => experimentWith(name as keyof typeof SAMPLES).id)).toEqual(['string', 'open-closed', 'open-closed', 'pluck', 'pluck', 'beats', 'blow', 'overblow-open', 'overblow-closed', 'overblow-closed', 'stiff', 'stiff', 'stiff-length', 'stiff-length']);
   });
 });
 
@@ -100,16 +102,16 @@ describe('見どころ（UI-16）', () => {
     it.each(IDS)('%s: 選んだときの設定では、何も足さない', (id) => {
       expect(opened(id).lacks()).toEqual([]);
     });
-    it('1 区間が 1/8 でないことは、標準の弦だけに書く。ほかの実験では、どの長さでも書かない', () => {
+    it('1 区間が 1/8 でないことは、`Step` で見る、標準の弦と硬い弦だけに書く。ほかの実験では、どの長さでも書かない', () => {
       for (const id of IDS) for (const unit of ['eighth', 'round-trip', 'tenth'] as const) {
         const { player, lacks } = opened(id);
         player.setUnit(unit);
-        expect([id, unit, lacks()]).toEqual([id, unit, id === 'string' && unit !== 'eighth' ? ['unit'] : []]);
+        expect([id, unit, lacks()]).toEqual([id, unit, (id === 'string' || id === 'stiff') && unit !== 'eighth' ? ['unit'] : []]);
       }
     });
-    it('大きく見る図が足りないことは、うなり（1 秒の波形。P37）と、標準の弦（「弦と管」。P39）だけに書く', () => {
+    it('大きく見る図が足りないことは、うなり（1 秒の波形。P37）、標準の弦と硬い弦（「弦と管」。P39）、長い弦と短い弦（「倍音」）だけに書く', () => {
       for (const id of IDS) for (const figure of ['body', 'wave', 'bars'] as const) for (const span of ['short', 'long'] as const) {
-        const wants = id === 'beats' && !(figure === 'wave' && span === 'long') ? ['wave'] : id === 'string' && figure !== 'body' ? ['body'] : [];
+        const wants = id === 'beats' && !(figure === 'wave' && span === 'long') ? ['wave'] : (id === 'string' || id === 'stiff') && figure !== 'body' ? ['body'] : id === 'stiff-length' && figure !== 'bars' ? ['bars'] : [];
         expect([id, figure, span, opened(id).lacks({ figure, span })]).toEqual([id, figure, span, wants]);
       }
     });
@@ -141,7 +143,7 @@ const quoted = (sentence: string): string[] => [...sentence.matchAll(/「([^」]
 describe('見どころの文（UI-16、GEN-05）', () => {
   /** 辞書の、すべての文字。関数の返す文は入らない */
   const words = (value: unknown): string[] => (typeof value === 'string' ? [value] : typeof value === 'object' && value !== null ? Object.values(value).flatMap(words) : []);
-  const LACKS: readonly Lack[] = ['unit', 'body', 'wave', 'slow', 'muted', 'silent'];
+  const LACKS: readonly Lack[] = ['unit', 'body', 'wave', 'bars', 'slow', 'muted', 'silent'];
   const told = (id: Experiment['id'], language: Language, lacks: readonly Lack[] = LACKS): string => tellGuide({ ...guideFor(opened(id).player, id), lacks }, '1/200x', TEXTS[language]);
 
   it.each(['ja', 'en'] as const)('%s: 文に書いた画面の名前は、画面の字と、一字ずつ同じ。名前の中では、行を折らない', (language) => {
@@ -166,15 +168,17 @@ describe('見どころの文（UI-16、GEN-05）', () => {
       'Look for: “♪ Before” is the pipe when tapped, and it soon dies away. “♪ After” is the same pipe when blown, and it lasts as long as you blow: the breath makes up for what the wave loses.',
       'Look for: Blowing the same pipe harder makes the sound jump about one octave up, to harmonic 2. Harmonics 1, 3, 5 vanish and 2, 4, 6 stay. “♪ Before” is 100 Pa, “♪ After” is 500 Pa. “Before” is quieter.',
       'Look for: A pipe with its left end closed cannot jump to harmonic 2. Blowing harder makes it jump about an octave and a fifth up, to harmonic 3. “♪ Before” is 100 Pa, “♪ After” is 500 Pa. “Before” is quieter.',
+      'Look for: Press “Step ▶” 16 times for one round trip of harmonic 1. Finer waves are faster, so the shape does not quite return. Higher harmonics sit further above whole multiples (harmonic 8 by 147 cents). “♪ Before” has no stiffness, “♪ After” has it.',
+      'Look for: Two strings, equally thick and almost equal in pitch. In “Harmonics”, see how far the bars are from the dotted lines: for harmonic 8, 21 cents in the long string (before), 289 cents in the short one (after). “♪ After” is about 5 dB quieter.',
     ]);
     const start = plain('string', []);
-    expect(LACKS.map((lack) => plain('string', [lack]).slice(start.length))).toEqual([' Set “Section” to “1/8”.', ' See “String/pipe”.', ' See “Waveform”, “1 second”.', ' No sound at 1/200x: choose “1x” to listen.', ' “Mute” is on: turn it off to listen.', ' No sound now: choose “1x”, turn off “Mute”.']);
+    expect(LACKS.map((lack) => plain('string', [lack]).slice(start.length))).toEqual([' Set “Section” to “1/8”.', ' See “String/pipe”.', ' See “Waveform”, “1 second”.', ' See “Harmonics”.', ' No sound at 1/200x: choose “1x” to listen.', ' “Mute” is on: turn it off to listen.', ' No sound now: choose “1x”, turn off “Mute”.']);
     expect(plain('string', ['unit', 'silent'])).toBe(`${start} Set “Section” to “1/8”. No sound now: choose “1x”, turn off “Mute”.`);
   });
   it('日本語の、足りないものの文（設計書 6.3 の表）', () => {
     const plain = (lacks: readonly Lack[]): string => told('string', 'ja', lacks).replaceAll('\u00a0', ' ');
     const start = plain([]);
-    expect(LACKS.map((lack) => plain([lack]).slice(start.length))).toEqual(['1 区間は「1/8」にします。', '「弦と管」で見えます。', '「波形」の「1 秒」で見えます。', '1/200x では、音は出ません。「1x」で聴けます。', '消音中です。聴くときは、「消音」を外します。', 'いまは、音は出ません。「1x」を選び、「消音」を外します。']);
+    expect(LACKS.map((lack) => plain([lack]).slice(start.length))).toEqual(['1 区間は「1/8」にします。', '「弦と管」で見えます。', '「波形」の「1 秒」で見えます。', '「倍音」で見えます。', '1/200x では、音は出ません。「1x」で聴けます。', '消音中です。聴くときは、「消音」を外します。', 'いまは、音は出ません。「1x」を選び、「消音」を外します。']);
   });
 });
 
@@ -293,5 +297,63 @@ describe('見どころに書いたことが、計算と合う（UI-16、TST-02�
     expect(leapOf(runOf('open-pipe-1'), at(500))).toBeNull(); // たたいた管
     expect(leapOf(at(500), at(100))).toBeNull(); // 弱いほうへは、下がる
     expect(leapOf(at(100, 'closed'), at(500))).toBeNull(); // 閉管の基音から、開管の 2 倍音は、2 オクターブ
+  });
+
+  /** 聴く音の、`hertz` のあたりの、本当の高さ。1 秒の標本から、大きさが釣り合う真ん中を探す */
+  function heardNear(run: Run, hertz: number): number {
+    const sound = renderSound(run, 0, SAMPLE_RATE);
+    const size = (at: number): number => {
+      let [re, im] = [0, 0];
+      sound.forEach((value, i) => {
+        const angle = (2 * Math.PI * at * i) / SAMPLE_RATE;
+        const windowed = value * Math.sin((Math.PI * (i + 0.5)) / sound.length) ** 4;
+        re += windowed * Math.cos(angle);
+        im += windowed * Math.sin(angle);
+      });
+      return Math.log(Math.hypot(re, im));
+    };
+    let center = hertz;
+    for (let count = 0; count < 4; count += 1) {
+      const [low, middle, high] = [center - 1, center, center + 1].map(size) as [number, number, number];
+      center += (0.5 * (low - high)) / (low - 2 * middle + high);
+    }
+    return center;
+  }
+  const shiftHeard = (run: Run, n: number): number => 1200 * Math.log2(heardNear(run, harmonicsOf(stateOf(run, 0)).bodies[0]!.frequencies[n - 1]!) / (n * heardNear(run, run.bodies[0]!.fundamental)));
+  /** 1 往復した形の、初めの形との違い。引っぱった高さとの比 */
+  const changeIn = (run: Run): number => {
+    const [first, last] = [0, run.roundTrip].map((tick) => shapeOf(stateOf(run, tick), 0).total) as [Float64Array, Float64Array];
+    return Math.max(...first.map((value, i) => Math.abs(value - last[i]!))) / 0.003;
+  };
+  it('硬い弦: 1/8 の `Step` で 16 回で 1 往復。形は、硬さが無ければほぼ戻り、硬ければ戻らない。8 倍音は 147 セント高い。1〜12 倍音は、どちらも残る', () => {
+    const [thick, stiff] = [runOf('thick-string-1'), runOf('stiff-string-1')];
+    const { shift, leap } = guideFor(opened('stiff').player, 'stiff');
+    expect([shift, leap]).toEqual([shiftOf(thick, stiff), null]);
+    expect([shift!.steps, shift!.number, shift!.cents[0], Math.round(shift!.cents[1]), shift!.louder.toFixed(1)]).toEqual([16, 8, 0, 147, '3.2']);
+    // 硬さの無い弦の違いは、高い倍音から減った分だけ。減らない設定なら、ちょうど戻る。硬い弦は、減らなくても戻らない
+    expect([changeIn(thick) < 0.06, changeIn(stiff) > 0.1]).toEqual([true, true]);
+    const [still, moved] = [null, 207].map((stiffness) => changeIn(runIn(wire({ stiffness, decay: null })))) as [number, number];
+    expect([still < 1e-9, moved > 0.1]).toEqual([true, true]);
+    expect([Math.abs(shiftHeard(thick, 8)), Math.abs(shiftHeard(stiff, 8) - shift!.cents[1])].map((off) => off < 1)).toEqual([true, true]); // 聴く音から
+    for (const run of [thick, stiff]) expect(sounding(run, 0)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    const { stiffness: _, ...one } = SAMPLES['thick-string-1'].bodies[0]!;
+    const { stiffness: __, ...other } = SAMPLES['stiff-string-1'].bodies[0]!;
+    expect(one).toEqual(other); // 違うのは、硬さだけ
+  });
+  it('長い弦と短い弦: 太さは同じで、高さもほぼ同じ。8 倍音のずれは 21 セントと 289 セント。後の音は、約 5 dB 小さい', () => {
+    const [long, short] = [runOf('stiff-long-1'), runOf('stiff-short-1')];
+    const { shift } = guideFor(opened('stiff-length').player, 'stiff-length');
+    expect(shift!.cents.map(Math.round)).toEqual([21, 289]);
+    expect([long, short].map((run, i) => Math.abs(shiftHeard(run, 8) - shift!.cents[i]!) < 1)).toEqual([true, true]);
+    expect(Math.abs(1200 * Math.log2(heardNear(short, 60) / heardNear(long, 60)))).toBeLessThan(6);
+    expect([shift!.louder, decibels(loudAt(short, 0) / loudAt(long, 0))].map((value) => Math.abs(value + 5) < 0.5)).toEqual([true, true]);
+    expect(SAMPLES['stiff-long-1'].bodies[0]!.diameter).toBe(SAMPLES['stiff-short-1'].bodies[0]!.diameter);
+    for (const run of [long, short]) expect(sounding(run, 0)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+  it('ずれ: どちらも硬くなければ、書かない。片方だけなら、硬くないほうは 0', () => {
+    const [plain, thick, stiff] = [runIn(string()), runIn(wire({ stiffness: null })), runIn(wire())];
+    expect([shiftOf(plain, thick), shiftOf(plain, plain), shiftOf(runIn(blown(100)), plain)]).toEqual([null, null, null]);
+    expect([shiftOf(stiff, plain)!.cents[1], shiftOf(plain, stiff)!.cents[0]]).toEqual([0, 0]);
+    for (const id of IDS) expect([id, guideFor(opened(id).player, id).shift === null]).toEqual([id, id !== 'stiff' && id !== 'stiff-length']);
   });
 });

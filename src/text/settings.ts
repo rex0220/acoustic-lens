@@ -39,7 +39,7 @@ export const settingName = (key: SettingKey, kind: Kind, { settings: t }: Text):
 const withUnit = (written: string, unit: string): string => `${written}${unit === '%' ? '' : ' '}${unit}`;
 /** 値 1 つ。丸めずに書き、数には単位を付ける。`settings` に、その名前があること */
 export function settingText(key: SettingKey, settings: Settings, { settings: t }: Text): string {
-  if (key === 'correction') return t.corrections[settings.correction ? 'on' : 'off'];
+  if (key === 'correction' || key === 'stiff') return t.corrections[settings[key] ? 'on' : 'off'];
   const value = settings[key];
   return value === null ? t.noDecay : withUnit(writeNumber(value!), t.units[key]);
 }

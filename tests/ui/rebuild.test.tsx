@@ -27,8 +27,9 @@ function enter(name: string, value: string): void {
   fireEvent.submit(field(name));
 }
 const apply = (name: string): string => T.rebuild.applyName(name);
-/** 欄の横に書いてあること */
-const beside = (name: string): string => document.getElementById(field(name).getAttribute('aria-describedby')!)!.textContent;
+/** 欄に添えてあること。初めが、横の範囲か、決められないわけ。太さには、下の説明もある */
+const besides = (name: string): string[] => field(name).getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)!.textContent);
+const beside = (name: string): string => besides(name)[0]!;
 const experiment = (): string => screen.getByRole<HTMLSelectElement>('combobox').value;
 /** 押さえて動かす。離すのは `release` */
 function hold(name: string, ...values: number[]): void {
@@ -219,13 +220,17 @@ describe('組み替えの欄（UI-12・UI-13）', () => {
   it('種類ごとに、使う値だけを、いまの値と範囲と一緒に並べる', () => {
     open();
     const fields = () => screen.getAllByRole<HTMLInputElement>('textbox').map((each) => `${each.labels![0]!.textContent} ${each.value} ${beside(each.labels![0]!.textContent)}`);
-    expect(fields()).toEqual(['長さ 0.65 0.2〜1.5', '張力 80.65 20〜150', '弾く位置 23 5〜50', '減り方 4 1〜10']);
+    expect(fields()).toEqual(['長さ 0.65 0.2〜1.5', '張力 80.65 20〜150', '弾く位置 23 5〜50', '減り方 4 1〜10', '太さ 0.4 0.4〜1.2']);
+    expect(within(screen.getByRole('group', { name: '硬さ' })).getByRole('button', { pressed: true }).textContent).toBe('無');
     choose('beats');
     press('組み替え');
     expect(fields()).toEqual(['長さ 0.325 0.2〜1.5', '1 本目の張力 80.65 20〜150', '2 本目の張力 81.753 20〜150', '弾く位置 50 5〜50', '減り方 4 1〜10']);
+    const hasNote = (): boolean => screen.queryByText('太くすると、重くなるので、音は低くなります。') !== null;
+    expect([screen.queryByRole('group', { name: '硬さ' }), hasNote()]).toEqual([null, false]); // 弦 2 本では、太さも硬さも出さない（P64）
     choose('open-closed');
     press('組み替え');
     expect(fields()).toEqual(['長さ 0.39 0.2〜1.5', '気温 20 −10〜40', '管の半径 10 5〜20', '減り方 0.5 0.2〜10']);
+    expect([screen.queryByRole('group', { name: '硬さ' }), hasNote()]).toEqual([null, false]);
     choose('overblow-closed');
     press('組み替え');
     expect(fields()).toEqual(['長さ 0.39 0.2〜1.5', '気温 20 −10〜40', '管の半径 10 5〜20', '減り方 0.5 0.2〜10', '吹く強さ 500 20〜1200']);
@@ -302,6 +307,26 @@ describe('組み替えの欄（UI-12・UI-13）', () => {
     expect(field('減り方').value).toBe('');
     enter('減り方', '0.8');
     expect([changes(), isPressed('減らない')]).toEqual([['左の端 閉', '開口端補正 有', '減り方 0.8 秒'], false]);
+  });
+  it('太さと硬さ: 太さは数の欄、硬さは押したときに決まる。標準に戻すボタンで、1 つずつ戻る（UI-12、設計書 8.7）', () => {
+    open();
+    expect(besides('太さ')).toEqual(['0.4〜1.2', '太くすると、重くなるので、音は低くなります。']);
+    expect(besides('張力')).toEqual(['20〜150']);
+    const pressed = (): string => within(screen.getByRole('group', { name: '硬さ' })).getByRole('button', { pressed: true }).textContent;
+    enter('太さ', '1.3');
+    expect([changes(), besides('太さ')]).toEqual([[], ['0.4〜1.2 の数にしてください', '太くすると、重くなるので、音は低くなります。']]);
+    slide('時刻', 5000);
+    enter('太さ', '1');
+    expect([tick(), changes(), meter('基音の周波数'), pressed()]).toEqual([0, ['太さ 1 mm'], hertz(sample('thick-string-1').run.bodies[0]!.fundamental), '無']);
+    press('有');
+    expect([changes(), meter('基音の周波数'), pressed(), experiment()]).toEqual([['太さ 1 mm', '硬さ 有'], hertz(sample('stiff-string-1').run.bodies[0]!.fundamental), '有', 'string']);
+    press('太さを標準（0.4 mm）に戻す');
+    expect([changes(), field('太さ').value, pressed()]).toEqual([['硬さ 有'], '0.4', '有']);
+    press('硬さを標準（無）に戻す');
+    expect([changes(), meter('基音の周波数'), pressed()]).toEqual([[], '220.0 Hz', '無']);
+    choose('stiff');
+    press('組み替え');
+    expect([changes(), field('太さ').value, pressed()]).toEqual([['太さ 1 mm', '硬さ 有'], '1', '有']);
   });
   it('種類: 管どうしは値を引き継ぎ、弦と管の間は標準から始める。実験の欄も替わる', () => {
     open('open-closed');

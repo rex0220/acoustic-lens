@@ -37,7 +37,7 @@ describe('「前」の決め方の表', () => {
   });
   it('6: ほかの値を変えると、変える直前のものが「前」になる', () => {
     const pair = pluck(slide(start, 0.6), 40);
-    expect([settingsOf(pair.before!.definition), settingsOf(pair.after.definition)]).toEqual([{ length: 0.6, tension: 80.65, at: 23, decay: 4 }, { length: 0.6, tension: 80.65, at: 40, decay: 4 }]);
+    expect([settingsOf(pair.before!.definition), settingsOf(pair.after.definition)]).toEqual([{ length: 0.6, tension: 80.65, at: 23, decay: 4, diameter: 0.4, stiff: false }, { length: 0.6, tension: 80.65, at: 40, decay: 4, diameter: 0.4, stiff: false }]);
     expect(lengths(slide(pair, 0.7))).toEqual([0.6, 0.7, 'after']);
   });
   it('4: 種類の変更と、戻すボタンの後は、同じ値でも、続けての変更にしない', () => {

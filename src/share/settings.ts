@@ -1,5 +1,5 @@
-// 組み替えられる値（UI-12・UI-13、docs/architecture.md 5.11・5.12・7.6）。定義から取り出し、当てはめ、標準と比べる。
-import { type InstrumentDefinition, type Kind, kindOf, type Limit, LIMITS, type PipeDefinition, type StringDefinition } from '../engine';
+// 組み替えられる値（UI-12・UI-13、docs/architecture.md 5.11・5.12・7.6・8.5）。定義から取り出し、当てはめ、標準と比べる。
+import { type InstrumentDefinition, isStiff, type Kind, kindOf, type Limit, LIMITS, type PipeDefinition, type StringDefinition, STRINGS } from '../engine';
 import { type SampleId, SAMPLES } from '../samples';
 
 export type { SampleId };
@@ -20,13 +20,20 @@ export interface Values {
   readonly decay: number | null;
   /** 吹く強さ */
   readonly blow: number;
+  /** 太さ。弦が 1 本のときだけ */
+  readonly diameter: number;
+  /** 硬さの有る無し。弦が 1 本のときだけ */
+  readonly stiff: boolean;
 }
 export type SettingKey = keyof Values;
-export type NumberKey = Exclude<SettingKey, 'correction'>;
+/** 有るか無いかの、2 つから選ぶ値 */
+export type SwitchKey = 'correction' | 'stiff';
+export type NumberKey = Exclude<SettingKey, SwitchKey>;
+export const isSwitch = (key: SettingKey): key is SwitchKey => key === 'correction' || key === 'stiff';
 /** 値の組。その定義で使わない名前は、入れない */
 export type Settings = Partial<Values>;
 /** 並べる順。共有 URL でも同じなので、足すときは終わりに足す（SHR-01） */
-export const SETTING_KEYS = ['length', 'tension', 'tension2', 'at', 'temperature', 'radius', 'correction', 'decay', 'blow'] as const satisfies readonly SettingKey[];
+export const SETTING_KEYS = ['length', 'tension', 'tension2', 'at', 'temperature', 'radius', 'correction', 'decay', 'blow', 'diameter', 'stiff'] as const satisfies readonly SettingKey[];
 
 /** 画面で選べる種類。弦 2 本は、実験「うなり」だけのもの */
 export const KINDS = ['string', 'open', 'closed'] as const;
@@ -55,17 +62,28 @@ export function kindAfter(definition: InstrumentDefinition, choice: Choice): Exc
   return how === 'blow' ? `blown-${kind}` : kind;
 }
 
-export function settingsOf({ bodies: [body, second] }: InstrumentDefinition): Settings {
+export function settingsOf(definition: InstrumentDefinition): Settings {
+  const { bodies: [body, second] } = definition;
   const { length, decay } = body;
   if (body.type === 'pipe') return { length, temperature: body.temperature, radius: body.radius, correction: body.endCorrection, decay, ...(body.blow ? { blow: body.blow.pressure } : {}) };
-  return { length, tension: body.tension, ...(second === undefined ? {} : { tension2: second.tension }), at: body.pluck.at, decay };
+  const own = { length, tension: body.tension, at: body.pluck.at, decay };
+  return second === undefined ? { ...own, diameter: body.diameter ?? STRINGS.plainDiameter, stiff: isStiff(definition) } : { ...own, tension2: second.tension };
+}
+/** 太さと硬さの書き方。0.4 mm で硬さが無ければ、いままでの書き方にして、同じ弦の書き方を 1 通りにする（設計書 8.5） */
+function withThickness(string: StringDefinition, diameter: number, stiff: boolean): StringDefinition {
+  const { density: _, diameter: __, stiffness: ___, ...items } = string;
+  if (diameter === STRINGS.plainDiameter && !stiff) return { ...items, density: STRINGS.plainDensity };
+  return { ...items, diameter, stiffness: stiff ? STRINGS.steel : null };
 }
 /** 値を当てはめた、新しい定義。その定義で使わない名前は、読まない。範囲は、ここでは見ない */
 export function applied(definition: InstrumentDefinition, changes: Settings): InstrumentDefinition {
   // その定義で使う名前は、すべてそろう
-  const { length, tension, tension2, at, temperature, radius, correction, decay, blow } = { ...settingsOf(definition), ...changes } as Values;
+  const { length, tension, tension2, at, temperature, radius, correction, decay, blow, diameter, stiff } = { ...settingsOf(definition), ...changes } as Values;
   const bodies = definition.bodies.map((body: StringDefinition | PipeDefinition, index) => {
-    if (body.type === 'string') return { ...body, length, tension: index === 0 ? tension : tension2, decay, pluck: { ...body.pluck, at } };
+    if (body.type === 'string') {
+      const string = { ...body, length, tension: index === 0 ? tension : tension2, decay, pluck: { ...body.pluck, at } };
+      return definition.bodies.length === 1 ? withThickness(string, diameter, stiff) : string;
+    }
     const pipe = { ...body, length, temperature, radius, endCorrection: correction, decay };
     return body.blow ? { ...pipe, blow: { ...body.blow, pressure: blow } } : pipe;
   });
@@ -84,8 +102,8 @@ export function isSameInstrument(one: InstrumentDefinition, other: InstrumentDef
 
 /** 数で書く値の範囲。その定義で使う名前だけを渡す */
 export function limitOf(definition: InstrumentDefinition, key: NumberKey): Limit {
-  const { length, tension, at, decay } = LIMITS.string;
-  const limits: Partial<Record<NumberKey, Limit>> = isPipe(definition) ? LIMITS.pipe : { length, tension, tension2: tension, at, decay };
+  const { length, tension, at, decay, diameter } = LIMITS.string;
+  const limits: Partial<Record<NumberKey, Limit>> = isPipe(definition) ? LIMITS.pipe : { length, tension, tension2: tension, at, decay, diameter };
   return limits[key]!;
 }
 
@@ -93,7 +111,9 @@ export function limitOf(definition: InstrumentDefinition, key: NumberKey): Limit
 export function standardOf(definition: InstrumentDefinition): Settings {
   const { kind, how } = chosenIn(definition);
   const standard = settingsOf(sampleOf(BASES[how === null ? 'string' : how === 'blow' ? 'blown-open' : 'open']));
-  return kind === null ? { ...standard, tension2: standard.tension! } : standard;
+  if (kind !== null) return standard;
+  const { diameter: _, stiff: __, ...own } = standard; // 弦が 2 本なら、太さと硬さは選べない
+  return { ...own, tension2: standard.tension! };
 }
 /** 標準と違うもの。`pair` は、弦が 2 本。`left` は、左の端が閉じていること。`how` は、吹くこと */
 export type Difference = 'pair' | 'left' | 'how' | SettingKey;

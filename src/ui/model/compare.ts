@@ -4,7 +4,7 @@ import { SETTING_KEYS, settingsOf, type SettingKey } from '../../share/settings'
 import type { Player } from './player';
 import { otherIn } from './rebuild';
 import type { Source } from './source';
-import { peakFor } from './wave';
+import { louderIn } from './wave';
 
 export interface Moment {
   readonly source: Source;
@@ -46,6 +46,6 @@ export function comparisonOf({ pair, source, state }: Pick<Player, 'pair' | 'sou
     after,
     isOtherKind: kindOf(from) !== kindOf(to),
     changed: SETTING_KEYS.filter((key) => old[key] !== undefined && now[key] !== undefined && old[key] !== now[key]),
-    louder: from.bodies[0].type === to.bodies[0].type ? 20 * Math.log10(peakFor(after.source.run) / peakFor(before.source.run)) : null,
+    louder: from.bodies[0].type === to.bodies[0].type ? louderIn(before.source.run, after.source.run) : null,
   };
 }
