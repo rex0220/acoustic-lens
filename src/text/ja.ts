@@ -33,12 +33,12 @@ export const ja = {
     pipes: '長さは同じなのに、左の端を閉じると 1 オクターブ低くなり、偶数倍音が無くなります。「♪ 前の音」が開管、「♪ 後の音」が閉管です。',
     pluck: (end: string, middle: string) => `真ん中を弾くと、偶数倍音が無くなり、柔らかい音になります。「♪ 前の音」が端の近く（${end}）、「♪ 後の音」が真ん中（${middle}）です。`,
     beats: (gap: string) => `高さが ${gap} Hz 違う 2 本の弦です。「▶ 弾く」で、1 秒に ${gap} 回、大きくなったり小さくなったりします。波形のくびれが、静かな所です。`,
-    blow: '「♪ 前の音」は、管をたたいた音で、すぐに消えます。「♪ 後の音」は、同じ管を吹いた音で、吹いている間は続きます。波が往復する間に失われる分を、息が足しているからです。',
+    blow: '「♪ 前の音」は、管をたたいた音で、すぐに消えます。「♪ 後の音」は、同じ管を吹いた音で、吹いている間は続きます。波が失う分を、息が足すからです。',
     /** 跳んだ先の高さと、その倍音の番号、無くなる倍音と残る倍音 */
-    overblowOpen: (interval: string, overtone: string, gone: string, left: string) => `管は同じなのに、強く吹くと、${interval}の音（${overtone} 倍音）に跳びます。${gone} 倍音は無くなり、${left} 倍音が残ります。`,
+    overblowOpen: (interval: string, overtone: string, gone: string, left: string) => `管は同じでも、強く吹くと、${interval}の音（${overtone} 倍音）に跳びます。${gone} 倍音は無くなり、${left} 倍音が残ります。`,
     overblowClosed: (interval: string, overtone: string) => `左の端を閉じた管は、2 倍音には跳べません。強く吹くと、${interval}の音（${overtone} 倍音）に跳びます。`,
     /** 「前」と「後」の、吹く強さ */
-    strengths: (before: string, after: string) => `「♪ 前の音」が ${before}、「♪ 後の音」が ${after} です。前の音は、小さく聴こえます。`,
+    strengths: (before: string, after: string) => `「♪ 前の音」が ${before}、「♪ 後の音」が ${after} です。前の音は小さく聴こえます。`,
     intervals: { octave: 'ほぼ 1 オクターブ上', twelfth: 'ほぼ 1 オクターブと 5 度上' } satisfies Record<Leap['interval'], string>,
     /** いまの設定では足りないもの。渡すのは、いまの速さ */
     lacks: {

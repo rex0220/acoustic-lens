@@ -163,14 +163,12 @@
 }
 
 /* 吹く管。図の上に息の出口が、下の説明に息と目盛りの文が増えるので、その分だけ、図の欄を高くする（2B-12、7.8）。
+   ただし、解説と合わせて窓の高さ（少なくとも 34rem）を越えない（UI-01）。
    「前」と「後」のどちらかが吹く管なら、同じ高さにする。聴き比べで、下の欄が動かないように */
 @media (max-width: 47.99rem) {
-  .lead.has-breath {
-    max-height: max(100svh, 39rem);
-  }
   .has-breath > .figure {
     height: calc(96vw + 5rem);
-    min-height: 24rem;
+    min-height: 22.5rem; /* 34rem から、いちばん低い解説の欄と、すき間を引いた残り */
   }
 }
 
@@ -209,14 +207,23 @@
     font-size: 0.6875rem;
     line-height: 1.3;
   }
-  /* 高さ 320 の窓では、解説と図の絵が一度に入り、図の下の説明の終わりだけが、窓の下へ出る */
   .lead.has-breath {
-    min-height: 23rem;
+    min-height: 20rem;
     max-height: none;
   }
   .has-breath > .figure {
     height: auto;
     min-height: 0;
+  }
+  .has-breath > .story {
+    max-height: max(17rem, calc(100svh - 0.75rem)); /* ほかの実験と同じ高さ */
+  }
+}
+/* そのうち、もっと低い窓の「弦と管」。説明がいちばん長いときも、絵の高さを 120 ピクセル残す。
+   解説と絵は一度に入り、絵の下の説明の終わりだけが、窓の下へ出る */
+@media (min-width: 30rem) and (max-width: 47.99rem) and (max-height: 22.49rem) {
+  .lead.has-breath[data-figure='body'] {
+    min-height: 23rem;
   }
 }
 
@@ -236,7 +243,7 @@
   }
   .changes {
     min-height: 1.5rem;
-    max-height: 3.125rem; /* 2 行まで。多ければ、中を送る */
+    max-height: 4.75rem; /* 3 行まで。吹く管で値を 8 つ変えると、幅 900 までの窓で 3 行になる。多ければ、中を送る */
     grid-area: 1 / 1 / 2 / 3;
   }
   .figure {

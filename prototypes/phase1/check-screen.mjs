@@ -28,6 +28,8 @@ const probe = `(async () => {
   // 動いている間の並びは、音の無い遅い速さと、1x の両方で見る。1x は、鳴り終わる前に調べ終わらないことがあるので、そのつど鳴らし直す
   const slow = async (i) => { group('速さ', 'Speed').children[i].click(); await drawn(); };
   const mute = async () => { controls().find((e) => /^(消音|Mute)$/.test(e.textContent)).click(); await drawn(); };
+  // 時刻（秒）へ移る。つまみの右の端が、鳴り終わり
+  const seek = async (seconds) => { const s = [...document.querySelectorAll('.controls label')].find((e) => /^(時刻|Time)/.test(e.textContent)).querySelector('input'); const end = { 'overblow-open': 2.5, 'overblow-closed': 2.5, blow: 2.5 }[one('select').value] ?? 10; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, String(Math.round((Number(s.max) * seconds) / end))); s.dispatchEvent(new Event('input', { bubbles: true })); await drawn(); };
   const SCENES = {
     '始め 標準の弦': async () => { await choose('string'); await slow(1); },
     '始め 標準の弦 足りない': async () => { await choose('string'); await slow(1); await mute(); group('1 区間', 'Section').children[2].click(); await drawn(); },
@@ -50,6 +52,22 @@ const probe = `(async () => {
     // 値を 6 つ変え、「前の音」「後の音」も出た、いちばん混んだ並び（5.11）
     '管を組み替え': async () => { await choose('open-closed'); await tab(1); const [length, temperature, radius] = fields(); await write(length, '1.2345'); await write(temperature, '-7.25'); await write(radius, '12.75'); group('開口端補正', 'End correction').children[1].click(); await drawn(); [...document.querySelectorAll('[data-field=decay] button')].at(-1).click(); await drawn(); await press(STEP); },
     '弦 2 本を組み替え': async () => { await choose('beats'); await tab(1); const [, tension, , , decay] = fields(); await write(tension, '101.25'); await write(decay, '3.125'); group('移る', 'Go to').children[2].click(); await drawn(); },
+    // 吹く管（付録 C.25）。初めの 3 つは、いちばん長い見どころの文
+    '始め 吹き続ける': async () => { await choose('blow'); },
+    '始め 吹き続ける 足りない': async () => { await choose('blow'); await mute(); },
+    '始め 強く吹く 開': async () => { await choose('overblow-open'); },
+    '始め 強く吹く 閉': async () => { await choose('overblow-closed'); },
+    '吹く 開 返る': async () => { await choose('overblow-open'); await seek(1); for (let i = 0; i < 3; i += 1) await press(STEP); },
+    '吹く 開 口': async () => { await choose('overblow-open'); await seek(1); await press(STEP); },
+    '吹く 閉 口': async () => { await choose('overblow-closed'); await seek(1); await press(STEP); },
+    '吹く 育つ途中': async () => { await choose('blow'); await seek(0.1); },
+    '吹く 続く': async () => { await choose('blow'); for (let i = 0; i < 10; i += 1) await press(STEP); },
+    '吹き終わり': async () => { await choose('overblow-closed'); group('移る', 'Go to').children[1].click(); await drawn(); },
+    '吹く 後': async () => { await choose('overblow-open'); await seek(2.1); await press(STEP); },
+    '吹く 前の音': async () => { await choose('blow'); one('.changes [role=group] button').click(); await drawn(); await press(STEP); },
+    '鳴らない': async () => { await choose('blow'); await tab(1); await write(one('[data-field=blow] input'), '40'); await seek(1); await new Promise((ok) => setTimeout(ok, 700)); },
+    '吹く 閉 1x': async () => { await choose('overblow-closed'); await press(BEGIN); },
+    '吹く管を組み替え': async () => { await choose('overblow-closed'); await tab(1); const [length, temperature, radius] = fields(); await write(length, '1.2345'); await write(temperature, '-7.25'); await write(radius, '12.75'); await write(one('[data-field=blow] input'), '1123.5'); group('開口端補正', 'End correction').children[1].click(); await drawn(); [...document.querySelectorAll('[data-field=decay] button')].at(-1).click(); await drawn(); await seek(1); await press(STEP); },
     '弾く位置の終わり': async () => { await choose('pluck'); group('移る', 'Go to').children[2].click(); await drawn(); },
   };
   if (${Boolean(process.env.SILENT)}) { globalThis.AudioContext = undefined; for (const name of Object.keys(SCENES)) if (!name.endsWith('1x')) delete SCENES[name]; }
@@ -60,7 +78,7 @@ const probe = `(async () => {
     // 実験を選ぶと消えるので、場面を作ってから出す
     if (note === 'problem') { location.hash = ''; location.hash = 'v=9'; } if (note === 'manual') { await flush(); [...document.querySelectorAll('header button')].find((e) => /^(URL をコピー|Copy URL)$/.test(e.getAttribute('aria-label'))).click(); } if (note) await drawn();
     const isRebuilt = scene.endsWith('組み替え');
-    if (isRebuilt !== (document.querySelectorAll('[data-change]').length === 6 && one('.changes [role=group]') !== null)) add('組み替えが、できていない', scene);
+    const changes = document.querySelectorAll('[data-change]').length; if (isRebuilt !== (changes === (scene.startsWith('吹く') ? 8 : 6) && one('.changes [role=group]') !== null)) add('組み替えが、できていない', scene);
     for (const lang of ['ja', 'en']) for (const show of isRebuilt ? [1, 2] : [0]) for (const fig of isRebuilt ? [0] : [0, 0.5, 1, 1.5, 2]) for (const open of innerWidth < 48 * rem ? [false, true] : [false]) {
       one('button[lang=' + lang + ']').click(); await flush();
       group('詳しい値', 'Details').children[show].click(); await flush();
@@ -79,9 +97,9 @@ const probe = `(async () => {
         if (guide !== scene.startsWith('始め')) add('見どころが、出るはずと違う', at);
         if (guide && !big && first.bottom > pane.bottom - 4) add('見どころが、送らないと読めない ' + Math.round(first.bottom - pane.bottom + 4), at);
         const isShown = (e) => e && box(e).width > 0;
-        // 見ていない側の枠線（6.5）。弦 2 本の側があるとき、「前」が無いとき、同じ定義のときは出ない
+        // 見ていない側の枠線（6.5）。弦 2 本の側があるとき、「前」が無いとき、同じ定義のとき、「前」が鳴り終わった後（吹く 続く）、「前」が鳴らないとき（吹く管を組み替え）は出ない
         const base = scene.replace(' 足りない', ''), outlines = [...document.querySelectorAll('[data-part=outline]')].filter(isShown);
-        const wants = ['始め 開管と閉管', '始め 弾く位置', '弾く位置 前の音', '閉管', '閉管 1x', '管を組み替え', 'たたいている途中', '弾く位置の終わり', '弦と閉管', '閉管と弦', '減り方が違う'].includes(base) && (fig === 2 || innerWidth >= 48 * rem);
+        const wants = ['始め 開管と閉管', '始め 弾く位置', '弾く位置 前の音', '閉管', '閉管 1x', '管を組み替え', 'たたいている途中', '弾く位置の終わり', '弦と閉管', '閉管と弦', '減り方が違う', '始め 吹き続ける', '始め 強く吹く 開', '始め 強く吹く 閉', '吹く 開 返る', '吹く 開 口', '吹く 閉 口', '吹く 育つ途中', '吹き終わり', '吹く 後', '吹く 前の音', '鳴らない', '吹く 閉 1x'].includes(base) && (fig === 2 || innerWidth >= 48 * rem);
         if (wants !== outlines.length > 0) add('枠線が、出るはずと違う', at + ' ' + outlines.length);
         for (const e of outlines) { const b = e.getBBox(), r = box(e.ownerSVGElement); if (b.x < 0 || b.x + b.width > r.width || b.y < 0) add('枠線が、枠の外', at); }
         // 重なりの字（6.7）。「弦と管」を大きく見て、止まっているときだけ。「前の音」の場面は、止めた時刻が決まらないので見ない。
@@ -94,14 +112,15 @@ const probe = `(async () => {
       if (note && !big && (innerWidth >= 1200 ? innerHeight >= 600 : innerWidth >= 768 && innerHeight >= 680)) { const over = document.documentElement.scrollHeight - innerHeight; if (over > 64) add('知らせの分より、高くなる ' + over, at); }
       if (note === 'manual' && box(one('.notice input')).width < 150) add('URL の欄が狭い ' + Math.round(box(one('.notice input')).width), at);
       if (note && !big && box(one('.notice')).bottom > innerHeight) add('知らせが、窓に入らない', at);
-      { const [a, ...rest] = [one('h1'), ...document.querySelectorAll('header button, header select')].map(box); if (innerWidth >= (lang === 'ja' ? 320 : 390) && !big && rest.some((b) => b.top >= a.bottom)) add('題名の行が 2 段になる', at); }
+      { const [a, ...rest] = [one('h1'), ...document.querySelectorAll('header button, header select')].map(box); /* 幅 360 より狭い窓では、「強く吹く（開管）」の名前が入らず、2 段になる */ if (innerWidth >= (lang === 'ja' ? (one('select').value.startsWith('overblow') ? 360 : 320) : 390) && !big && rest.some((b) => b.top >= a.bottom)) add('題名の行が 2 段になる', at); }
       if (document.documentElement.scrollWidth > innerWidth) add('横にはみ出す ' + (document.documentElement.scrollWidth - innerWidth), at);
       const panels = [...document.querySelectorAll('header, .notice, .controls, .story, .figure, .minis > section, .meters-panel, .values, .changes')].filter((e) => box(e).width > 0);
       panels.forEach((a, i) => panels.slice(i + 1).forEach((b) => { if (hit(box(a), box(b))) add('欄が重なる ' + a.className.slice(0, 40) + ' / ' + b.className.slice(0, 40), at); }));
       for (const e of [...panels, ...document.querySelectorAll('.scroll-pane')]) if (e.scrollWidth > e.clientWidth + 1) add('中身が横にはみ出す ' + e.className.slice(0, 40) + ' ' + (e.scrollWidth - e.clientWidth), at);
       for (const e of document.querySelectorAll('.notice p, .notice button, .controls button, .controls label, .controls p:not(.sr-only), header button, header h1, .figure button, .figure-note p, .changes button, .changes b, .values button, .values input, .compare :is(th, td)')) if (box(e).width > 0 && (e.scrollWidth > e.clientWidth + 1 || box(e).right > innerWidth)) add('文字が切れる', at + ' ' + e.textContent.slice(0, 30));
-      for (const e of document.querySelectorAll('.meters dt, .meters dd')) if (e.scrollWidth > e.clientWidth + 1 || box(e).right > box(one('.meters-panel')).right) add('計測が切れる', at + ' ' + e.textContent);
-      if (!big && innerWidth < 768 && (innerWidth >= 480 && innerHeight >= 272 || innerHeight >= 544)) { const [a, b] = [box(one('.story')), box(one('.figure'))]; const d = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top); if (d > innerHeight) add('解説と図が一度に入らない ' + Math.round(d - innerHeight), at); }
+      /* 「…」で省く欄なので、1 ピクセル足りないだけでも、終わりの字が消える。字の幅をじかに測る */ const wide = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; };
+      for (const e of document.querySelectorAll('.meters dt, .meters dd')) if (wide(e) > box(e).width + 0.05 || e.scrollWidth > e.clientWidth + 1 || box(e).right > box(one('.meters-panel')).right) add('計測が切れる', at + ' ' + e.textContent);
+      if (!big && innerWidth < 768 && (innerWidth >= 480 && innerHeight >= 272 || innerHeight >= 544)) { /* 吹く管は、高さ 360 より低い窓では、図の下の説明の終わりが出てよい（7.8） */ const [a, b] = [box(one('.story')), box(one(innerHeight < 360 && one('.has-breath') ? '.figure .absolute' : '.figure'))]; const d = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top); if (d > innerHeight) add('解説と図が一度に入らない ' + Math.round(d - innerHeight), at); }
       const area = one('.figure .absolute'); if (box(area).height < (innerHeight < 320 ? 85 : 120)) add('図が小さすぎる', at + ' ' + Math.round(box(area).height));
       if (!big && innerWidth >= 1280 && box(one('.controls')).height > 80 && !one('.controls [role=status]').textContent) add('操作が 3 段になる', at);
       const m = one('.meters-panel'); if (m.scrollHeight > m.clientHeight + 1) add('計測が縦に切れる', at);

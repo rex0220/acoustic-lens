@@ -61,7 +61,7 @@ export function App() {
       <NoticeBar notice={share.notice} onClose={closeNotice} text={text} />
       <ControlPanel {...handle} onRestart={restart} text={text} />
       <main className="screen">
-        <div className={hasBreath ? 'lead has-breath' : 'lead'}>
+        <div data-figure={look.figure} className={hasBreath ? 'lead has-breath' : 'lead'}>
           <StoryPanel {...handle} look={look} text={text} />
           <FigurePanel handle={handle} look={look} onLook={see} text={text} />
         </div>

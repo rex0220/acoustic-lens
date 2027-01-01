@@ -24,10 +24,10 @@ export const en: Text = {
     pipes: 'The length is the same, but closing the left end makes the sound one octave lower and removes the even harmonics. “♪ Before” is the open pipe, “♪ After” the closed pipe.',
     pluck: (end, middle) => `Plucking the middle removes the even harmonics and gives a softer sound. “♪ Before” is near the end (${end}), “♪ After” is the middle (${middle}).`,
     beats: (gap) => `Two strings, ${gap} Hz apart. Press “▶ Pluck”: the sound swells and fades ${gap} times a second. It is quiet where the waveform is narrow.`,
-    blow: '“♪ Before” is the pipe when tapped, and it soon dies away. “♪ After” is the same pipe when blown, and it lasts as long as you blow: the breath makes up for what the wave loses on each round trip.',
-    overblowOpen: (interval, overtone, gone, left) => `The pipe is the same, but blowing harder makes the sound jump ${interval}, to harmonic ${overtone}. Harmonics ${gone} vanish and ${left} stay.`,
+    blow: '“♪ Before” is the pipe when tapped, and it soon dies away. “♪ After” is the same pipe when blown, and it lasts as long as you blow: the breath makes up for what the wave loses.',
+    overblowOpen: (interval, overtone, gone, left) => `Blowing the same pipe harder makes the sound jump ${interval}, to harmonic ${overtone}. Harmonics ${gone} vanish and ${left} stay.`,
     overblowClosed: (interval, overtone) => `A pipe with its left end closed cannot jump to harmonic 2. Blowing harder makes it jump ${interval}, to harmonic ${overtone}.`,
-    strengths: (before, after) => `“♪ Before” is ${before}, “♪ After” is ${after}. “Before” sounds quieter.`,
+    strengths: (before, after) => `“♪ Before” is ${before}, “♪ After” is ${after}. “Before” is quieter.`,
     intervals: { octave: 'about one octave up', twelfth: 'about an octave and a fifth up' },
     lacks: {
       unit: () => 'Set “Section” to “1/8”.',
@@ -528,6 +528,6 @@ export const en: Text = {
     centroid: 'Spectral centroid',
     centroidStruck: 'Centroid after tap',
     energy: 'Energy left',
-    bases: { lasting: 'Pitch, note, wavelength and centroid are the values while the tone lasts.', now: 'Pitch, note and wavelength are those of the strongest harmonic of the pipe.', silent: 'Nothing is sounding, so there is no pitch.' },
+    bases: { lasting: 'Pitch, note, wavelength, centroid: while the tone lasts.', now: 'Pitch, note, wavelength: strongest harmonic of the pipe.', silent: 'Nothing is sounding, so there is no pitch.' },
   },
 };

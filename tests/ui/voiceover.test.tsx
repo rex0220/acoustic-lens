@@ -98,6 +98,24 @@ describe('VoiceOver の手順書（UI-15、REL-05）', () => {
     expect([at > 0, rows[at + 1]]).toEqual([true, written('5-6')]);
   });
 
+  it('5: 吹く実験。音を出すボタン、吹く強さのつまみ、「移る」、「鳴らし方」', () => {
+    show();
+    choose('blow');
+    expect(stateOf(screen.getByRole('combobox'))).toBe(written('5-7'));
+    const told = namesIn(written('5-8'));
+    expectOrder([button('▶ 吹く'), slider('吹く強さ')], told);
+    const between = controls().slice(controls().indexOf(screen.getByRole('combobox')) + 1, controls().indexOf(slider('吹く強さ')));
+    expect(between).toContain(button('▶ 吹く')); // 実験の欄から、つまみまでの途中にある
+    const from = stateOf(slider('吹く強さ'));
+    fireEvent.keyDown(slider('吹く強さ'), { key: 'ArrowRight' });
+    fireEvent.keyUp(slider('吹く強さ'), { key: 'ArrowRight' });
+    settle();
+    expect(`${from} から ${stateOf(slider('吹く強さ'))} へ`).toBe(written('5-9'));
+    expectOrder(controls(screen.getByRole('group', { name: '移る' })), namesIn(written('5-10')));
+    press('組み替え');
+    expectOrder(controls(screen.getByRole('group', { name: '鳴らし方' })), namesIn(written('5-11')));
+  });
+
   it('6: 知らせ。どれも、読み上げに届く場所に出る', async () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.resolve() } });
     show();

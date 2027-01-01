@@ -10,6 +10,7 @@ import { type PlayerHandle, usePlayer } from '../../src/ui/hooks/use-player';
 import { breathValuesOf } from '../../src/ui/model/jet';
 import type { Side } from '../../src/ui/model/rebuild';
 import { type Source, sourceOf } from '../../src/ui/model/source';
+import { BarsFigure } from '../../src/ui/panels/BarsFigure';
 import { fitting } from '../../src/ui/panels/chart';
 import { ControlPanel } from '../../src/ui/panels/ControlPanel';
 import { FigurePanel, MiniFigures } from '../../src/ui/panels/Figures';
@@ -156,6 +157,17 @@ describe('吹いた音の、倍音の棒（UI-08、P52・P56・UI-20）', () => 
     showPair({ before: WEAK, after: STRONG, tick: at(WEAK, 1), look });
     expect(words('tag')).toEqual(['続いているときの値']);
     expect(note()).toBe(`枠線は、前（高さ ${hertz(soundOf(WEAK).pitch)}、管の 1 倍音）どちらも、いちばん強い倍音が 0 dB です。音の大きさの差は出ません。 続いているときの値です。 棒や枠線の無い所は、−50 dB より小さい倍音です。`);
+  });
+  it('文字を大きくした狭い窓では、「dB」に重ならないように、短い字にする（付録 C.25）', () => {
+    showPair({ before: WEAK, after: STRONG, tick: at(WEAK, 1), look });
+    const tagAt = (width: number, rootText: number, text = TEXTS.ja): string | null => {
+      const { container, unmount } = render(<BarsFigure handle={handle} size={{ width, height: 400, rootText }} isSmall={false} look={{ ...FIRST_LOOK, ...look }} text={text} />);
+      const tag = container.querySelector('[data-part=tag]')!.textContent;
+      unmount();
+      return tag;
+    };
+    expect([tagAt(250, 16), tagAt(250, 32), tagAt(480, 32)]).toEqual(['続いているときの値', '続く音', '続いているときの値']);
+    expect([tagAt(250, 16, TEXTS.en), tagAt(250, 32, TEXTS.en)]).toEqual(['while the tone lasts', 'lasting']);
   });
   it('鳴らない側は、そう書く。自分の側なら棒が 1 本も無く、相手の側なら枠線が無い。もう一方の棒は残る', () => {
     const bars = (): number => large().querySelectorAll('[data-bar]').length;

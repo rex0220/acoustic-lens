@@ -1,11 +1,11 @@
-// README の写真を撮る（設計書 5.13、付録 C.13）。言語ごとに 2 枚。どちらも、案内の手順に出る場面。終わりに、リンクの見出しの画像（6.9）を 1 枚。
+// README の写真を撮る（設計書 5.13、付録 C.13）。言語ごとに 3 枚。初めの 2 枚は、案内の手順に出る場面。3 枚めは、吹いている管（付録 C.25）。終わりに、リンクの見出しの画像（6.9）を 1 枚。
 // 撮る前に、画面の言語・大きい図・時刻・値が、README の写真の説明（画像は index.html の og:image:alt）に書いた数と合うかを確かめ、違えば撮らずに止める（1G-06）。撮った後は、目でも見る。
 // 使い方: check-screen.mjs と同じように配ってから、node prototypes/phase1/photos.mjs [写真を置く場所（無ければ docs/images。画像は public/card.png）]
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { launch } from './chrome.mjs';
 const to = process.argv[2] ?? fileURLToPath(new URL('../../docs/images', import.meta.url)); mkdirSync(to, { recursive: true });
-const NAMES = { ja: { readme: 'README.ja.md', body: '弦と管', bars: '倍音', compare: '前と後', bounced: '左の端' }, en: { readme: 'README.md', body: 'String/pipe', bars: 'Harmonics', compare: 'Before and after', bounced: 'left end' } };
+const NAMES = { ja: { readme: 'README.ja.md', body: '弦と管', bars: '倍音', compare: '前と後', bounced: '左の端', breath: '息: 中へ 88%' }, en: { readme: 'README.md', body: 'String/pipe', bars: 'Harmonics', compare: 'Before and after', bounced: 'left end', breath: 'Breath: 88% in' } };
 /** README の、その写真の説明 */
 const altOf = (lang, photo) => new RegExp(`!\\[([^\\]]+)\\]\\(docs/images/${photo}-${lang}\\.png\\)`).exec(readFileSync(new URL(`../../${NAMES[lang].readme}`, import.meta.url), 'utf8'))[1];
 /** リンクの見出しの、画像の説明 */
@@ -32,6 +32,10 @@ for (const [lang, n] of Object.entries(NAMES)) {
   await act(`await choose('open-closed'); for (let i = 0; i < 10; i += 1) await press('Step ▶'); await press('${n.bars}');`); // 値の欄は、初めから「前と後」（6.3）
   await check(page, lang, 'harmonics', n.bars, n.compare);
   await page.shot(`${to}/harmonics-${lang}.png`);
+  await page.open('about:blank'); await page.open(`http://127.0.0.1:${process.env.PORT ?? 4417}/acoustic-lens/#v=1&e=blow-open-strong-1&from=blow-open-1&t=1&tab=compare`);
+  await act(`document.querySelector('button[lang=${lang}]').click(); await wait(80); await press('Step ▶');`);
+  await check(page, lang, 'blow', n.body, n.compare, n.breath, '100 Pa', '500 Pa');
+  await page.shot(`${to}/blow-${lang}.png`);
 }
 // リンクの見出しの画像（P36）。「開管と閉管」の、12 回めの Step。小さい図の枠線と、「前と後」の表も入る
 await page.size(1200, 630); await page.open(`http://127.0.0.1:${process.env.PORT ?? 4417}/acoustic-lens/`);

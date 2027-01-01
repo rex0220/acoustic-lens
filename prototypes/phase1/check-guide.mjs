@@ -33,11 +33,15 @@ for (const lang of only ? [only] : ['ja', 'en']) {
     () => { const [after, reset, step] = pick(8, 0, 1, 2); return `await press(${q(after)}, 150); await press(${q(reset)}); await steps(${q(step)}, 4); await steps(${q(step)}, 16); const half = story(); await steps(${q(step)}, 16); window.early = { half };`; },
     () => `await press(${q(guide[9].names[0])}, 200); window.early = { table: document.querySelector('.compare').innerText.replace(/\\s+/g, ' '), bars: document.querySelectorAll('.figure-large svg [data-bar], .figure svg [data-bar]').length, silent: [...document.querySelectorAll('svg [data-part=silent]')].length, outlines: document.querySelectorAll('svg [data-part=outline]').length, note: document.querySelector('.figure-note').innerText.replace(/\\s+/g, ' ') };`,
     () => { const [sample, length, begin] = ja ? pick(10, 1, 2, 3) : pick(10, 0, 2, 3); return `await choose(${q(sample)}); await slide(${q(length)}, '0.325'); await press(${q(begin)}, 600); const half = document.querySelector('.meters').innerText.replace(/\\n+/g, ' '); await press(${q(guide[10].resultNames[ja ? 1 : 0])}, 300); const back = document.querySelector('.meters').innerText.replace(/\\n+/g, ' '); document.querySelectorAll('.controls button')[1].click(); window.early = { half, back };`; },
+    // 12。前を鳴り終わりまで聴き、後は 1 秒の所と、息を止めた後を見る
+    () => { const [sample, before, after] = ja ? pick(11, 1, 2, 3) : pick(11, 0, 2, 3); return `await choose(${q(sample)}); await press(${q(before)}, 900); const ends = clock(); await press(${q(after)}, 1000); const lasting = clock() + ' ' + story(); await wait(1150); const stopped = clock() + ' ' + story(); document.querySelectorAll('.controls button')[1].click(); window.early = { ends, lasting, stopped };`; },
+    // 13。つまみの目盛りは、強さの対数
+    () => { const [blow, begin] = pick(12, 0, 1); return `const meters = () => document.querySelector('.meters').innerText.replace(/\\n+/g, ' '); const soft = meters(); await slide(${q(blow)}, String(Math.log(500).toFixed(4))); await press(${q(begin)}, 900); const hard = meters(); document.querySelectorAll('.controls button')[1].click(); window.early = { soft, hard };`; },
   ];
   if (go.length !== guide.length) { bad += 1; console.log(`手順の数が違う: ${guide.length}`); }
   if (state === 'changed') {
     const names = await act(`document.querySelector('header button[aria-haspopup=dialog]').click(); await wait(100); const p = [...document.querySelectorAll('dialog p')][1]; const list = [...p.querySelectorAll('strong')].map((s) => s.textContent); [...document.querySelectorAll('dialog button')].at(-1).click(); await wait(100); return list;`);
-    const [mute, again] = ja ? [names[2], names[5]] : [names[2], names[5]], sample = ja ? names[4] : names[3];
+    const [mute, again] = [names[3], names[6]], sample = ja ? names[5] : names[4]; // 初めの 3 つは、音を出すボタン
     console.log(`${lang} 手順の前: ${mute} → ${sample} → ${again}`);
     try {
       await act(`await press(${q(mute)}); await slide(${q(ja ? '長さ' : 'Length')}, '0.5'); await press(${q(ja ? '波形' : 'Waveform')}); await press(${q(ja ? '組み替え' : 'Rebuild')}); await press(${q(ja ? '0.1 秒' : '0.1 s')}); await press('Step ▶', 500);`);

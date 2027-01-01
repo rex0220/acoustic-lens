@@ -7,7 +7,7 @@ const cents = (one: number, other: number): number => 1200 * Math.log2(one / oth
 const outcomes = outcomesOf('blow-closed-1', 'blow-closed-strong-1');
 
 it('100 Pa では基音、500 Pa では 3 倍音で鳴る。高さは、ほぼ 1 オクターブと 5 度上。強いほうが、大きく聴こえる', () => {
-  expect(outcomes).toHaveLength(1 + 256 + TRAVEL_COUNT);
+  expect(outcomes).toHaveLength(1 + 2 + 256 + TRAVEL_COUNT);
   for (const [soft, hard] of outcomes) {
     expect([soft.sound?.overtone, hard.sound?.overtone], soft.label).toEqual([1, 3]);
     expect(Math.abs(cents(hard.sound!.pitch, soft.sound!.pitch) - 1200 * Math.log2(3)), soft.label).toBeLessThan(50); // 文に書く呼び方は、半音に丸めて選ぶ

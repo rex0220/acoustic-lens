@@ -12,12 +12,12 @@ Acoustic Lens is a teaching tool for the sound of strings and pipes that runs in
 
 ## What you can do
 
-- **Listen.** `▶ Pluck` (or `▶ Tap` for a pipe) plays the sound at its real speed. The swing is too fast to see, so it is shown in slow motion.
+- **Listen.** `▶ Pluck` (or `▶ Tap` or `▶ Blow` for a pipe) plays the sound at its real speed. The swing is too fast to see, so it is shown in slow motion.
 - **Go forward and back.** `Step ▶` goes on to the next mark of the length you choose (1/8, round trip or 0.1 s), and `◀ Step Back` goes back to the previous mark. Every value at a given moment is the same, whether you reach it going forward or back. 1/8 is an eighth of the time a wave takes from end to end. At `1/200x` and `1/1000x`, your eyes can follow the waves.
-- **Read what happened.** A short text built from the calculated values tells you at which end a wave bounced and how, why the pitch is what it is, and why the weak harmonics are weak.
-- **Compare three figures.** See the waves inside the string or pipe, the waveform and the bars for the harmonics. Except while it moves at 1x, all 3 show the same moment. You can also lay the shape of a single harmonic, with its nodes and antinodes, over the figure.
-- **Rebuild and compare.** Change the length, the tension, where you pluck, whether an end of the pipe is open or closed, the temperature, the radius, the end correction or the decay time, and see the values before and after side by side, at the same moment. In the figure of the harmonics, the side you are not looking at is laid over the bars as outlines. `♪ Before` and `♪ After` let you compare by ear. Values that differ from the standard are always listed, and you can restore them one by one.
-- **Share a moment.** `Copy URL` makes a link that opens the same string or pipe at the same time, in the same view.
+- **Read what happened.** A short text built from the calculated values tells you at which end a wave bounced and how, why the pitch is what it is, and why the weak harmonics are weak. If a pipe does not sound when blown, it also tells you what to change to make it sound.
+- **Compare three figures.** See the waves inside the string or pipe, the waveform and the bars for the harmonics. In a blown pipe, you also see the breath that crosses its mouth bend into and out of the pipe. Except while it moves at 1x, all 3 show the same moment. While a pipe is being blown, though, the harmonics are the values while the tone lasts. You can also lay the shape of a single harmonic, with its nodes and antinodes, over the figure.
+- **Rebuild and compare.** Change the length, the tension, where you pluck, whether an end of the pipe is open or closed, whether the pipe is tapped or blown, the blowing pressure, the temperature, the radius, the end correction or the decay time, and see the values before and after side by side, at the same moment. In the figure of the harmonics, the side you are not looking at is laid over the bars as outlines. `♪ Before` and `♪ After` let you compare by ear. Values that differ from the standard are always listed, and you can restore them one by one.
+- **Share a moment.** `Copy URL` makes a link that opens the same string or pipe at the same time, in the same view. Only when the blowing pressure is right at the point where the sounding harmonic changes, a different harmonic may sound on another device or browser.
 - **Read the guide.** `?` in the top right opens a guide with first steps, an explanation of the screen, sound terms and what is calculated. The sound and the motion go on while you read.
 
 The interface is in English and Japanese.
@@ -38,15 +38,18 @@ When you choose an experiment, the explanation tells you what to press and what 
 
 ![The experiment with open and closed pipes: on the left, bars for the harmonics: the filled bars are the closed pipe, where the odd ones remain and the even ones have no bar and are marked about 0, and the white outlines are the open pipe, which has the even ones too; on the right, an explanation, the cross-section of the pipe, the waveform, and a table comparing the open pipe at 440.0 Hz with the closed pipe at 220.0 Hz](docs/images/harmonics-en.png)
 
+![Blow harder (open), 1 s after the start: on the left, the cross-section of the pipe and the pressure curve, with the green line of the breath crossing the open right end from top to bottom and bending into the pipe; on the right, an explanation, the waveform, bars for the harmonics, and a table comparing 435.2 Hz at 100 Pa with 873.6 Hz at 500 Pa](docs/images/blow-en.png)
+
 ## What is real and what is not
 
 - The motion, the numbers and the sound all come from one and the same calculation. It moves a going wave and a returning wave, and turns them back at the ends. No separately made sounds are used.
 - The string has no stiffness, and in the pipe, waves travel only along its length. They are ideal ones, and do not reproduce the sound of a real instrument.
-- The weight of the string, how fast the sound fades, and the shape of the tap on the pipe are **placeholder values** of the right size. For the list of placeholder values, press `?` and open “About the calculation”.
+- The weight of the string, how fast the sound fades, the shape of the tap on the pipe, and the size of the mouth where it is blown are **placeholder values** of the right size. For the list of placeholder values, press `?` and open “About the calculation”.
 - The stiffness and stretching of the string, the difference between swinging up and down and swinging sideways, and the width of the finger are not calculated. In a real string, stiffness makes the high harmonics a little higher than whole multiples.
 - The body of the instrument and the echo of the room are not calculated.
 - The sound that leaves through the ends of the string or the open ends of the pipe is treated as if it were lost evenly along the whole length.
-- A pipe is sounded by tapping its left end 1 time. The sound of blowing into it is not calculated.
+- The blown tone is calculated with a simple form of equations used in research on flutes. It is not matched to a particular flute. The roughness and noise of the breath, instruments that vibrate lips or a reed, and movements of the mouth while blowing are not calculated.
+- In this calculation, a closed pipe blown gently has even harmonics of about 0. Real panpipes do have even harmonics, and on high notes they come close to the odd ones ([Fletcher, 2005](https://doi.org/10.1121/1.1815132)).
 - While it moves at 1x, the figure shows shapes from the last period in turn, so that they look like a slow swing. That is not the real speed. The swing of the string and the moves of the air are drawn larger, and below the figure you can read how many times larger.
 
 Everything runs in your browser. Neither the sound nor the settings are sent to a server. Only your choice of language is remembered by the browser. It has been checked in Chrome on macOS.
@@ -57,6 +60,8 @@ Everything runs in your browser. Neither the sound nor the settings are sent to 
 |---|---|
 | The ratio of specific heats, the gas constant and the pressure of air | The values for dry air in [U.S. Standard Atmosphere, 1976](https://ntrs.nasa.gov/citations/19770009539) (NASA-TM-X-74335) |
 | The end correction | The theoretical value of [Levine and Schwinger (1948)](https://link.aps.org/doi/10.1103/PhysRev.73.383). Their paper gave 0.6133, and it is corrected to 0.6127 as pointed out in [a preprint of 2026](https://arxiv.org/abs/2612.01816) |
+| The equations of the breath in a blown pipe | The equations for flutes in [Terrien and others (2014)](https://arxiv.org/abs/1403.7487). One simple part is added: the faster a sway is, the less of it the breath carries |
+| The size of the mouth where a pipe is blown | Values from research on a recorder in [Auvray and others (2015)](https://arxiv.org/abs/1601.05545), used here as placeholder values |
 
 Every value and the full list of placeholder values are in appendix A.1 of [docs/architecture.md](docs/architecture.md) (in Japanese).
 

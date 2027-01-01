@@ -12,7 +12,7 @@ export const helpEn: HelpTexts = {
   newTab: '(opens in a new tab)',
   start: {
     intro: 'Acoustic Lens lets you step the waves inside a string or a pipe forward and back, and see and hear how they set the pitch and the tone. It calculates an ideal string with no stiffness and an ideal pipe where waves travel only along its length, so it does not reproduce the sound of a real instrument.',
-    before: '[▶ Pluck] and [▶ Tap] make a sound. If you wear headphones, turn the volume of your device down first. You can follow these steps from the first screen. If you have already changed something, or came here from a URL that someone gave you, start by turning [Mute] off, choosing [Standard string] under [Experiment], and pressing [Restart experiment]. On a narrow screen, [Restart experiment] is under [More controls].',
+    before: '[▶ Pluck], [▶ Tap] and [▶ Blow] make a sound. If you wear headphones, turn the volume of your device down first. You can follow these steps from the first screen. If you have already changed something, or came here from a URL that someone gave you, start by turning [Mute] off, choosing [Standard string] under [Experiment], and pressing [Restart experiment]. On a narrow screen, [Restart experiment] is under [More controls].',
     steps: [
       ['Choose [Standard string] under [Experiment], set [Speed] to [1x], and press [▶ Pluck].', 'A tone of 220.0 Hz (A3) starts, gets quieter, and ends after 4 seconds. The swing is too fast to see, so the figure shows it in slow motion.'],
       ['Press [▶ Pluck] again, and press [⏸ Pause] while it is sounding.', 'The sound stops, and you see the shape of the string at that moment. Press [▶ Resume] in the same place to hear the rest.'],
@@ -25,6 +25,8 @@ export const helpEn: HelpTexts = {
       ['Press [♪ After], then [Reset], press [Step ▶] 4 times, and count from there in the same way.', 'After 16 presses, the shape has its sign reversed. The first shape comes back at press 32. At the closed end, the wave returns without changing its sign. It takes twice as long to repeat, so the tone is one octave lower.'],
       ['Choose [Harmonics] above the figure.', 'The filled bars are “after”, the closed pipe. Even harmonics such as 2, 4 and 6 are [about 0], while odd harmonics such as 1, 3 and 5 remain. The white outlines are “before”, the open pipe, which has the even harmonics too. This is why the two pipes differ in tone.'],
       ['Choose [Standard string] under [Experiment], move [Length] to 0.325 m, and press [▶ Pluck].', 'Half the length gives twice the frequency: 440.0 Hz (A4), one octave higher. Press [Restore] under [Changed values] to put the length back.'],
+      ['Choose [Keep blowing] under [Experiment], and compare [♪ Before] and [♪ After].', '“Before” is an open pipe that is tapped, and it ends after 0.5 s. “After” is the same pipe, blown, and it sounds at 435.2 Hz while the breath goes on. The tone grows, and then goes on at the same loudness. When the breath stops at 2 s, it fades away. The breath makes up for what the wave loses on each round trip.'],
+      ['Move [Blow pressure] to 500 Pa, and press [▶ Blow].', 'The pipe is the same, but the tone rises from 435.2 Hz to 873.6 Hz, about one octave. Stronger breath crosses the mouth of the pipe sooner, so it feeds harmonic 2 of the pipe more than the fundamental.'],
     ],
     experiments: {
       heading: 'What to look for in the 7 experiments',
@@ -49,21 +51,22 @@ export const helpEn: HelpTexts = {
     {
       heading: 'Explanation and figures',
       rows: [
-        ['[What is happening]', 'Puts what is going on now into words, using the calculated values. When you have just chosen an experiment, it begins with what to look for. With [Step ▶], it tells you at which end a wave bounced, and how. At [1x], it tells you the pitch, and why some harmonics are weak.'],
+        ['[What is happening]', 'Puts what is going on now into words, using the calculated values. When you have just chosen an experiment, it begins with what to look for. With [Step ▶], it tells you at which end a wave bounced, and how. At [1x], it tells you the pitch, and why some harmonics are weak. If a pipe does not sound when you blow, it tells you why, and what to change to make it sound.'],
         ['[String/pipe]', 'A string is drawn as its shape. A pipe is drawn as a cross-section, with the pressure curve below it. The orange line is [Going →], the dotted teal line is [← Returning], and the white line is their [Sum].', 'In the cross-section, red is high pressure, blue is low, and the dots move as the air moves. The side blocked by a thick upright line is a [closed end]. The side with nothing drawn is an [open end]. When the pipe is tapped, the [closed end] moves right by as much as it pushes the air in, and stays there. The pressure curve below is drawn where the air is at rest, so it does not move with the wall.'],
+        ['[Breath]', 'The bright green line in the figure of a blown pipe. It crosses the [open end] on the right from top to bottom. The triangle below it is the edge of the mouth, where the breath splits between the inside and the outside of the pipe. As you press [Step ▶], the line bends in and out by turns.', 'While it is stopped, you can also read what % is going in now. While it moves at [1x], you see how far the line swings instead. When the blowing ends, the line of the breath disappears.'],
         ['[Overlay harmonic]', 'Choose from harmonics 1–5 to lay the shape of that harmonic over [String/pipe] as a dashed line. A filled circle is a [node], and a hollow circle is an [antinode]. These are the places for that harmonic taken alone. The other harmonics sound at the same time, so the string or the air may move even at a node.'],
-        ['[Waveform]', 'The shape of the sound you hear. [3 periods] shows the shape of each swing. [1 second] shows how the sound fades, and the beats.'],
-        ['[Harmonics]', 'Bars show the levels of harmonics 1–12, with the largest as 0 dB. A harmonic below −50 dB has no bar, and is marked [about 0].', 'When there is a “before” and an “after”, the side you are not looking at is laid over the bars as white outlines. The strongest harmonic of each side is 0 dB, so the outlines do not show which is louder. There are no outlines when “before” and “after” have the same settings, when either side has 2 strings, or after the other side has ended.'],
+        ['[Waveform]', 'The shape of the sound you hear. [3 periods] shows the shape of each swing. [1 second] shows how the sound grows and fades, and the beats.'],
+        ['[Harmonics]', 'Bars show the levels of harmonics 1–12, with the largest as 0 dB. A harmonic below −50 dB has no bar, and is marked [about 0]. While a pipe is being blown, the bars are the values while the tone lasts.', 'When there is a “before” and an “after”, the side you are not looking at is laid over the bars as white outlines. The strongest harmonic of each side is 0 dB, so the outlines do not show which is louder. There are no outlines when “before” and “after” have the same settings, when either side has 2 strings, or after the other side has ended.'],
       ],
-      note: 'Choose one figure to see large. The other two are shown small (not on a narrow screen). The swing of the string and the moves of the air and the closed end are tiny, so they are drawn larger. Below the figure you can read how many times larger. While it moves at [1x], shapes from the last period are shown in turn, so that they look like 1 swing a second. That is not the real speed.',
+      note: 'Choose one figure to see large. The other two are shown small (not on a narrow screen). The swing of the string and the moves of the air and the closed end are tiny, so they are drawn larger. Below the figure you can read how many times larger. The breath is drawn larger than the pipe. While it moves at [1x], shapes from the last period are shown in turn, so that they look like 1 swing a second. That is not the real speed.',
     },
     {
       heading: 'Values',
       rows: [
         ['[Changed values]', 'Lists everything that differs from the standard string or pipe. [Restore] puts them back to standard one at a time.'],
-        ['[Readings]', '[Fundamental], [Note (A4=440 Hz)], [Wave speed], [Wavelength], [Spectral centroid] and [Energy left], at the current moment. With 2 strings, the note is replaced by how the two pitches differ, such as [Beats per second].'],
-        ['[Values]', 'The energy left, as the share of each harmonic. It also gives the frequencies and the sound scale. For an open pipe, it gives the [Flow through the pipe] too.'],
-        ['[Rebuild]', 'Changes the kind of string or pipe, and its length, tension, plucking point, temperature, radius and decay time. The range you can enter is shown beside each value.'],
+        ['[Readings]', '[Fundamental], [Note (A4=440 Hz)], [Wave speed], [Wavelength], [Spectral centroid] and [Energy left], at the current moment. With 2 strings, the note is replaced by how the two pitches differ, such as [Beats per second].', 'For a blown pipe, the [Pitch] that is sounding takes the place of the [Fundamental], and the [Wavelength] is that of the same tone. You can also read which harmonic of the pipe it is. While the pipe is being blown, these are the values while the tone lasts.'],
+        ['[Values]', 'The energy left, as the share of each harmonic. It also gives the frequencies and the sound scale. For an open pipe, it gives the [Flow through the pipe] too. For a blown pipe, it gives the [Speed of the breath], the [Travel time of the breath], what the breath adds and what is lost.'],
+        ['[Rebuild]', 'Changes the kind of string or pipe, and its length, tension, plucking point, blowing pressure, temperature, radius and decay time. The range you can enter is shown beside each value. For a pipe, choose [Tapping] or [Blowing] under [Played by].'],
         ['[Before and after]', 'Puts the pitch, wavelength, centroid and harmonics before and after a change side by side, at the same moment.'],
       ],
     },
@@ -76,7 +79,7 @@ export const helpEn: HelpTexts = {
         ['[⏸ Pause] and [▶ Resume]', 'Stop, and go on from the time shown now. They take turns in the same place.'],
         ['[Speed]', '[1x] is the real speed, and it makes a sound. [1/200x] and [1/1000x] let your eyes follow the waves, and are silent.'],
         ['[Volume] and [Mute]', 'The volume is −12 dB when the page opens. A louder setting is not remembered, so that the next visit does not start with a sudden loud sound.'],
-        ['The end of the sound', 'The sound ends when the fundamental has dropped by 60 dB. That takes 4 s for the standard string and 0.5 s for the standard pipe. With [No decay], it ends at 10 s.'],
+        ['The end of the sound', 'The sound ends when the fundamental has dropped by 60 dB. That takes 4 s for the standard string and 0.5 s for the standard pipe. For a blown pipe, the breath stops at 2 s and the count starts there, so it ends at 2.5 s with the standard decay time. With [No decay], it ends at 10 s.'],
       ],
     },
     {
@@ -93,11 +96,11 @@ export const helpEn: HelpTexts = {
     {
       heading: 'Rebuilding and comparing',
       rows: [
-        ['[Length], [Plucked at] and [Left end]', 'These are among the controls. [Plucked at] is there for a string, and [Left end] for a pipe. If you change one while it sounds, it plays again from the start when you finish.'],
+        ['[Length], [Plucked at], [Blow pressure] and [Left end]', 'These are among the controls. [Plucked at] is there for a string, [Left end] for a pipe, and [Blow pressure] for a blown pipe. If you change one while it sounds, it plays again from the start when you finish.', 'The [Blow pressure] slider moves by 1 Pa up to 100 Pa, and by 10 Pa above that. The arrow keys go to the next value. For a finer value, enter it under [Rebuild].'],
         ['[Rebuild]', 'Changes the other values. Enter a number and press [Set]. It goes back to the start of the sound with that value.'],
         ['Before and after', 'When you change a value, what you had becomes “before”, and what you made becomes “after”. While you keep changing the same value, “before” stays what it was when you began.'],
         ['[♪ Before] and [♪ After]', 'Play each from the start at [1x]. Between strings, or between pipes, you also hear the difference in loudness as it is. The figures and values switch to the one you play.'],
-        ['[Restore]', 'Puts one of the [Changed values] back to standard. For a closed pipe, restoring [Left end] makes it an open pipe.'],
+        ['[Restore]', 'Puts one of the [Changed values] back to standard. For a closed pipe, restoring [Left end] makes it an open pipe. For a blown pipe, restoring [Played by] makes it a tapped pipe.'],
       ],
     },
     {
@@ -113,7 +116,7 @@ export const helpEn: HelpTexts = {
     },
     {
       heading: 'Showing it to someone',
-      rows: [['[Copy URL]', 'Copies a URL that opens the string or pipe you see, at the same time. On a narrow screen, it is the button with a chain. The “before” string or pipe, the chosen figure and the length of [Section] are the same too. The language, [Speed] and [Volume] stay as the other person has set them. Opening it does not make a sound.']],
+      rows: [['[Copy URL]', 'Copies a URL that opens the string or pipe you see, at the same time. On a narrow screen, it is the button with a chain. The “before” string or pipe, the chosen figure and the length of [Section] are the same too. The language, [Speed] and [Volume] stay as the other person has set them. Opening it does not make a sound.', 'If [Blow pressure] is right at the point where the sounding harmonic changes, a different harmonic may sound on another device or browser.']],
     },
     {
       heading: 'What is lost on reload',
@@ -129,7 +132,7 @@ export const helpEn: HelpTexts = {
       rows: [
         ['Going wave, returning wave', 'A wave moving right, and a wave moving left. The shape you see is always the sum of these 2.'],
         ['Reflection', 'A wave turning back at an end. At a fixed end of a string and at an open end of a pipe, it returns with its sign reversed. At a closed end of a pipe, the pressure returns with the same sign.'],
-        ['Round trip, period', 'A round trip is a wave going from end to end and back. A period is the time until the shape repeats: 1 round trip for a string or an open pipe, and 2 for a closed pipe.'],
+        ['Round trip, period', 'A round trip is a wave going from end to end and back. A period is the time until the shape repeats: 1 round trip for a string or an open pipe, and 2 for a closed pipe. It is shorter when a blown pipe sounds at a higher harmonic.'],
         ['Standing wave', 'A going wave and a returning wave added together, which seems to swing in place without moving along.'],
         ['Node, antinode', 'For one harmonic alone, the places that do not move, and the places that move the most.'],
         ['Open pipe, closed pipe', 'A pipe open at both ends, and a pipe closed at one end. Here, it is the left end that is closed.'],
@@ -157,6 +160,15 @@ export const helpEn: HelpTexts = {
         ['The sound you hear', 'For a string, it is the changing force on the left end. For a pipe, it is the sound that comes out of the open right end.'],
       ],
     },
+    {
+      heading: 'Blowing',
+      rows: [
+        ['Blow pressure (Pa)', 'The pressure inside the mouth of the player. The higher it is, the faster the breath. At the standard 100 Pa, the breath moves at 12.9 m/s.'],
+        ['Travel time of the breath', 'How long a sway of the breath takes to reach the edge of the mouth of the pipe. The harder you blow, the shorter it is.'],
+        ['Eddies at the mouth', 'Swirls made by the air going in and out at the mouth of the pipe. The sound loses energy there.'],
+        ['Jump', 'When the blowing pressure changes, the tone moves to a different harmonic of the pipe. On a flute, this is also called overblowing.'],
+      ],
+    },
   ],
   about: [
     {
@@ -167,7 +179,17 @@ export const helpEn: HelpTexts = {
         ['Wave speed', 'For a string, it comes from the tension and the weight of 1 m of string. For a pipe, it comes from the temperature.'],
         ['Decay', 'As the waves move, they are made a little smaller and rounder each time. This is why higher parts fade faster.'],
       ],
-      note: 'The state at any time is worked out directly from the start of the sound. Whatever order you move in, the values at the same time are the same.',
+      note: 'The state at any time is worked out from the start of the sound. Whatever order you move in, the values at the same time are the same.',
+    },
+    {
+      heading: 'How a blown pipe works',
+      rows: [
+        ['Why the tone lasts', 'The wave in the pipe moves the air at its mouth, and this bends the breath crossing there a little. The bent breath reaches the edge of the mouth a little later, and goes into and out of the pipe by turns. This pushes the returning wave, and makes up for what it loses on each round trip.'],
+        ['Why it stops growing', 'As the tone gets louder, the loss in eddies at the mouth grows faster than what the breath adds. Where the gain and the loss balance, the tone goes on at the same loudness.'],
+        ['Why it jumps when blown harder', 'The harder you blow, the sooner the breath arrives. It pushes the wave hardest when it takes about 0.3 of a period. When it arrives sooner, a higher harmonic, which has a shorter period, grows more strongly, and the tone jumps to it. A closed pipe resonates only at odd multiples, so it jumps to harmonic 3.'],
+        ['How it differs from a real flute', 'It is a simple set of equations for how a flute works. The size of the mouth and the like are placeholder values that are not matched to a particular flute. Even at the same pressure, a real flute may have a different pitch and loudness.'],
+        ['Even harmonics of a closed pipe', 'In this calculation, a closed pipe blown gently has even harmonics of about 0. Real panpipes do have even harmonics, and on high notes they come close to the odd ones (Fletcher, 2005).'],
+      ],
     },
     {
       heading: 'What is not calculated',
@@ -178,7 +200,9 @@ export const helpEn: HelpTexts = {
         ['Stretching, and the direction of the swing', 'The rise in tension during a large swing is not included, nor is the difference between swinging up and down and swinging sideways.'],
         ['Where the sound is lost', 'What leaves through the ends of the string or the open ends of the pipe is treated as if it were lost evenly along the whole length.'],
         ['Details at the ends of a pipe', 'The end correction changing for higher sounds, the effect of open ends on each other, and the sound from the left end are not included.'],
-        ['Blowing', 'A pipe is sounded by tapping its left end 1 time. The sound of blowing into it is not calculated.'],
+        ['Roughness and noise of the breath', 'A real flute has the hiss of the breath in its tone, and the tone wavers slightly. Here, the breath is perfectly smooth.'],
+        ['Lips and reeds', 'Instruments that sound by vibrating lips or a reed work differently from a flute. Here, only the way a flute works is calculated.'],
+        ['Changes at the mouth', 'Changing the distance to the edge, or the direction of the breath, while blowing is not included. The pressure does not change while blowing either.'],
       ],
     },
     {
@@ -186,6 +210,7 @@ export const helpEn: HelpTexts = {
       rows: [
         ['Sound scale', 'It is chosen so that, with [Volume] at 0 dB, the highest peak of the calculated sound is half of the most the device can put out. You can see it under [Values].'],
         ['Before and after', 'Between strings, or between pipes, the scale set by the louder one is used for both, so you can compare how loud they are. For a string and a pipe it is set separately, so their loudness cannot be compared.'],
+        ['A pipe that does not sound', 'If a blown sound peaks below 0.01 Pa, the scale is set as if it peaked at 0.01 Pa. This keeps the faint sound of the breath from being as loud as a normal tone.'],
       ],
     },
     {
@@ -193,6 +218,7 @@ export const helpEn: HelpTexts = {
       rows: [
         ['Air', 'The ratio of specific heats 1.4, the gas constant 287.053 J/(kg·K) and the pressure 101,325 Pa are the values for dry air in U.S. Standard Atmosphere, 1976.'],
         ['End correction', 'For each open end, 0.6127 times the radius of the pipe. This is the theoretical value of Levine and Schwinger (1948). Their paper gave 0.6133, and it is corrected here as pointed out in a preprint of 2026.'],
+        ['The equations of the breath', 'They are equations used in research on flutes (Terrien and others, 2014). One simple part is added here: the faster a sway is, the less of it the breath carries.'],
       ],
     },
     {
@@ -201,8 +227,9 @@ export const helpEn: HelpTexts = {
         ['String', 'The weight of 1 m of string, 0.986 g (worked out as a steel wire 0.4 mm thick), the standard tension of 80.65 N (which gives 220 Hz), and the 3 mm it is pulled.'],
         ['Pipe', 'The tap, which lasts 0.5 ms and peaks at a pressure of 100 Pa.'],
         ['Decay', 'The standard 4 s for the string and 0.5 s for the pipe. How much faster the higher parts fade: 0.06 for the string and 0.1 for the pipe.'],
+        ['Breath', 'The 4 mm from the mouth of the player to the edge, the breath 1 mm thick, and the edge 0.1 mm off the center of the breath are borrowed from research on a recorder (Auvray and others, 2015). There is no source for making the cross-section of the pipe 5 times as large as its mouth, or for taking 20 ms to start and stop the breath smoothly.'],
       ],
-      note: 'Placeholder values were chosen only to be of the right size. They were not measured on real things. When each of them was raised or lowered by 20%, what to look for in the 4 experiments did not change.',
+      note: 'Placeholder values were chosen only to be of the right size. They were not measured on real things. When each of them was raised or lowered by 20%, what to look for in the 7 experiments did not change. For values that set the travel time of the breath, such as the distance to the edge, the blowing pressure was adjusted to keep that time the same.',
     },
   ],
 };

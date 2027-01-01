@@ -39,9 +39,10 @@ export function MetersPanel({ player: { source, state }, text: { meters: t, comp
       <dl className="meters">
         {rows.map(([label, value], i) => (
           <div key={i} className="min-w-0">
-            <dt className="truncate text-[0.71875rem] leading-4 text-muted">{label}</dt>
-            {/* 2 本の周波数は長いので、字を詰める */}
-            <dd className="font-mono text-[0.9375rem] leading-5.5 font-semibold whitespace-nowrap tabular-nums max-md:text-[0.84375rem]">{i === 0 && second !== undefined ? <span className="text-[0.86em] tracking-tight">{value}</span> : value}</dd>
+            {/* 「高さ（管の 17 倍音）」は、わずかに入らないので、字の間を詰める */}
+            <dt className={`truncate text-[0.71875rem] leading-4 text-muted ${i === 0 && isBlown ? 'tracking-[-0.03em]' : ''}`}>{label}</dt>
+            {/* 2 本の周波数と、英語の「C♯6 +13 cents」は長いので、字を詰める */}
+            <dd className="font-mono text-[0.9375rem] leading-5.5 font-semibold whitespace-nowrap tabular-nums max-md:text-[0.84375rem]">{(i === 0 && second !== undefined) || (i === 1 && value.length > 12) ? <span className="text-[0.86em] tracking-tight">{value}</span> : value}</dd>
           </div>
         ))}
       </dl>

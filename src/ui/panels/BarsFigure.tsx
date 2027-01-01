@@ -44,7 +44,7 @@ export function BarsFigure({ handle, size, isSmall, text: { bars: t } }: FigureP
     const tagOf = (basis: Basis) => (basis === 'struck' || basis === 'lasting' ? t.tags[basis] : null);
     const [own, its] = [basisOf(source, shown), other === null ? null : basisOf(other.source, other.state)];
     const mine = tagOf(own);
-    if (its === null || its === own || its === 'silent') return mine?.[0] ?? null;
+    if (its === null || its === own || its === 'silent') return mine && fitting(mine, font, right - names);
     const theirs = tagOf(its);
     const [full, short] = ([0, 1] as const).map((i) => [...(mine ? [t.other.tag(t.other.bars[i], mine[i])] : []), ...(theirs ? [t.other.tag(t.other.outlines[i], theirs[i])] : [])]) as [string[], string[]];
     return full.length === 0 ? null : fitting([full.join(t.other.tagGap), short.join(t.other.tagGap), short[0]!], font, right - names);

@@ -163,9 +163,9 @@ describe('見どころの文（UI-16、GEN-05）', () => {
       'Look for: The length is the same, but closing the left end makes the sound one octave lower and removes the even harmonics. “♪ Before” is the open pipe, “♪ After” the closed pipe.',
       'Look for: Plucking the middle removes the even harmonics and gives a softer sound. “♪ Before” is near the end (10%), “♪ After” is the middle (50%).',
       'Look for: Two strings, 3 Hz apart. Press “▶ Pluck”: the sound swells and fades 3 times a second. It is quiet where the waveform is narrow.',
-      'Look for: “♪ Before” is the pipe when tapped, and it soon dies away. “♪ After” is the same pipe when blown, and it lasts as long as you blow: the breath makes up for what the wave loses on each round trip.',
-      'Look for: The pipe is the same, but blowing harder makes the sound jump about one octave up, to harmonic 2. Harmonics 1, 3, 5 vanish and 2, 4, 6 stay. “♪ Before” is 100 Pa, “♪ After” is 500 Pa. “Before” sounds quieter.',
-      'Look for: A pipe with its left end closed cannot jump to harmonic 2. Blowing harder makes it jump about an octave and a fifth up, to harmonic 3. “♪ Before” is 100 Pa, “♪ After” is 500 Pa. “Before” sounds quieter.',
+      'Look for: “♪ Before” is the pipe when tapped, and it soon dies away. “♪ After” is the same pipe when blown, and it lasts as long as you blow: the breath makes up for what the wave loses.',
+      'Look for: Blowing the same pipe harder makes the sound jump about one octave up, to harmonic 2. Harmonics 1, 3, 5 vanish and 2, 4, 6 stay. “♪ Before” is 100 Pa, “♪ After” is 500 Pa. “Before” is quieter.',
+      'Look for: A pipe with its left end closed cannot jump to harmonic 2. Blowing harder makes it jump about an octave and a fifth up, to harmonic 3. “♪ Before” is 100 Pa, “♪ After” is 500 Pa. “Before” is quieter.',
     ]);
     const start = plain('string', []);
     expect(LACKS.map((lack) => plain('string', [lack]).slice(start.length))).toEqual([' Set “Section” to “1/8”.', ' See “String/pipe”.', ' See “Waveform”, “1 second”.', ' No sound at 1/200x: choose “1x” to listen.', ' “Mute” is on: turn it off to listen.', ' No sound now: choose “1x”, turn off “Mute”.']);

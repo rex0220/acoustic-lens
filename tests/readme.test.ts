@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { END_CORRECTION } from '../src/engine/constants';
 import * as engine from '../src/engine';
-import { harmonicsOf, nextMark, stateAt } from '../src/engine';
+import { breathOf, harmonicsOf, nextMark, stateAt, steadyOf, tickAt } from '../src/engine';
 import type { PipeDefinition, StringDefinition } from '../src/engine/definition/types';
 import { explain, gapOf, isSilent } from '../src/explain';
 import * as samples from '../src/samples';
@@ -42,11 +42,11 @@ describe('README（GEN-04〜06）', () => {
     expect(BOTH.map((language) => links(readme(language)).filter((link) => link.startsWith('README')))).toEqual([['README.md'], ['README.ja.md']]);
   });
 
-  it('リポジトリの中へのリンクと、その言語の写真 2 枚が、実際にある', () => {
+  it('リポジトリの中へのリンクと、その言語の写真 3 枚が、実際にある', () => {
     for (const language of BOTH) {
       const inside = links(readme(language)).filter((link) => !link.startsWith('https:'));
       expect(inside.filter((link) => !existsSync(place(link)))).toEqual([]);
-      expect(inside.filter((link) => link.startsWith('docs/images/'))).toEqual(['bounce', 'harmonics'].map((name) => `docs/images/${name}-${language}.png`));
+      expect(inside.filter((link) => link.startsWith('docs/images/'))).toEqual(['bounce', 'harmonics', 'blow'].map((name) => `docs/images/${name}-${language}.png`));
     }
   });
 
@@ -84,16 +84,30 @@ describe('README（GEN-04〜06）', () => {
     }
   });
 
+  it('v1.2.0 で足したもの（吹く管、息の図、鳴らないとき、吹いている間の倍音、境目の強さ）を書く。写真の説明は、息の線と、2 つの高さを言う（UI-19・20、P52・P59）', () => {
+    for (const [language, words, photo] of [
+      ['ja', ['（管では `▶ たたく` か `▶ 吹く`）', '吹いても鳴らない管では、何を変えると鳴るかも書きます', '口を横切る息が、管の中と外へ曲がる様子も出ます', '管を吹いている間の倍音は、音が続いているときの値です', '管をたたくか吹くか、吹く強さ', '鳴る倍音の替わる境目ちょうどのときだけは、開いた機械やブラウザーによって、違う倍音で鳴ることがあります'], ['右の開いた端を、緑の息の線が上から下へ横切り、管の中へ曲がっている']],
+      ['en', ['(or `▶ Tap` or `▶ Blow` for a pipe)', 'it also tells you what to change to make it sound', 'the breath that crosses its mouth bend into and out of the pipe', 'the harmonics are the values while the tone lasts', 'whether the pipe is tapped or blown, the blowing pressure', 'a different harmonic may sound on another device or browser'], ['the green line of the breath crossing the open right end from top to bottom and bending into the pipe']],
+    ] as const) {
+      for (const word of words) expect(readme(language)).toContain(word);
+      const alt = new RegExp(`!\\[([^\\]]+)\\]\\(docs/images/blow-${language}\\.png\\)`).exec(readme(language))![1];
+      for (const word of photo) expect(alt).toContain(word);
+    }
+  });
+
   it('姉妹作は、公開した順に 6 つ（REL-02）', () => {
     for (const language of BOTH) expect([...readme(language).split('\n\n')[2]!.matchAll(/\[([^\]]+)\]\((https:[^)]+)\)/g)].map(([, name, link]) => [name, link])).toEqual(['Z80', 'Watch', 'Engine', 'Reactor', 'Array', 'Cash Gap'].map((name) => [`${name} Lens`, `https://github.com/rex0220/${name.toLowerCase().replace(' ', '-')}-lens`]));
   });
 
   it('仮の値があることと、計算しない大事なものを書く（GEN-05）', () => {
-    for (const word of ['桁を合わせた**仮の値**', '実在の楽器の音を再現したものではありません', '別に作った音は使っていません', '弦の硬さ、弦の伸び、縦と横の揺れの違い、弾く指の幅', '楽器の胴と、部屋の響き', '吹き続ける音は、計算していません', '実際の速さではありません', 'サーバーに送りません']) expect(sectionOf('ja', 3)).toContain(word);
-    for (const word of ['**placeholder values** of the right size', 'do not reproduce the sound of a real instrument', 'No separately made sounds are used', 'stiffness and stretching of the string', 'swinging up and down and swinging sideways', 'The body of the instrument and the echo of the room', 'blowing into it is not calculated', 'not the real speed', 'sent to a server']) expect(sectionOf('en', 3)).toContain(word);
-    // 出典のリンクは、値の表に 3 つ。案内の出典と同じ
-    expect(new Set(links(sectionOf('ja', 4)).filter((link) => link.startsWith('https:'))).size).toBe(3);
-    for (const name of ['U.S. Standard Atmosphere, 1976', 'Levine', 'Schwinger', '1948', '0.6133']) for (const language of BOTH) for (const text of [sectionOf(language, 4), stringsOf(HELP_TEXTS[language].about[3]).join()]) expect(text).toContain(name);
+    for (const word of ['桁を合わせた**仮の値**', '実在の楽器の音を再現したものではありません', '別に作った音は使っていません', '弦の硬さ、弦の伸び、縦と横の揺れの違い、弾く指の幅', '楽器の胴と、部屋の響き', '特定の笛に合わせたものではありません', '息の乱れと雑音、唇やリードを震わせて鳴らす楽器、吹いている間の口の動きは、計算していません', '本物のパンパイプでは偶数倍音も鳴り', '実際の速さではありません', 'サーバーに送りません']) expect(sectionOf('ja', 3)).toContain(word);
+    for (const word of ['**placeholder values** of the right size', 'do not reproduce the sound of a real instrument', 'No separately made sounds are used', 'stiffness and stretching of the string', 'swinging up and down and swinging sideways', 'The body of the instrument and the echo of the room', 'not matched to a particular flute', 'The roughness and noise of the breath, instruments that vibrate lips or a reed, and movements of the mouth while blowing are not calculated', 'Real panpipes do have even harmonics', 'not the real speed', 'sent to a server']) expect(sectionOf('en', 3)).toContain(word);
+    for (const language of BOTH) expect(readme(language)).not.toMatch(/吹き続ける音は|blowing into it/); // v1.2.0 から計算する（HLP-04）
+    // 出典のリンクは、値の表に 5 つと、本物との違いに 1 つ（要件 A.20）。案内の出典と同じ
+    expect(new Set(links(sectionOf('ja', 4)).filter((link) => link.startsWith('https:'))).size).toBe(5);
+    for (const language of BOTH) expect([...links(sectionOf(language, 3)), ...links(sectionOf(language, 4))]).toEqual(expect.arrayContaining(['https://doi.org/10.1121/1.1815132', 'https://arxiv.org/abs/1403.7487', 'https://arxiv.org/abs/1601.05545']));
+    for (const [language, index, names] of [['ja', 1, ['Fletcher、2005']], ['en', 1, ['Fletcher, 2005']], ['ja', 4, ['Terrien ほか']], ['en', 4, ['Terrien and others']], ['ja', 5, ['Auvray ほか']], ['en', 5, ['Auvray and others']]] as const) for (const name of names) for (const text of [readme(language), stringsOf(HELP_TEXTS[language].about[index]).join()]) expect(text).toContain(name);
+    for (const name of ['U.S. Standard Atmosphere, 1976', 'Levine', 'Schwinger', '1948', '0.6133']) for (const language of BOTH) for (const text of [sectionOf(language, 4), stringsOf(HELP_TEXTS[language].about[4]).join()]) expect(text).toContain(name);
   });
 
   it('ほかの教材を名前とリンクで挙げ、何のための教材かだけを書く。ほかに無いとは書かない（REL-02、要件 A.4）', () => {
@@ -147,6 +161,14 @@ describe('README に書いた数（HLP-04）', () => {
     expect(leaps).toEqual([{ overtone: 2, interval: 'octave', gone: [1, 3, 5], left: [2, 4, 6] }, { overtone: 3, interval: 'twelfth', gone: [1, 5], left: [3] }]);
     expect((['blow-open-1', 'blow-open-strong-1', 'blow-closed-1', 'blow-closed-strong-1'] as const).map((id) => SAMPLES[id].bodies[0]!.blow.pressure)).toEqual([100, 500, 100, 500]);
     const hertz = f.hertz;
+    const [softPitch, hardPitch] = (['blow-open-1', 'blow-open-strong-1'] as const).map((id) => hertz(steadyOf(sample(id).run)!.sound!.pitch));
+    // 息の図の写真。1 秒から、1/8 を 1 つ進めた所（photos.mjs と同じ）。息は、管の中へ多く向いている
+    const blown = sample('blow-open-strong-1').run;
+    const later = nextMark(blown, tickAt(blown, 1), 'eighth');
+    expect([breathOf(stateOf(blown, later))!.inward > 0.8, f.fixed(later * blown.tickSeconds, 0)]).toEqual([true, '1']);
+    // 弱く吹いた閉管の偶数倍音は、ほぼ 0。奇数倍音は残る（TST-02）
+    const gentle = steadyOf(sample('blow-closed-1').run)!.sound!.levels;
+    expect([EVEN.filter((n) => !isSilent(gentle[n - 1]!)), [1, 3, 5].filter((n) => isSilent(gentle[n - 1]!))]).toEqual([[], []]);
     const [c, e] = BOTH.map((language) => TEXTS[language].controls);
 
     const words: Readonly<Record<Language, readonly string[]>> = {
@@ -154,13 +176,13 @@ describe('README に書いた数（HLP-04）', () => {
         `弾いてから ${moment} ミリ秒後の画面`, `選んだ長さ（${Object.values(c!.units).join('、')}）`, '1/8 は、波が端から端まで進む時間の 8 分の 1', `\`${c!.speeds[200]}\` と \`${c!.speeds[1000]}\``, `${FIGURES.length} つの図`, `1x で動いている間のほかは、${FIGURES.length} つとも同じ時刻`, '倍音 1 つだけ', `${EXPERIMENTS.length} つの実験`,
         `${string.length} m・${hertz(first(sample('string-1')))} の弦の、左の端から ${string.pluck.at}% の所`, '2 つの波に分かれ、1 往復で', '1〜12 倍音が、どれも', '1 オクターブ低く', `差は ${shrunk} セントに`, `端の近く（${near.pluck.at}%）`, `${hertz(first(beats))} と ${hertz(first(beats, 1))} の 2 本の弦が、1 秒に ${f.fixed(gap.hertz, 0)} 回`,
         '吹く強さを 100 Pa から 500 Pa に', 'ほぼ 1 オクターブ上の 2 倍音に', '1・3・5 倍音は無くなり、2・4・6 倍音が残る', '2 倍音には跳べず、ほぼ 1 オクターブと 5 度上の 3 倍音に',
-        `開管の ${hertz(first(sample('open-pipe-1')))} と閉管の ${hertz(first(sample('closed-pipe-1')))}`, 'ほぼ 0', '同じ 1 つの計算', '左の端を 1 回たたいて', '1x の速さ', '直近の 1 周期', '1948', '0.6133', '2026 年', `${END_CORRECTION} に直した`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 以上（23 と 25 を除く）',
+        `開管の ${hertz(first(sample('open-pipe-1')))} と閉管の ${hertz(first(sample('closed-pipe-1')))}`, 'ほぼ 0', '同じ 1 つの計算', '吹き始めから 1 秒後の画面', `100 Pa の ${softPitch} と 500 Pa の ${hardPitch} を`, '偶数倍音は、この計算では、ほぼ 0', 'Terrien ほか（2014）', 'Auvray ほか（2015）', 'Fletcher、2005', '1x の速さ', '直近の 1 周期', '1948', '0.6133', '2026 年', `${END_CORRECTION} に直した`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 以上（23 と 25 を除く）',
       ],
       en: [
         `The standard string ${moment} ms after`, 'the two waves that make it', `(${Object.values(e!.units).slice(0, -1).join(', ').replace('Round', 'round')} or ${Object.values(e!.units).at(-1)})`, '1/8 is an eighth of the time', `\`${e!.speeds[200]}\` and \`${e!.speeds[1000]}\``, 'Compare three figures', `Except while it moves at 1x, all ${FIGURES.length} show the same moment`, 'Seven experiments',
         `A ${string.length} m string at ${hertz(first(sample('string-1')))} is plucked ${string.pluck.at}% of the way from the left end`, 'splits into 2 waves', 'after one round trip', 'Harmonics 1–12 all', 'by one octave', 'on in both pipes', `shrinks to ${shrunk} cents`, `near the end (${near.pluck.at}%)`, `Two strings at ${hertz(first(beats))} and ${hertz(first(beats, 1))} get louder and quieter ${f.fixed(gap.hertz, 0)} times a second`,
         'from 100 Pa to 500 Pa', 'about one octave up, to harmonic 2', 'Harmonics 1, 3 and 5 vanish, and 2, 4 and 6 stay', 'cannot jump to harmonic 2', 'about an octave and a fifth up, to harmonic 3',
-        `the open pipe at ${hertz(first(sample('open-pipe-1')))} with the closed pipe at ${hertz(first(sample('closed-pipe-1')))}`, 'where the odd ones remain and the even ones have no bar and are marked about 0', 'one and the same calculation', 'its left end 1 time', 'moves at 1x', '1948', '0.6133', 'preprint of 2026', `corrected to ${END_CORRECTION}`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 or later, except 23 and 25',
+        `the open pipe at ${hertz(first(sample('open-pipe-1')))} with the closed pipe at ${hertz(first(sample('closed-pipe-1')))}`, 'where the odd ones remain and the even ones have no bar and are marked about 0', 'one and the same calculation', '1 s after the start', `comparing ${softPitch} at 100 Pa with ${hardPitch} at 500 Pa`, 'even harmonics of about 0', 'Terrien and others (2014)', 'Auvray and others (2015)', 'One simple part', 'Fletcher, 2005', 'moves at 1x', '1948', '0.6133', 'preprint of 2026', `corrected to ${END_CORRECTION}`, 'Atmosphere, 1976', 'TM-X-74335', 'Node.js 22.12 or later, except 23 and 25',
       ],
     };
     for (const language of BOTH) {
