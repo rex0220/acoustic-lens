@@ -4,11 +4,12 @@ import { isOff, meter, press, region, settle, show, slider, tick, time } from '.
 import { sound } from './setup';
 
 // 公開した URL を、文字のまま持っておき、画面で開く（SHR-01、docs/architecture.md 5.15）。
-// v1.0.0 と v1.2.0 で作られる URL。公開した後は、URL も、期待する値も書き直さない。
+// v1.0.0・v1.2.0・v1.3.0 で作られる URL。公開した後は、URL も、期待する値も書き直さない。
 // 高さは、URL の中の値から、製品を通さずに求めたもの:
 //   弦は √(張力 ÷ 0.000986) ÷ (2 × 長さ)、開管は 音の速さ ÷ (2 × 長さ)、閉管は 音の速さ ÷ (4 × 長さ)。
 //   音の速さは √(1.4 × 287.053 × (273.15 + 気温))。開口端補正は、開いた端 1 つにつき、長さに 半径 × 0.6127 を足す。
 //   吹く管は、吹き終わりの後なら、同じ式（1 倍音）。吹いている間の高さは、製品とは別に書いた試作で求めたもの（付録 F.1 の表）。
+//   太さを書いた弦は、線密度を 0.000986 × (太さ ÷ 0.4)² とし、硬さが有れば √(1 + B) を掛ける。B = π³ × 207 × 10⁹ × 太さ⁴ ÷ (64 × 張力 × 長さ²)。
 
 const HOST = 'https://rex0220.github.io/acoustic-lens/';
 interface Published {
@@ -54,6 +55,19 @@ const PUBLISHED: Readonly<Record<string, Published>> = {
   '長さと気温と吹く強さを変えた開管の、吹き終わりの後': {
     url: `${HOST}#v=1&e=blow-open-1&set=length:0.5,temperature:0,blow:150&from=open-pipe-1&t=2.0999971&fig=bars&only=2&tab=compare&len=tenth`,
     sample: 'blow', at: '2.10000 秒', pitch: '331.3 Hz', overtone: 1, chosen: ['0.1 秒', '倍音', '前と後', '♪ 後の音', '2'], changes: ['鳴らし方 吹く', '長さ 0.5 m', '気温 0 ℃', '吹く強さ 150 Pa'],
+  },
+  // ここから v1.3.0
+  '「硬い弦」の、短い URL': {
+    url: `${HOST}#v=1&e=stiff-string-1&from=thick-string-1`,
+    sample: 'stiff', at: '0.00 ミリ秒', pitch: '88.1 Hz', chosen: ['1/8', '弦と管', '値', '♪ 後の音', 'なし'], changes: ['太さ 1 mm', '硬さ 有'],
+  },
+  '標準の弦を、短く、太く、硬くしたもの': {
+    url: `${HOST}#v=1&e=string-1&set=length:0.3,tension:100,at:12.5,diameter:0.8,stiff:1&from=string-1&t=0.249997&fig=bars&only=2&tab=compare&len=round-trip`,
+    sample: 'string', at: '250.00 ミリ秒', pitch: '266.0 Hz', chosen: ['1 往復', '倍音', '前と後', '♪ 後の音', '2'], changes: ['長さ 0.3 m', '張力 100 N', '弾く位置 12.5%', '太さ 0.8 mm', '硬さ 有'],
+  },
+  '硬さを外した、減らない弦を見ているところ': {
+    url: `${HOST}#v=1&e=stiff-short-1&from=stiff-string-1&fset=length:0.5,tension:60,decay:none,diameter:0.6,stiff:0&t=0.1000044&side=before&fig=wave&len=tenth`,
+    sample: 'stiff-length', at: '100.00 ミリ秒', pitch: '164.5 Hz', chosen: ['0.1 秒', '波形', '値', '♪ 前の音', 'なし'], changes: ['長さ 0.5 m', '張力 60 N', '減り方 減らない', '太さ 0.6 mm'],
   },
 };
 
