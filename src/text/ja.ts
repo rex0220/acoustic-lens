@@ -377,7 +377,7 @@ export const ja = {
         steady: '細かい波ほど速く進むからです。',
         fading: '細かい波ほど速く進み、早く減るからです。',
         example: (number: string, ratio: string) => `${number} 倍音の波は、${ratio} 倍の速さなので、もう先へ行っています。`,
-        share: (share: string) => `振れ幅は、鳴り始めの ${share} です。`,
+        share: (share: string) => `弦全体の振れ幅は、鳴り始めの ${share} です。`,
         pitch: (time: string, count: string) => `1 倍音は、1 往復に ${time}かかるので、1 秒に ${count} 回揺れます。これが、音の高さです。`,
       },
       front: (time: string) => `たたいた波の先頭が、1 往復して、左の端に戻りました。鳴り始めから ${time}です。`,
@@ -576,6 +576,8 @@ export const ja = {
     undrawn: (n: string, frequency: string) => `鳴っている ${n} 倍音（${frequency}）は、描いていません。`,
     withShift: (detail: string, cents: string) => `${detail}、ずれ ${cents} セント`,
     silentNote: '棒の無い所は、−50 dB より小さい倍音です。',
+    /** 図の右の外に、倍音があるとき */
+    silentInside: '図の中で棒の無い所は、−50 dB より小さい倍音です。',
     /** 値が、いつのものか。図の右上に、幅に入るほうを書く */
     tags: { struck: ['たたき終わりの値', 'たたき終わり'], lasting: ['続いているときの値', '続く音'] } as Readonly<Record<'struck' | 'lasting', readonly [full: string, short: string]>>,
     /** 棒に重ねると出す説明 */
@@ -596,6 +598,7 @@ export const ja = {
       steadyBars: '塗った棒は、減らない設定なので、変わりません。枠線は、高い倍音ほど早く減ります。',
       steadyOutlines: 'この先、塗った棒は、高い倍音ほど早く減ります。枠線は、減らない設定なので、変わりません。',
       silentNote: '棒や枠線の無い所は、−50 dB より小さい倍音です。',
+      silentInside: '図の中で棒や枠線の無い所は、−50 dB より小さい倍音です。',
       /** 値の意味が、2 つの側で違うとき。棒と枠線の、呼び名と、続ける文 */
       bars: ['塗った棒', '棒'] as readonly [full: string, short: string],
       outlines: ['枠線', '枠'] as readonly [full: string, short: string],

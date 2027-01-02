@@ -1,5 +1,6 @@
 // 倍音の、整数倍からのずれと、それを横の離れ方で見せる目盛り（UI-08・11・14、AD-34、docs/architecture.md 8.7）。
 import { type BodyHarmonics, isStiff, type Run, stretchOf } from '../../engine';
+import { isSilent } from '../../explain';
 import type { Player } from './player';
 import { otherIn } from './rebuild';
 import type { Source } from './source';
@@ -46,18 +47,18 @@ export function placedIn(source: Source, { levels, frequencies }: BodyHarmonics,
 /** 棒に重ねると説明が出る範囲。塗った棒ごとに、となりの棒との真ん中まで */
 export interface Zone {
   readonly own: Placed;
-  /** この範囲に入る、枠線の棒 */
+  /** この範囲に、少しでもかかる枠線の棒 */
   readonly others: readonly Placed[];
   /** 左と右の端（基音の何倍か） */
   readonly from: number;
   readonly to: number;
 }
-/** 左の端は 0.5 倍、右の端は `slots` + 0.5 倍。その間を、すき間なく分ける */
-export function zonesOf(own: readonly Placed[], its: readonly Placed[], slots: number): readonly Zone[] {
+/** 左の端は 0.5 倍、右の端は `slots` + 0.5 倍。その間を、すき間なく分ける。`reach` は、枠線の棒の幅の半分（基音の何倍か）。描いていない枠線は、真ん中の場所だけで決める */
+export function zonesOf(own: readonly Placed[], its: readonly Placed[], slots: number, reach: number): readonly Zone[] {
   const borders = [0.5, ...own.slice(1).map(({ multiple }, i) => (own[i]!.multiple + multiple) / 2), slots + 0.5];
   return own.map((each, i) => {
     const [from, to] = [borders[i]!, borders[i + 1]!];
-    return { own: each, from, to, others: its.filter(({ multiple }) => from <= multiple && multiple < to) };
+    return { own: each, from, to, others: its.filter(({ multiple, level }) => (from <= multiple && multiple < to) || (!isSilent(level) && from < multiple + reach && multiple - reach < to)) };
   });
 }
 

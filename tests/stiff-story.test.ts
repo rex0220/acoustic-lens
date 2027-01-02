@@ -173,8 +173,8 @@ describe('硬い弦の文（UI-10、設計書 8.8）', () => {
       expect(rest('ja')).toHaveLength(bounce === null ? 0 : 1);
       const size = `${(share * 100).toFixed(1)}%`;
       check(json, [tick], {
-        ja: [`1 倍音の波が、${trips} 往復しました`, `${isNear ? '形は、初めと似ていますが、同じではありません。' : '形は、初めとは、だいぶ違います。'}${decay === null ? '細かい波ほど速く進むからです。' : '細かい波ほど速く進み、早く減るからです。'}8 倍音の波は、${ratio} 倍の速さなので、もう先へ行っています。振れ幅は、鳴り始めの ${size} です。${pitch.ja}`, ...rest('ja')],
-        en: [`The wave of harmonic 1 has made ${trips} round ${trips === 1 ? 'trip' : 'trips'}`, `${isNear ? 'The shape is like the first one, but not the same.' : 'The shape is quite different from the first one.'} ${decay === null ? 'That is because finer waves travel faster.' : 'That is because finer waves travel faster and fade sooner.'} The wave of harmonic 8 travels ${ratio} times as fast, so it is already further ahead. Its height is ${size} of the first. ${pitch.en}`, ...rest('en')],
+        ja: [`1 倍音の波が、${trips} 往復しました`, `${isNear ? '形は、初めと似ていますが、同じではありません。' : '形は、初めとは、だいぶ違います。'}${decay === null ? '細かい波ほど速く進むからです。' : '細かい波ほど速く進み、早く減るからです。'}8 倍音の波は、${ratio} 倍の速さなので、もう先へ行っています。弦全体の振れ幅は、鳴り始めの ${size} です。${pitch.ja}`, ...rest('ja')],
+        en: [`The wave of harmonic 1 has made ${trips} round ${trips === 1 ? 'trip' : 'trips'}`, `${isNear ? 'The shape is like the first one, but not the same.' : 'The shape is quite different from the first one.'} ${decay === null ? 'That is because finer waves travel faster.' : 'That is because finer waves travel faster and fade sooner.'} The wave of harmonic 8 travels ${ratio} times as fast, so it is already further ahead. The height of the whole shape is ${size} of the first. ${pitch.en}`, ...rest('en')],
       });
     }
   });

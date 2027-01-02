@@ -59,10 +59,10 @@ function rulerFor(slots: number, names = 32): (x: number) => number {
   const each = (WIDTH - 2 - names) / slots;
   return (x) => (x - names) / each + 0.5;
 }
-/** 棒や枠線の、横の真ん中と、上の端（ピクセル） */
-function boxOf(bar: Element): { readonly middle: number; readonly top: number } {
+/** 棒や枠線の、横の左の端・真ん中・右の端と、上の端（ピクセル） */
+function boxOf(bar: Element): { readonly left: number; readonly middle: number; readonly right: number; readonly top: number } {
   const [, from, top, round, wide] = /^M([\d.]+) [\d.]+V([\d.]+)q0 \S+ ([\d.]+) \S+h([\d.]+)/.exec(bar.getAttribute('d')!)!.map(Number) as [number, number, number, number, number];
-  return { middle: from + round + wide / 2, top: top - round };
+  return { left: from, middle: from + round + wide / 2, right: from + 2 * round + wide, top: top - round };
 }
 const numberOf = (element: Element): number => Number(element.closest('[data-harmonic]')!.getAttribute('data-harmonic'));
 const svg = (): Element => large('倍音').querySelector('svg[role=img]')!;
@@ -130,19 +130,31 @@ describe('倍音の図: 棒を、本当の高さの所に置く（UI-08、P72、
     expect(filled().map(numberOf)).toEqual(inside);
     expect(inside).toEqual(range(1, 7));
     expect(note()).toContain('横は、基音の何倍かです。点線が、ちょうど整数倍の所です。ずれの単位は、セントです。 8〜12 倍音は、図の右の外です。');
+    // 図の右の外の倍音は、小さくないので、「棒の無い所は小さい」と、そのままは書かない（3D-03）
+    expect(range(8, 5).filter((n) => !isSilent(levelsOf(WILD, 0)[n - 1]!))).toHaveLength(5);
+    expect(note()).toContain(' 図の中で棒の無い所は、−50 dB より小さい倍音です。');
     showPair({ before: THICK, after: WILD });
     expect(note()).toContain('「後」の 8〜12 倍音は、図の右の外です。');
     expect(note()).not.toContain('「前」の');
+    expect(note()).toContain(' 図の中で棒や枠線の無い所は、−50 dB より小さい倍音です。');
     expect(parts('outline').map(numberOf)).toEqual(NUMBERS); // 硬さの無い側は、全部入る
     showPair({ before: WILD, after: THICK });
     expect([filled().map(numberOf), parts('outline').map(numberOf)]).toEqual([NUMBERS, inside]);
     expect([note().includes('「前」の 8〜12 倍音は、図の右の外です。'), note().includes('「後」の')]).toEqual([true, false]);
+    expect(note()).toContain(' 図の中で棒や枠線の無い所は、'); // 外に出るのが、重ねた側だけでも
     showPair({ before: WILD, after: SHORT });
     expect([note().includes('「前」の 8〜12 倍音は'), note().includes('「後」の')]).toEqual([true, false]);
     showPair({ before: THICK, after: STIFF });
     expect(note()).not.toContain('図の右の外');
+    expect(note()).toContain(' 棒や枠線の無い所は、−50 dB より小さい倍音です。');
+    const written = (): string => document.querySelector('.figure-note')!.textContent;
     showPair({ before: THICK, after: WILD, text: TEXTS.en });
-    expect(document.querySelector('.figure-note')!.textContent).toContain('Off the right edge in “after”: no. 8–12.');
+    expect(written()).toContain('Off the right edge in “after”: no. 8–12.');
+    expect(written()).toContain(' No bar or outline in the figure: below −50 dB.');
+    showPair({ after: WILD, text: TEXTS.en });
+    expect(written()).toContain(' Where there is no bar in the figure, the harmonic is below −50 dB.');
+    showPair({ after: STIFF, text: TEXTS.en });
+    expect(written()).toContain(' Where there is no bar, the harmonic is below −50 dB.');
   });
   it('横が番号でなくなるので、「同じ番号でも」とは書かない。ほかの説明は、いままでどおり', () => {
     showPair({ before: LONG, after: SHORT });
@@ -154,10 +166,10 @@ describe('倍音の図: 棒を、本当の高さの所に置く（UI-08、P72、
     const told = (source: Source, n: number): string => `${n} 倍音: ${hertz(harmonicsOf(stateOf(source.run, 0)).bodies[0]!.frequencies[n - 1]!)}、${fixed(levelsOf(source, 0)[n - 1]!, 1)} dB、ずれ ${shiftText(shiftsOf(source)![n - 1]!)} セント`;
     expect(titles()).toHaveLength(12);
     expect(titles()[0]).toBe(`${told(STIFF, 1)}\n前の ${told(THICK, 1)}`);
-    expect(titles()[8]).toBe(`${told(STIFF, 9)}\n前の ${told(THICK, 10)}`);
-    expect(titles()[9]).toBe(`${told(STIFF, 10)}\n前の ${told(THICK, 11)}\n前の ${told(THICK, 12)}`); // 2 つ入ることもある
-    expect(titles().slice(10)).toEqual([told(STIFF, 11), told(STIFF, 12)]); // そばに枠線が無い
-    expect(titles().join().match(/前の /g)).toHaveLength(12);
+    expect(titles()[8]).toBe([told(STIFF, 9), ...range(9, 3).map((n) => `前の ${told(THICK, n)}`)].join('\n'));
+    expect(titles()[9]).toBe([told(STIFF, 10), ...range(11, 2).map((n) => `前の ${told(THICK, n)}`)].join('\n'));
+    expect(titles()[10]).toBe(`${told(STIFF, 11)}\n前の ${told(THICK, 12)}`);
+    expect(titles()[11]).toBe(told(STIFF, 12)); // そばに枠線が無い
     // 範囲は、図の左の端から右の端まで、すき間なく続く。どの棒も、自分の範囲の中にある
     const zones = [...svg().querySelectorAll('[data-zone]')].map((zone) => [Number(zone.getAttribute('data-zone')), ...['x', 'width'].map((name) => Number(zone.querySelector('rect')!.getAttribute(name)))] as [number, number, number]);
     zones.slice(1).forEach(([, x], i) => expect(x).toBeCloseTo(zones[i]![1] + zones[i]![2], 6));
@@ -165,6 +177,20 @@ describe('倍音の図: 棒を、本当の高さの所に置く（UI-08、P72、
     for (const bar of filled()) {
       const [, x, width] = zones.find(([n]) => n === numberOf(bar))!;
       expect(boxOf(bar).middle > x && boxOf(bar).middle < x + width).toBe(true);
+    }
+    // 枠線の、左の端・真ん中・右の端の、どこを指しても、その枠線の説明が出る（3D-01）。離れた所では出ない
+    for (const [before, after, side] of [[THICK, STIFF, 'after'], [THICK, STIFF, 'before'], [LONG, SHORT, 'after'], [LONG, SHORT, 'before']] as const) {
+      showPair({ before, after, side });
+      const shown = [...svg().querySelectorAll('[data-zone]')].map((zone) => ({ title: zone.querySelector('title')!.textContent, from: Number(zone.querySelector('rect')!.getAttribute('x')), width: Number(zone.querySelector('rect')!.getAttribute('width')) }));
+      const word = side === 'after' ? '前' : '後';
+      for (const outline of parts('outline')) {
+        const { left, right } = boxOf(outline);
+        const named = shown.filter(({ title }) => title.includes(`\n${word}の ${numberOf(outline)} 倍音: `));
+        // 図の字は 0.1 ピクセルに丸めてあるので、その分は、どちらでもよい
+        for (const { from, width } of named) expect(right + 0.2 > from && left - 0.2 < from + width).toBe(true);
+        for (const x of [left + 0.2, (left + right) / 2, right - 0.2]) expect(named.some(({ from, width }) => from <= x && x <= from + width), `${word}の ${numberOf(outline)} 倍音の ${x}`).toBe(true);
+      }
+      expect(Math.max(...shown.map(({ title }) => title.split('\n').length))).toBeLessThanOrEqual(4); // 塗った棒と、枠線 3 本まで
     }
     // 範囲は、いちばん上にある
     expect(svg().lastElementChild!.hasAttribute('data-zone')).toBe(true);

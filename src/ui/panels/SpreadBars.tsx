@@ -2,7 +2,7 @@ import type { BodyHarmonics } from '../../engine';
 import { isSilent } from '../../explain';
 import type { Text } from '../../text';
 import { fixed, hertz, shiftText } from '../../text/format';
-import { barPath, levelScale, placesFor } from '../model/bars';
+import { barPath, levelScale, outlineFor, placesFor } from '../model/bars';
 import type { Side } from '../model/rebuild';
 import type { Source } from '../model/source';
 import { type Label, type Placed, placedIn, strideOf, zonesOf } from '../model/spread';
@@ -75,7 +75,7 @@ export function SpreadBars({ own, other, area, slots, hasFrequency, size, isSmal
         </g>
       ))}
       {/* 硬い弦の 9 倍音と、硬さの無い弦の 10 倍音が、ほぼ同じ所に来る。説明は、指した所にあるものを全部並べる */}
-      {zonesOf(bars, outlines, slots).map(({ own: bar, others, from, to }) => (
+      {zonesOf(bars, outlines, slots, outlineFor(each).width / 2 / each).map(({ own: bar, others, from, to }) => (
         <g key={bar.n} data-zone={bar.n}>
           <title>{[detail(bar), ...others.map((each) => t.other.detail(t.other.sides[other!.side], detail(each)))].join('\n')}</title>
           <rect x={x(from)} y={top} width={x(to) - x(from)} height={size.height - top} fill="transparent" />

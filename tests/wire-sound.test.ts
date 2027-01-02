@@ -1,5 +1,6 @@
 // 太さを書いた弦の、聴く音（PHY-08・17、AUD-02・03、TST-05、P73・P77、設計書 8.6・8.10）。高さと大きさは、標本だけから測る。
 import { describe, expect, it } from 'vitest';
+import { gainOf } from '../src/audio/level';
 import { ceilingOf, createRun, harmonicsOf, peakOf as headOf, renderSound, type Run } from '../src/engine';
 import { bentBy, giveOf, pitchOf, sizeOf } from '../src/engine/wire';
 import { blown, bodyOf, combine, type Json, peakOf, pipe, range, runOf, stateOf, string, wire } from './helpers';
@@ -171,7 +172,7 @@ describe('20 kHz までの全部の倍音（AUD-02、P77）', () => {
 
 describe('いままでの計算とのつながり（P77）', () => {
   it('0.4 mm の弦の音を、2 つの計算で作ると、全体の大きさも、10 kHz までの強い倍音も、ほとんど同じ', () => {
-    for (const changes of [...combine({ length: [0.2, 1.5], tension: [20, 150], decay: [null], at: [5, 23] }), ...combine({ length: [0.2, 1.5], tension: [20, 150], decay: [4], at: [23] })]) {
+    for (const changes of [...combine({ length: [0.2, 1.5], tension: [20, 150], decay: [null], at: [5, 23] }), ...combine({ length: [0.2, 1.5], tension: [20, 150], decay: [4], at: [5, 23] })]) {
       const { at, ...rest } = changes as Json & { at: number };
       const json = string({ ...rest, pluck: { at, height: 3 } });
       const body = bodyOf(json);
@@ -179,12 +180,16 @@ describe('いままでの計算とのつながり（P77）', () => {
       const sounds = [runOf(json), fresh].map((run) => renderSound(run, 4800, Math.ceil((24 / body.fundamental) * RATE))) as [Float64Array, Float64Array];
       const [old, made] = sounds.map((samples) => Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length)) as [number, number];
       expect(Math.abs(20 * Math.log10(old / made)), JSON.stringify(changes)).toBeLessThan(0.05);
-      if (rest.decay !== null) continue;
       const [a, b] = sounds.map((samples) => spectrumOf(samples).size) as [(hertz: number) => number, (hertz: number) => number];
-      for (let n = 1; n * body.fundamental < 10_000; n += n < 12 ? 1 : 7) {
-        if (Math.abs(Math.sin((n * Math.PI * at) / 100)) < 0.6) continue;
-        expect(Math.abs(20 * Math.log10(a(n * body.fundamental) / b(n * body.fundamental))), `${n} 倍音`).toBeLessThan(1.3); // いちばん遅い弦の 210 倍音で 1.24 dB（付録 C.28）
+      // 基音の −60 dB より大きい倍音を、全部調べる
+      const strong: number[] = [];
+      for (let n = 1; n * body.fundamental < 10_000; n++) {
+        if (Math.abs(Math.sin((n * Math.PI * at) / 100)) < 0.6 || b(n * body.fundamental) < 1e-3 * b(body.fundamental)) continue;
+        strong.push(n);
+        expect(Math.abs(20 * Math.log10(a(n * body.fundamental) / b(n * body.fundamental))), `${JSON.stringify(changes)} の ${n} 倍音`).toBeLessThan(1.3);
       }
+      expect(strong.length).toBeGreaterThan(5);
+      if (rest.decay === null && rest.length === 1.5 && rest.tension === 20 && at === 5) expect(strong).toContain(210); // いちばん違う倍音。1.24 dB（付録 C.28）
     }
   });
 });
@@ -212,19 +217,45 @@ describe('音の頭と、倍率の基準（AUD-03、P73、設計書 8.6）', () 
   const secondsOf = (run: Run): number => run.end * run.tickSeconds;
   const headIn = (run: Run, seconds: number): number => peakOf(renderSound(run, 0, Math.floor(seconds * RATE)));
   const STIFF = CORNERS.filter(({ stiffness }) => stiffness !== null);
+  /** 出口への倍率。1 つだけで鳴らすなら、弦か管かは、倍率に関わらない */
+  const outOf = (run: Run): number => gainOf({ type: 'string', isBlown: run.blowEnd !== null, peak: ceilingOf(run) });
 
   it.each(named(STIFF))('%s: どの標本も、基準を越えない。減る弦の頭は、全部の標本の頭と同じ', (_, corner) => {
-    for (const decay of [1, 4]) for (const at of [5, 23]) {
-      const run = runOf(wire({ ...corner, decay, pluck: { at, height: 3 } }));
-      const head = headIn(run, secondsOf(run));
-      expect(headOf(run)).toBe(head);
-      expect(ceilingOf(run)).toBe(head);
+    for (const at of [5, 23, 50]) {
+      for (const decay of [1, 4, 10]) {
+        const run = runOf(wire({ ...corner, decay, pluck: { at, height: 3 } }));
+        const head = headIn(run, secondsOf(run));
+        expect([at, decay, headOf(run), ceilingOf(run)]).toEqual([at, decay, head, head]);
+      }
+      const endless = runOf(wire({ ...corner, decay: null, pluck: { at, height: 3 } }));
+      const [head, ceiling] = [headIn(endless, secondsOf(endless)), ceilingOf(endless)];
+      expect(headOf(endless)).toBe(headIn(endless, 1));
+      expect(ceiling).toBeGreaterThanOrEqual(head); // 丸めの分も（3C-02）
+      expect(ceiling).toBeLessThan(3 * head); // 基準が大きすぎて、音が小さくなりすぎない
+      expect(outOf(endless) * head).toBeLessThanOrEqual(0.5);
     }
-    const endless = runOf(wire({ ...corner, decay: null }));
-    const [head, ceiling] = [headIn(endless, 4), ceilingOf(endless)];
-    expect(headOf(endless)).toBe(headIn(endless, 1));
-    expect(ceiling).toBeGreaterThanOrEqual(head);
-    expect(ceiling).toBeLessThan(3 * head); // 基準が大きすぎて、音が小さくなりすぎない
+  });
+  it('頭を探す範囲は、太いだけの弦で 2 周期、「減らない」硬い弦で 1 秒ちょうど。区切りの残りで、もっと大きくなる弦でも（3C-01）', () => {
+    for (const [changes, at, later] of [[{ length: 0.2882, tension: 150, diameter: 0.41 }, 23, 1.03], [{ length: 0.2, tension: 150, diameter: 0.41, stiffness: null }, 6.75, 1.001]] as const) {
+      const run = runOf(wire({ ...changes, decay: null, pluck: { at, height: 3 } }));
+      const count = 'stiffness' in changes ? Math.ceil((2 / run.bodies[0]!.fundamental) * RATE) : RATE;
+      expect(headOf(run)).toBe(peakOf(renderSound(run, 0, count)));
+      expect(peakOf(renderSound(run, 0, Math.ceil(count / 256) * 256)) / headOf(run)).toBeGreaterThan(later); // 見分けのつく例であること
+    }
+    // 2 周期は、標本の数では端数になる。2 周期めが終わるまでの標本を、全部入れる。終わりの 1 つが、いちばん大きい弦もある
+    const run = runOf(wire({ length: 0.2, tension: 150, diameter: 0.6, stiffness: null, decay: null, pluck: { at: 5, height: 3 } }));
+    const count = Math.ceil((2 / run.bodies[0]!.fundamental) * RATE);
+    expect(headOf(run)).toBe(peakOf(renderSound(run, 0, count)));
+    expect(headOf(run)).toBeGreaterThan(1.005 * peakOf(renderSound(run, 0, count - 1)));
+  });
+  it('範囲の端の、太いだけの弦・いままでの弦・管でも、倍率を掛けた音は 1 を越えない', () => {
+    const jsons = [...CORNERS.filter(({ stiffness }) => stiffness === null).map((corner) => wire(corner)), ...combine({ length: [0.2, 1.5], tension: [20, 150] }).map((corner) => string(corner))];
+    for (const json of jsons) for (const decay of [4, null]) for (const at of [5, 23]) {
+      const run = runOf({ ...json, decay, pluck: { at, height: 3 } });
+      const loudest = outOf(run) * headIn(run, Math.min(4, secondsOf(run)));
+      expect([loudest > 0.49, loudest < 0.52], JSON.stringify(json)).toEqual([true, true]);
+    }
+    for (const json of [pipe(), pipe({ left: 'closed' }), blown(), blown(500)]) expect(outOf(runOf(json)) * headIn(runOf(json), 2.5)).toBeLessThan(0.54);
   });
 
   it('「硬い弦」の頭は、後の周期に来ることがある。初めの 2 周期だけでは足りない', () => {

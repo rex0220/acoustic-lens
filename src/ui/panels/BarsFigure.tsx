@@ -127,11 +127,14 @@ export function BarsNote({ handle, text: { bars: t, story: { numbers } } }: Pick
     return list.length === 0 ? [] : [write(numbersText(list, numbers))];
   };
 
+  /** 右の外に倍音があるか。あれば、棒が無いことは、図の中だけの話になる（3D-03） */
+  const hasOutside = (...sources: readonly Source[]): boolean => spread !== null && sources.some(({ run }) => outsideOf(run, spread).length > 0);
+
   const about = ({ basis }: Told, of: Source): readonly string[] => (basis === 'silent' ? [t.mute] : basis === 'lasting' ? [t.lasting] : [t[basis], isSteady(of) ? t.steady : t.fading]);
   const beyond = ({ sounding }: Told, write: (n: string, frequency: string) => string): readonly string[] => (sounding !== null && sounding.overtone > HARMONICS ? [write(String(sounding.overtone), hertz(sounding.pitch, 0))] : []);
   const [beyondOwn, beyondIts] = spread === null ? [t.beyond, t.other.beyond] : [t.undrawn, t.other.undrawn];
   const ruler = spread === null ? [] : [t.spread];
-  const alone = (own: Told): readonly string[] => [...ruler, ...outside(source, t.outside), ...about(own, source), ...beyond(own, beyondOwn), ...(own.basis === 'silent' ? [] : [t.silentNote])];
+  const alone = (own: Told): readonly string[] => [...ruler, ...outside(source, t.outside), ...about(own, source), ...beyond(own, beyondOwn), ...(own.basis === 'silent' ? [] : [hasOutside(source) ? t.silentInside : t.silentNote])];
   /** 2 つの側の値の意味。同じなら 1 つに、違えば分けて書く */
   const both = (own: Told, its: Told, of: Source): readonly string[] => {
     const isWave = own.basis === 'now' || own.basis === 'struck';
@@ -157,7 +160,7 @@ export function BarsNote({ handle, text: { bars: t, story: { numbers } } }: Pick
           ...both(own, its, of),
           ...beyond(own, beyondOwn),
           ...beyond(its, (...words) => beyondIts(side, ...words)),
-          t.other.silentNote,
+          hasOutside(source, of) ? t.other.silentInside : t.other.silentNote,
         ].join(' ')}
       </>
     );

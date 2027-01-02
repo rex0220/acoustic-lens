@@ -1,4 +1,4 @@
-import { barPath, levelScale, placesFor } from '../model/bars';
+import { barPath, levelScale, outlineFor } from '../model/bars';
 import { HALO, OUTLINE, widthOf } from './chart';
 
 // 倍音の図の、横の並べ方によらない部品（UI-08、docs/architecture.md 5.8・6.5・8.7）。
@@ -13,8 +13,6 @@ export interface BarArea {
   readonly font: number;
 }
 
-/** 枠線を、塗った棒より左右に広くする幅（ピクセル） */
-const WIDER = 2.5;
 /** 枠線の下に敷く線。塗った棒の上でも、見分けられるようにする */
 const EDGE = { ...OUTLINE, stroke: 'var(--color-panel)', strokeWidth: 4 } as const;
 interface OutlineProps {
@@ -26,8 +24,8 @@ interface OutlineProps {
 }
 /** 見ていない側の棒。枠線だけ（6.5） */
 export function OutlineBar({ area: { top, bottom }, middle, each, level }: OutlineProps) {
-  const { left, width } = placesFor(each, 1)[0]!;
-  const path = barPath(middle + left - WIDER, width + 2 * WIDER, levelScale(top, bottom)(level), bottom);
+  const { left, width } = outlineFor(each);
+  const path = barPath(middle + left, width, levelScale(top, bottom)(level), bottom);
   return (
     <>
       <path d={path} {...EDGE} />

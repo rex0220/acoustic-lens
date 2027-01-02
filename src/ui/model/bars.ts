@@ -21,6 +21,13 @@ export function placesFor(each: number, count: number): readonly { readonly left
   const whole = width * count + GAP * (count - 1);
   return Array.from({ length: count }, (_, i) => ({ left: (width + GAP) * i - whole / 2, width }));
 }
+/** 枠線を、塗った棒より左右に広くする幅（ピクセル） */
+const WIDER = 2.5;
+/** 枠線だけの棒の、真ん中からの左の端と、幅。`each` は、倍音 1 つに使う幅 */
+export function outlineFor(each: number): { readonly left: number; readonly width: number } {
+  const { left, width } = placesFor(each, 1)[0]!;
+  return { left: left - WIDER, width: width + 2 * WIDER };
+}
 /** 上の角だけを丸めた棒 */
 export function barPath(left: number, width: number, top: number, bottom: number): string {
   const round = Math.max(0, Math.min(4, width / 2, bottom - top));

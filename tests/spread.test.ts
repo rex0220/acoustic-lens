@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { harmonicsOf, type Run } from '../src/engine';
+import { isSilent } from '../src/explain';
 import { SAMPLES } from '../src/samples';
 import { numbersText, shiftText } from '../src/text/format';
 import { spacingOf, toldOf } from '../src/ui/model/other';
@@ -98,25 +99,31 @@ describe('横の目盛りを替えるとき（UI-08、AD-34）', () => {
 
 describe('重ねると説明が出る範囲（3B-03）', () => {
   const at = (source: Source, slots: number): readonly Placed[] => placedIn(source, barsIn(source), slots);
-  it('塗った棒ごとに、となりの棒との真ん中まで。すき間も重なりも無く、枠線は、ちょうど 1 つの範囲に入る', () => {
-    for (const [own, its] of [[STIFF, THICK], [THICK, STIFF], [WILD, STRING], [STRING, WILD], [STIFF, WILD]] as const) {
+  it('塗った棒ごとに、となりの棒との真ん中まで。すき間も重なりも無く、枠線は、少しでもかかる範囲の、どれにも入る（3D-01）', () => {
+    const middle = make(wire({ pluck: { at: 50, height: 3 } })); // 偶数の倍音が、ほぼ 0
+    for (const [own, its] of [[STIFF, THICK], [THICK, STIFF], [WILD, STRING], [STRING, WILD], [STIFF, WILD], [THICK, middle]] as const) {
       const slots = slotsFor(own.run, its.run);
       const [bars, outlines] = [at(own, slots), at(its, slots)];
-      const zones = zonesOf(bars, outlines, slots);
+      const reach = 0.4;
+      const zones = zonesOf(bars, outlines, slots, reach);
       expect(zones.map((zone) => zone.own)).toEqual(bars);
       expect([zones[0]!.from, zones.at(-1)!.to]).toEqual([0.5, slots + 0.5]);
       zones.slice(1).forEach(({ from }, i) => expect(from).toBe(zones[i]!.to));
       for (const { own: bar, from, to } of zones) expect(from < bar.multiple && bar.multiple < to).toBe(true);
-      expect(zones.flatMap(({ others }) => others)).toEqual(outlines);
-      // 枠線は、いちばん近い塗った棒の範囲に入る
-      for (const { own: bar, others } of zones) for (const { multiple } of others) expect(Math.abs(multiple - bar.multiple)).toBeCloseTo(Math.min(...bars.map((each) => Math.abs(multiple - each.multiple))), 12);
+      // 枠線は、少しでもかかる範囲の、どれにも入る。描いていない（ほぼ 0 の）枠線は、いちばん近い塗った棒の範囲だけ
+      for (const outline of outlines) {
+        const inside = zones.filter(({ others }) => others.includes(outline));
+        const nearest = zones.reduce((best, zone) => (Math.abs(zone.own.multiple - outline.multiple) < Math.abs(best.own.multiple - outline.multiple) ? zone : best));
+        expect(inside).toContain(nearest);
+        expect(inside).toEqual(isSilent(outline.level) ? [nearest] : zones.filter(({ from, to }) => outline.multiple + reach > from && outline.multiple - reach < to));
+      }
     }
   });
   it('「硬い弦」の 9 倍音の所に、硬さの無い弦の 10 倍音が来る。番号の違う 2 つが、同じ範囲に入る', () => {
     const slots = slotsFor(STIFF.run, THICK.run);
-    const nine = zonesOf(at(STIFF, slots), at(THICK, slots), slots)[8]!;
+    const nine = zonesOf(at(STIFF, slots), at(THICK, slots), slots, 0.3)[8]!;
     expect([nine.own.n, nine.others.map(({ n }) => n)]).toEqual([9, [10]]);
-    const ten = zonesOf(at(THICK, slots), at(STIFF, slots), slots)[9]!;
+    const ten = zonesOf(at(THICK, slots), at(STIFF, slots), slots, 0.3)[9]!;
     expect([ten.own.n, ten.others.map(({ n }) => n)]).toEqual([10, [9]]);
   });
 });

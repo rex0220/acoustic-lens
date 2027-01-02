@@ -83,6 +83,8 @@ export interface Tones {
 const BLOCK = 256;
 /** いちばん大きい倍音の、この割合より小さくなった倍音は、足さない */
 const INAUDIBLE = 1e-12;
+/** 倍音の大きさの合計を、上限にするときの余裕。標本とは足す順が違うので、丸めの分だけ、合計のほうが小さくなることがある */
+const ROUNDING = 1e-12;
 /** 「減らない」弦の頭を探す長さ（標本の数）。1 秒 */
 const SEARCHED = SAMPLE_RATE;
 
@@ -131,12 +133,12 @@ export function createTones(body: Body, wire: Wire): Tones {
   function peak(): number {
     const isRepeating = wire.bend === 0;
     const isEndless = lossOf(body, 1) === 0;
-    const last = isRepeating ? (2 / body.fundamental) * SAMPLE_RATE : isEndless ? SEARCHED : body.duration * SAMPLE_RATE;
+    const last = Math.ceil(isRepeating ? (2 / body.fundamental) * SAMPLE_RATE : isEndless ? SEARCHED : body.duration * SAMPLE_RATE);
     let top = 0;
-    for (let first = 0; first < last && (isRepeating || isEndless || leftAt(first) > top); first += BLOCK) top = blockAt(first / BLOCK).reduce((most, value) => Math.max(most, Math.abs(value)), top);
+    for (let first = 0; first < last && (isRepeating || isEndless || leftAt(first) > top); first += BLOCK) top = blockAt(first / BLOCK).subarray(0, last - first).reduce((most, value) => Math.max(most, Math.abs(value)), top);
     return top;
   }
-  return { addTo, peak, bound: leftAt(0) };
+  return { addTo, peak, bound: leftAt(0) * (1 + ROUNDING) };
 }
 
 /** 弦の変位が、どの時刻でも越えない大きさ（m）。場所ごとに、倍音の変位の大きさを全部足したものの、いちばん大きい値 */
